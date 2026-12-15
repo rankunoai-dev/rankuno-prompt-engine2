@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import gzip
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,8 +26,9 @@ from tests.modules.control_plane.test_runner import FakePipeline
 UA = "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)"
 
 
-def line(path: str, status: int = 200, sec: int = 57) -> str:
-    when = f"[18/Sep/2026:06:59:{sec:02d} +0000]"
+def line(path: str, status: int = 200, sec: int = 57, day: datetime | None = None) -> str:
+    stamp = (day or datetime(2026, 9, 18, tzinfo=UTC)).strftime("%d/%b/%Y")
+    when = f"[{stamp}:06:59:{sec:02d} +0000]"
     return f'203.0.113.9 - - {when} "GET {path} HTTP/1.1" {status} 512 "-" "{UA}"'
 
 
@@ -145,6 +146,8 @@ def test_error_mappings_400_413_and_bots_catalogue(client):
 
 
 def test_fetched_not_cited_card_reaches_insights(client, db, store):
+    # The card reads a 30-day window ending today, so the data has to be recent.
+    day = datetime.now(UTC) - timedelta(days=2)
     pid = _project(client)
     client.post(f"/api/projects/{pid}/prompts", json={"prompt_text": "How do I implement GEP?"})
     prompt_id = store.list_prompts(pid)[0].prompt_id
@@ -154,7 +157,7 @@ def test_fetched_not_cited_card_reaches_insights(client, db, store):
             prompt_id=prompt_id,
             engine=Engine.CHATGPT_SEARCH,
             model="m",
-            captured_at=datetime(2026, 9, 18, 7, tzinfo=UTC),
+            captured_at=day,
             web_triggered=True,
             client_cited=False,
             citation_links=[
@@ -165,7 +168,7 @@ def test_fetched_not_cited_card_reaches_insights(client, db, store):
         for _ in range(3)
     ]
     db.record_samples(prompt_id, samples, "run-x")
-    text = "\n".join(line("/blog/read-me", sec=i) for i in range(4)) + "\n"
+    text = "\n".join(line("/blog/read-me", sec=i, day=day) for i in range(4)) + "\n"
     assert (
         client.post(f"/api/projects/{pid}/crawler-logs/import", json={"text": text}).status_code
         == 200

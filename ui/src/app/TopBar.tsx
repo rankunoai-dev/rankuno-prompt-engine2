@@ -26,7 +26,9 @@ export function TopBar() {
         if (match) {
             navigate(`/projects/${id}/${tab}`);
         } else if (path.startsWith("/atlas")) {
-            const search = selected?.client.lob ? `?lob=${encodeURIComponent(selected.client.lob)}` : "";
+            const search = selected?.client.lob
+                ? `?lob=${encodeURIComponent(selected.client.lob)}`
+                : "";
             navigate(`/atlas${search}`);
         } else if (path.startsWith("/trends")) {
             navigate(`/trends?project=${id}`);
@@ -40,9 +42,7 @@ export function TopBar() {
             <Select
                 aria-label="Switch project"
                 placeholder="Switch project"
-                value={
-                    activeId && projects?.some((p) => p.id === activeId) ? activeId : undefined
-                }
+                value={activeId && projects?.some((p) => p.id === activeId) ? activeId : undefined}
                 onChange={handleSwitch}
                 style={{ minWidth: 240 }}
                 options={(projects ?? []).map((p) => ({

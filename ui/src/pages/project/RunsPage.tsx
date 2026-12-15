@@ -113,7 +113,11 @@ export function RunsPage() {
                     <Stat
                         label="Next scheduled crawl"
                         value={due.nextDueAt ? relative(due.nextDueAt.toISOString()) : "none due"}
-                        hint={due.nextDueAt ? fmtDateTime(due.nextDueAt.toISOString()) : "all checks are up to date"}
+                        hint={
+                            due.nextDueAt
+                                ? fmtDateTime(due.nextDueAt.toISOString())
+                                : "all checks are up to date"
+                        }
                     />
                     {activeJob && <Tag color="processing">{activeJob.state}</Tag>}
                 </Space>

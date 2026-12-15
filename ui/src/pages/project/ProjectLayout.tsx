@@ -42,10 +42,7 @@ export function ProjectLayout() {
         <div>
             <Breadcrumb
                 style={{ marginBottom: 10 }}
-                items={[
-                    { title: <Link to="/projects">Projects</Link> },
-                    { title: project.name },
-                ]}
+                items={[{ title: <Link to="/projects">Projects</Link> }, { title: project.name }]}
             />
             <div
                 style={{
