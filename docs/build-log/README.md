@@ -29,6 +29,9 @@ and fixed, Corrections, Explicitly not done, Gate output (pasted, not summarised
 | 0021 | [Executive PDF exporter and automated alerting](0021-executive-reports-and-alerting.md) | 2026-09-24 |
 | 0022 | [Prompt stability and the adaptive sampling policy](0022-prompt-stability-and-adaptive-sampling.md) | 2026-09-24 |
 | 0023 | [OpenRouter route for every language-model platform](0023-openrouter-route.md) | 2026-09-29 |
+| 0026 | [Data workbooks in the app, over any set of runs](0026-data-workbooks.md) | 2026-12-01 |
+| 0027 | [Push gate and reviewer agents](0027-push-gate.md) | 2026-12-14 |
+| 0028 | [Summary and gap sheets, prompt file import, live progress](0028-summary-gap-import-progress.md) | 2026-12-15 |
 | ui-0001 | [UI: scaffold and app shell (steps 1–2)](ui-0001-scaffold-and-shell.md) | 2026-09-17 |
 | ui-0002 | [UI: projects list and form, Runs page (steps 3–4)](ui-0002-projects-and-runs.md) | 2026-09-17 |
 | ui-0003 | [UI: prompts, battleground, overview, actions, atlas, costs, serving (steps 5–9)](ui-0003-pages-and-serving.md) | 2026-09-17 |

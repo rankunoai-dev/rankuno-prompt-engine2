@@ -1,0 +1,4 @@
+# One line ending everywhere. Windows clones otherwise check out CRLF, which fails
+# prettier on every UI file and breaks the shebang of the pre-push hook.
+* text=auto eol=lf
+*.docx binary

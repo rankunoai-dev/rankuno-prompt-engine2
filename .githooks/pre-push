@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the full gate before anything is pushed. Enabled by scripts/bootstrap.ps1.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+for py in .venv/Scripts/python.exe .venv/bin/python; do
+    [ -x "$py" ] && exec "$py" -B scripts/push_gate.py
+done
+echo "PUSH BLOCKED: no .venv found. Run scripts/bootstrap.ps1 first." >&2
+exit 1
