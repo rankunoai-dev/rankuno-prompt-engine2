@@ -1,8 +1,12 @@
-"""Where reports and brand logos live (ADR 0024).
+"""Where reports, workbooks and brand logos live (ADR 0024, ADR 0029).
 
-Rows go in the tracker database beside every other project table; the PDFs and
-logos go on the volume under `REPORTS_DIR`, because a database is the wrong
-place for a megabyte of binary per month.
+Rows go in the tracker database beside every other project table; the PDFs,
+workbooks and logos go on the volume under `REPORTS_DIR`, because a database is
+the wrong place for a megabyte of binary per month.
+
+Both artefacts share this table deliberately. Retention, purging, the download
+route and the list the UI shows are all one implementation, so a workbook
+cannot quietly outlive the PDF retention window the operator set.
 
 Two filesystem rules are enforced here and nowhere else:
 
@@ -28,7 +32,13 @@ from typing import Final
 from src.core.branding import LOGO_ID_PATTERN, Brand
 from src.core.logger import get_logger
 from src.core.sqlite import connect
-from src.modules.reporting.schemas import ReportRecord, ReportRequest, ReportState
+from src.modules.reporting.schemas import (
+    ExportKind,
+    ReportRecord,
+    ReportRequest,
+    ReportState,
+    WorkbookRequest,
+)
 
 __all__ = ["ReportStore"]
 
@@ -36,10 +46,15 @@ _logger = get_logger("modules.reporting.store")
 
 _ID: Final = re.compile(r"^[a-f0-9]{8,32}$")
 
+#: Every extension this app will write or serve. A download names one of these
+#: or none; nothing from a caller reaches the filesystem.
+_SUFFIXES: Final = ("pdf", "xlsx", "csv", "json")
+
 _SCHEMA: Final = """
 CREATE TABLE IF NOT EXISTS report_runs (
     id               TEXT PRIMARY KEY,
     project_id       TEXT NOT NULL,
+    kind             TEXT NOT NULL DEFAULT 'pdf',
     state            TEXT NOT NULL,
     title            TEXT NOT NULL,
     request          TEXT NOT NULL,
@@ -50,6 +65,14 @@ CREATE TABLE IF NOT EXISTS report_runs (
     file_name        TEXT,
     size_bytes       INTEGER,
     pages            INTEGER,
+    workbook         TEXT,
+    rows             INTEGER,
+    flagged_rows     INTEGER,
+    percent          INTEGER NOT NULL DEFAULT 0,
+    step             TEXT NOT NULL DEFAULT '',
+    runs_in_scope    INTEGER NOT NULL DEFAULT 0,
+    answers_in_scope INTEGER NOT NULL DEFAULT 0,
+    pooled           INTEGER NOT NULL DEFAULT 0,
     narrative_source TEXT,
     narrative_model  TEXT,
     spend_usd        REAL NOT NULL DEFAULT 0,
@@ -64,7 +87,22 @@ CREATE INDEX IF NOT EXISTS ix_report_runs_project ON report_runs (project_id, cr
 _COLUMNS: Final = (
     "id, project_id, state, title, request, brand, created_at, started_at, finished_at, "
     "file_name, size_bytes, pages, narrative_source, narrative_model, spend_usd, window_label, "
-    "emailed_to, error, purged_at"
+    "emailed_to, error, purged_at, kind, workbook, rows, flagged_rows, runs_in_scope, "
+    "answers_in_scope, pooled, percent, step"
+)
+
+#: Columns added after the table shipped. SQLite has no "add column if missing",
+#: so each is tried and an "duplicate column" error means it is already there.
+_MIGRATIONS: Final = (
+    "ALTER TABLE report_runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'pdf'",
+    "ALTER TABLE report_runs ADD COLUMN workbook TEXT",
+    "ALTER TABLE report_runs ADD COLUMN rows INTEGER",
+    "ALTER TABLE report_runs ADD COLUMN flagged_rows INTEGER",
+    "ALTER TABLE report_runs ADD COLUMN runs_in_scope INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE report_runs ADD COLUMN answers_in_scope INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE report_runs ADD COLUMN pooled INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE report_runs ADD COLUMN percent INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE report_runs ADD COLUMN step TEXT NOT NULL DEFAULT ''",
 )
 
 
@@ -105,6 +143,17 @@ def _row(record: tuple[object, ...]) -> ReportRecord:
         emailed_to=int(str(record[16])),
         error=_text(record[17]),
         purged_at=_parse(_text(record[18])),
+        kind=ExportKind(str(record[19] or "pdf")),
+        workbook=(
+            WorkbookRequest.model_validate_json(str(record[20])) if record[20] is not None else None
+        ),
+        rows=_number(record[21]),
+        flagged_rows=_number(record[22]),
+        runs_in_scope=int(str(record[23] or 0)),
+        answers_in_scope=int(str(record[24] or 0)),
+        pooled=bool(record[25]),
+        percent=int(str(record[26] or 0)),
+        step=str(record[27] or ""),
     )
 
 
@@ -121,6 +170,12 @@ class ReportStore:
         self._root = reports_dir
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
+            for statement in _MIGRATIONS:
+                try:
+                    conn.execute(statement)
+                except sqlite3.OperationalError as error:
+                    if "duplicate column" not in str(error).lower():
+                        raise
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -151,14 +206,27 @@ class ReportStore:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    def file_path(self, record: ReportRecord) -> Path | None:
-        """Where `record`'s PDF is, or None when there is nothing to serve."""
+    def file_path(self, record: ReportRecord, suffix: str | None = None) -> Path | None:
+        """Where `record`'s artefact is, or None when there is nothing to serve.
+
+        `suffix` picks one of the sibling formats a workbook wrote. It is
+        checked against a fixed set rather than used as given, so a caller
+        cannot name a path: the name is always this record's id plus a suffix
+        this module recognises.
+        """
         if record.file_name is None:
             return None
-        if not _ID.match(record.file_name.removesuffix(".pdf")):
+        if suffix is not None and suffix not in _SUFFIXES:
+            msg = f"{suffix!r} is not a format this app writes."
+            raise ValueError(msg)
+        wanted = record.suffix if suffix is None else suffix
+        stem = record.file_name
+        for known in _SUFFIXES:
+            stem = stem.removesuffix(f".{known}")
+        if not _ID.match(stem):
             msg = "stored file name is not a report id."
             raise ValueError(msg)
-        return self._project_dir(record.project_id) / record.file_name
+        return self._project_dir(record.project_id) / f"{stem}.{wanted}"
 
     def logo_path(self, logo_id: str) -> Path:
         """Where a stored logo is; refuses any name this app did not mint."""
@@ -178,14 +246,23 @@ class ReportStore:
     # -- rows -------------------------------------------------------------
 
     def create(
-        self, project_id: str, request: ReportRequest, brand: Brand, title: str
+        self,
+        project_id: str,
+        request: ReportRequest,
+        brand: Brand,
+        title: str,
+        *,
+        kind: ExportKind = ExportKind.PDF,
+        workbook: WorkbookRequest | None = None,
     ) -> ReportRecord:
-        """Queue a report and return its row."""
+        """Queue a report or a workbook and return its row."""
         record = ReportRecord(
             id=uuid.uuid4().hex[:16],
             project_id=project_id,
+            kind=kind,
             state=ReportState.QUEUED,
             request=request,
+            workbook=workbook,
             brand=brand,
             title=title,
             created_at=datetime.now(UTC),
@@ -193,7 +270,7 @@ class ReportStore:
         with self._connect() as conn:
             conn.execute(
                 f"INSERT INTO report_runs ({_COLUMNS}) VALUES "  # noqa: S608 - constant columns, bound values
-                "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     record.id,
                     record.project_id,
@@ -214,6 +291,15 @@ class ReportStore:
                     0,
                     None,
                     None,
+                    record.kind.value,
+                    record.workbook.model_dump_json() if record.workbook else None,
+                    None,
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    "",
                 ),
             )
         return record
@@ -224,7 +310,9 @@ class ReportStore:
             conn.execute(
                 "UPDATE report_runs SET state=?, started_at=?, finished_at=?, file_name=?, "
                 "size_bytes=?, pages=?, narrative_source=?, narrative_model=?, spend_usd=?, "
-                "window_label=?, emailed_to=?, error=?, purged_at=? WHERE id=?",
+                "window_label=?, emailed_to=?, error=?, purged_at=?, rows=?, flagged_rows=?, "
+                "runs_in_scope=?, answers_in_scope=?, pooled=?, percent=?, step=? "
+                "WHERE id=?",
                 (
                     record.state.value,
                     record.started_at.isoformat() if record.started_at else None,
@@ -239,16 +327,47 @@ class ReportStore:
                     record.emailed_to,
                     record.error,
                     record.purged_at.isoformat() if record.purged_at else None,
+                    record.rows,
+                    record.flagged_rows,
+                    record.runs_in_scope,
+                    record.answers_in_scope,
+                    int(record.pooled),
+                    record.percent,
+                    record.step,
                     record.id,
                 ),
             )
         return record
 
-    def write_pdf(self, record: ReportRecord, data: bytes) -> str:
-        """Store the artefact and return the file name to record."""
-        name = f"{record.id}.pdf"
+    def write_artifact(self, record: ReportRecord, data: bytes, suffix: str | None = None) -> str:
+        """Store the artefact and return the file name to record.
+
+        The name is built from the record's own id and a suffix this module
+        recognises, never from anything a caller sent, which is what keeps the
+        download route safe.
+        """
+        # `is None` rather than falsy: an empty suffix is a caller's mistake, not
+        # a request for the default, and silently writing the default would put
+        # the workbook's own bytes where a sibling format was meant to go.
+        wanted = record.suffix if suffix is None else suffix
+        if wanted not in _SUFFIXES:
+            msg = f"{wanted!r} is not a format this app writes."
+            raise ValueError(msg)
+        name = f"{record.id}.{wanted}"
         (self._project_dir(record.project_id) / name).write_bytes(data)
         return name
+
+    def _unlink_all(self, record: ReportRecord) -> None:
+        """Remove every format written for one record, not just the main one.
+
+        A workbook can have written a CSV and a JSON beside its sheet. Deleting
+        only the primary file would leave the rest on the volume after the row
+        said they were gone.
+        """
+        for suffix in _SUFFIXES:
+            path = self.file_path(record, suffix)
+            if path is not None and path.exists():
+                path.unlink()
 
     def get(self, report_id: str) -> ReportRecord | None:
         """One report, or None."""
@@ -259,13 +378,19 @@ class ReportStore:
             ).fetchone()
         return _row(row) if row else None
 
-    def list_for(self, project_id: str, limit: int = 50) -> list[ReportRecord]:
-        """A project's reports, newest first."""
+    def list_for(
+        self, project_id: str, limit: int = 50, *, kind: ExportKind | None = None
+    ) -> list[ReportRecord]:
+        """A project's artefacts, newest first; one kind when asked for."""
+        clause = "" if kind is None else " AND kind=?"
+        params: tuple[object, ...] = (
+            (project_id, limit) if kind is None else (project_id, kind.value, limit)
+        )
         with self._connect() as conn:
             rows = conn.execute(
-                f"SELECT {_COLUMNS} FROM report_runs WHERE project_id=? "  # noqa: S608 - constant columns
+                f"SELECT {_COLUMNS} FROM report_runs WHERE project_id=?{clause} "  # noqa: S608 - constant columns
                 "ORDER BY created_at DESC LIMIT ?",
-                (project_id, limit),
+                params,
             ).fetchall()
         return [_row(row) for row in rows]
 
@@ -274,9 +399,7 @@ class ReportStore:
         record = self.get(report_id)
         if record is None:
             return False
-        path = self.file_path(record)
-        if path is not None and path.exists():
-            path.unlink()
+        self._unlink_all(record)
         with self._connect() as conn:
             conn.execute("DELETE FROM report_runs WHERE id=?", (report_id,))
         return True
@@ -284,9 +407,7 @@ class ReportStore:
     def delete_project(self, project_id: str) -> None:
         """Drop every row and file for a project, when the project goes."""
         for record in self.list_for(project_id, limit=10_000):
-            path = self.file_path(record)
-            if path is not None and path.exists():
-                path.unlink()
+            self._unlink_all(record)
         with self._connect() as conn:
             conn.execute("DELETE FROM report_runs WHERE project_id=?", (project_id,))
 
@@ -302,9 +423,7 @@ class ReportStore:
             ).fetchall()
         for row in rows:
             record = _row(row)
-            path = self.file_path(record)
-            if path is not None and path.exists():
-                path.unlink()
+            self._unlink_all(record)
             record.purged_at = datetime.now(UTC)
             self.save(record)
             purged += 1

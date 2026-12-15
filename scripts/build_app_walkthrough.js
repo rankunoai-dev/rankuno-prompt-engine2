@@ -606,6 +606,19 @@ body.push(
         "The question list. Paste them in bulk, one per line, or add them one at a time. Text is sent to " +
             "the engines exactly as written — the app will not tidy, expand or rephrase it.",
     ),
+    p([
+        { text: "Importing a client's file. ", bold: true },
+        {
+            text: "A prompt list usually arrives as a spreadsheet or a Word document, so either can be " +
+                "uploaded directly, along with CSV and plain text. Columns headed Prompt, Keyword or Section " +
+                "are used when they are there, and a Word table is read the same way; a list with no headings " +
+                "is taken a line at a time. What the app read is shown in the box for checking, and nothing is " +
+                "saved until Import is pressed — worth taking seriously, because a question is given a " +
+                "permanent identity when it is first added, and a list imported from the wrong column has to " +
+                "be deleted rather than corrected. Old binary .xls files cannot be read; the app says so and " +
+                "asks for the file to be saved as .xlsx or .csv instead.",
+        },
+    ]),
     bullet("Star the questions that matter most to the client; starred questions are never sampled less."),
     bullet(
         "Give any single question its own schedule, its own platforms or its own sample count, or reset it to inherit the project's.",
@@ -684,7 +697,7 @@ body.push(
         },
     ]),
 
-    h2("7.8  Reports & alerts"),
+    h2("7.8  Reports, workbooks & alerts"),
     p(
         "The client-facing output. One button produces a white-label PDF: cover, headline rates with their " +
             "confidence intervals, a platform scorecard, what changed, how the engines describe the brand, " +
@@ -706,6 +719,83 @@ body.push(
             "intervals no longer overlap — in other words, a drop that the samples can actually support. " +
             "There is a cooldown, a daily ceiling, and a setting that switches all sending off.",
     ),
+    p([
+        { text: "Data workbooks are the analyst's version of the same thing. ", bold: true },
+        {
+            text: "Where the PDF says what happened, the workbook shows the working: one row per question " +
+                "per platform, with every link the platform cited, every sentence that named the brand or a " +
+                "competitor, and the full answers. The brand is highlighted red and named competitors blue " +
+                "inside the text, so nothing depends on spotting a name in three thousand words of prose. " +
+                "It is an Excel file, and it costs nothing to produce — it reads answers already captured and " +
+                "paid for.",
+        },
+    ]),
+    p(
+        "You choose which captures it covers: the most recent one, every capture from a particular date, or " +
+            "several ticked by hand. Choosing more than one is how a number gets steadier, and it is worth " +
+            "being precise about what the app then does.",
+    ),
+    p([
+        { text: "Several captures are pooled, not averaged. ", bold: true },
+        {
+            text: "If twelve answers were collected across three captures and eight of them cited the brand, " +
+                "the rate is 67% — the share of all twelve answers. It is deliberately not the average of the " +
+                "three captures' own percentages. Those two numbers can differ by thirty points or more when " +
+                "one capture produced far fewer usable answers than another, which is exactly what happens " +
+                "when a capture partly fails. Averaging the percentages would let a technical failure move a " +
+                "client's headline number on its own, so the app refuses to do it. Each capture's own figure " +
+                "stays in its own column, so you can always see whether they agreed before quoting the " +
+                "combined one.",
+        },
+    ]),
+    p(
+        "The other reason to pool is the confidence interval. More answers behind a rate means a narrower " +
+            "range, and every rate built from two or more answers carries its range beside it. A rate from a " +
+            "single answer carries none, and the row says so: one answer is not a measurement. Every workbook " +
+            "also opens with a Method sheet explaining all of this, because a client may open the file months " +
+            "later with no email beside it.",
+    ),
+    p([
+        { text: "Two sheets read before the detail. ", bold: true },
+        {
+            text: "A Summary page puts the platforms side by side: how many of the questions each one answered, " +
+                "how often the client was cited or named, and the same for every competitor being tracked, plus " +
+                "the sources those platforms drew on most. A Gap Analysis page then puts every question into one " +
+                "of four buckets — competitors won and the client was absent, both appeared, the client won " +
+                "alone, or neither was mentioned — and beside each one it puts the client's Google position for " +
+                "the same wording, who was cited instead, and a short evidence-backed note on the likely reason. " +
+                "Ranking on page one of Google and still being left out of the AI answer is a different problem " +
+                "from having no page at all, and the sheet separates the two so the fix is obvious.",
+        },
+    ]),
+    p(
+        "Two things the sheet is careful not to overstate. Where a figure cannot be computed it says why " +
+            "rather than printing a zero: \u201cRank not tracked\u201d when the project does not collect Google " +
+            "positions, \u201cnot configured\u201d when a brand has no domain or name on the project to count " +
+            "against. A zero in those places would read as a finding. And a citation is matched when the file " +
+            "is produced, so adding a domain and exporting again corrects past captures — but whether a name " +
+            "was mentioned in prose was decided when the answer was captured, so a competitor added to the " +
+            "project later will show citations and no mentions for older captures until those answers are " +
+            "read again. The Method sheet says all of this, in the file.",
+    ),
+    p(
+        "One caution the Method sheet repeats: the Summary counts questions reached, while the detail sheet " +
+            "counts individual answers. They are different units and they will not match. Both are printed with " +
+            "headings that say which is which, so a deck built from one cannot quietly contradict its own " +
+            "appendix. The priority on the gap sheet is the app's own judgement, not a vendor score, and the " +
+            "rule it follows is written out on the Method sheet so anyone can disagree with it.",
+    ),
+    p([
+        { text: "While a workbook is being built ", bold: true },
+        {
+            text: "the row shows how far it has got and what it is doing — reading the stored answers, counting " +
+                "the citations, building the summary, writing three hundred rows — rather than a word that " +
+                "stays the same for a minute and a half. Alongside the Excel file you can ask for the same " +
+                "numbers as a CSV, for a spreadsheet that is not Excel, or as a JSON file for a dashboard. " +
+                "Those are produced from the same counts as the workbook, so they cannot drift from it, and " +
+                "each appears as its own download button on the row.",
+        },
+    ]),
 
     h2("7.9  Atlas, Trends and Costs"),
     bullet([

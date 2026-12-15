@@ -447,6 +447,66 @@
         }
       }
     },
+    "/api/projects/{project_id}/prompts/import-file": {
+      "post": {
+        "summary": "Import Prompt File",
+        "description": "Read prompts out of an uploaded .xlsx, .docx, .csv or .txt.\n\nThe body is the file's bytes; `filename` only chooses the reader and\nnever becomes a path. With `preview=true` nothing is written, so an\nanalyst can check the parse before three hundred prompt ids are minted.",
+        "operationId": "import_prompt_file_api_projects__project_id__prompts_import_file_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "prompts.xlsx",
+              "title": "Filename"
+            }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Preview"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptFileResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/prompts/{tracked_id}": {
       "get": {
         "summary": "Get Prompt",
@@ -1702,7 +1762,7 @@
       },
       "get": {
         "summary": "List Reports",
-        "description": "A project's reports, newest first.",
+        "description": "A project's reports and workbooks, newest first.\n\n`kind` is `pdf` or `workbook`; both are returned when it is omitted.",
         "operationId": "list_reports_api_projects__project_id__reports_get",
         "parameters": [
           {
@@ -1725,6 +1785,22 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ExportKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
           }
         ],
         "responses": {
@@ -1738,6 +1814,56 @@
                     "$ref": "#/components/schemas/ReportRecord"
                   },
                   "title": "Response List Reports Api Projects  Project Id  Reports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/workbooks": {
+      "post": {
+        "summary": "Create Workbook",
+        "description": "Queue a data workbook over the selected runs. Poll the row for its state.\n\nAn owner write like the PDF, for one reason only: a workbook carries\nevery captured answer verbatim, which is the most sensitive thing this\nproduct stores. It spends no vendor money.",
+        "operationId": "create_workbook_api_projects__project_id__workbooks_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkbookRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRecord"
                 }
               }
             }
@@ -1847,7 +1973,7 @@
     "/api/projects/{project_id}/reports/{report_id}/download": {
       "get": {
         "summary": "Download Report",
-        "description": "Serve the PDF from the path this process built for it.",
+        "description": "Serve the artefact from the path this process built for it.\n\n`format` selects a sibling file of the same report. It is an enum, so\nan unknown value is a 422 before any path is built, and it is checked\nagainst the formats the report was asked for, so a caller cannot probe\nfor files this report never wrote.",
         "operationId": "download_report_api_projects__project_id__reports__report_id__download_get",
         "parameters": [
           {
@@ -1866,6 +1992,22 @@
             "schema": {
               "type": "string",
               "title": "Report Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DownloadFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
             }
           }
         ],
@@ -4199,11 +4341,24 @@
         "title": "DomainShare",
         "description": "Share of answers citing a domain."
       },
+      "DownloadFormat": {
+        "type": "string",
+        "enum": [
+          "pdf",
+          "xlsx",
+          "csv",
+          "json"
+        ],
+        "title": "DownloadFormat",
+        "description": "What a download route will serve.\n\nDeliberately not `ExportFormat`: that one says what a *workbook request*\nmay ask to be built, and a PDF is not one of those. Keeping them apart is\nwhat stops `formats: [\"pdf\"]` on a workbook from type-checking."
+      },
       "Engine": {
         "type": "string",
         "enum": [
           "GOOGLE_AI_OVERVIEW",
+          "GOOGLE_AI_MODE",
           "CHATGPT_SEARCH",
+          "COPILOT",
           "PERPLEXITY",
           "GEMINI"
         ],
@@ -4430,6 +4585,25 @@
         ],
         "title": "EvidenceQuote",
         "description": "A sentence from an engine answer, with provenance."
+      },
+      "ExportFormat": {
+        "type": "string",
+        "enum": [
+          "xlsx",
+          "csv",
+          "json"
+        ],
+        "title": "ExportFormat",
+        "description": "A file a workbook request can produce.\n\nExcel is the only one that can carry highlighting, several sheets and a\n3,000-character answer in one cell, so it stays the default. The others\nexist because a spreadsheet is not always what the next tool wants."
+      },
+      "ExportKind": {
+        "type": "string",
+        "enum": [
+          "pdf",
+          "workbook"
+        ],
+        "title": "ExportKind",
+        "description": "Which artefact a record describes."
       },
       "FanoutQuery": {
         "properties": {
@@ -5508,6 +5682,42 @@
         "title": "PageInventory",
         "description": "A cited page and how often it wins."
       },
+      "ParsedPrompt": {
+        "properties": {
+          "prompt_text": {
+            "type": "string",
+            "title": "Prompt Text"
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword"
+          },
+          "subtopic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtopic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_text"
+        ],
+        "title": "ParsedPrompt",
+        "description": "One prompt a file was read as, before anything is stored."
+      },
       "PlacementProfile": {
         "properties": {
           "engine": {
@@ -6583,6 +6793,45 @@
         "title": "PromptEngineDetail",
         "description": "One platform's standing on one prompt, with the counts behind the verdict."
       },
+      "PromptFileResult": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "parsed": {
+            "items": {
+              "$ref": "#/components/schemas/ParsedPrompt"
+            },
+            "type": "array",
+            "title": "Parsed"
+          },
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/TrackedPrompt"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "found",
+          "parsed"
+        ],
+        "title": "PromptFileResult",
+        "description": "What a file was read as, and what was done with it.\n\n`added` is empty on a preview. The UI shows the parse first because an\nimport that read the wrong column produces three hundred prompts whose ids\nare already minted, and a prompt_id is never recomputed (ADR 0016)."
+      },
       "PromptPosition": {
         "properties": {
           "consolidation_id": {
@@ -6787,12 +7036,27 @@
             "minLength": 8,
             "title": "Project Id"
           },
+          "kind": {
+            "$ref": "#/components/schemas/ExportKind",
+            "default": "pdf"
+          },
           "state": {
             "$ref": "#/components/schemas/ReportState",
             "default": "queued"
           },
           "request": {
             "$ref": "#/components/schemas/ReportRequest"
+          },
+          "workbook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkbookRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when `kind` is workbook; the runs it pools."
           },
           "brand": {
             "$ref": "#/components/schemas/Brand"
@@ -6866,6 +7130,67 @@
             ],
             "title": "Pages"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows",
+            "description": "Workbook rows written."
+          },
+          "flagged_rows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged Rows",
+            "description": "Workbook rows carrying a Note the reader must see."
+          },
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent",
+            "description": "How far the build has got, for a live progress bar.",
+            "default": 0
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Step",
+            "description": "What it is doing right now.",
+            "default": ""
+          },
+          "runs_in_scope": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs In Scope",
+            "description": "Captures the artefact pooled.",
+            "default": 0
+          },
+          "answers_in_scope": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Answers In Scope",
+            "description": "Usable answers behind the rates.",
+            "default": 0
+          },
+          "pooled": {
+            "type": "boolean",
+            "title": "Pooled",
+            "description": "True when the scope passed two answers per pair and the layout switched.",
+            "default": false
+          },
           "narrative_source": {
             "anyOf": [
               {
@@ -6934,13 +7259,12 @@
         "required": [
           "id",
           "project_id",
-          "request",
           "brand",
           "title",
           "created_at"
         ],
         "title": "ReportRecord",
-        "description": "One generation attempt."
+        "description": "One generation attempt, for either artefact.\n\n`request` stays required and every one of its fields has a default, so a\nworkbook row carries a harmless empty one rather than forcing the field\noptional and breaking every reader of the PDF path."
       },
       "ReportRequest": {
         "properties": {
@@ -8625,6 +8949,116 @@
         ],
         "title": "VendorCost",
         "description": "Volume and spend for one vendor."
+      },
+      "WorkbookRequest": {
+        "properties": {
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Run Ids",
+            "description": "Exact runs to pool. Ids not belonging to this project are ignored."
+          },
+          "on_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Date",
+            "description": "Every run that started on this UTC date."
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To",
+            "description": "Inclusive; the whole day is covered."
+          },
+          "market": {
+            "type": "string",
+            "maxLength": 31,
+            "title": "Market",
+            "description": "Sheet name, e.g. Canada. Excel caps it at 31.",
+            "default": "Report"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "include_summary": {
+            "type": "boolean",
+            "title": "Include Summary",
+            "description": "Platform standings and the four gap buckets on one page.",
+            "default": true
+          },
+          "include_gap_analysis": {
+            "type": "boolean",
+            "title": "Include Gap Analysis",
+            "description": "One row per pair with organic rank and the evidence behind the gap.",
+            "default": true
+          },
+          "collapse_identical": {
+            "type": "boolean",
+            "title": "Collapse Identical",
+            "description": "Count a byte-identical answer once. Off keeps every served copy.",
+            "default": true
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFormat"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Formats",
+            "description": "Which files to produce. Excel always carries every sheet."
+          },
+          "extra_media_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Extra Media Domains",
+            "description": "Publishers to add to the curated media list for this project."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WorkbookRequest",
+        "description": "Which captures a data workbook covers, and how to label them.\n\nThe three ways of choosing runs are checked in the order declared:\nexplicit ids, then a single day, then a range. All three empty means the\nnewest run alone, because pooling every capture a prompt ever had would\nturn \"1 of 2\" into \"55 of 73\" and mix answers taken weeks apart."
       }
     }
   }

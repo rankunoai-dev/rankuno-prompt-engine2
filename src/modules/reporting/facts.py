@@ -47,6 +47,8 @@ __all__ = ["ENGINE_LABELS", "build_fact_sheet", "window_label"]
 
 ENGINE_LABELS: dict[Engine, str] = {
     Engine.GOOGLE_AI_OVERVIEW: "Google AI Overview",
+    Engine.GOOGLE_AI_MODE: "Google AI Mode",
+    Engine.COPILOT: "Microsoft Copilot",
     Engine.CHATGPT_SEARCH: "ChatGPT Search",
     Engine.PERPLEXITY: "Perplexity",
     Engine.GEMINI: "Gemini",

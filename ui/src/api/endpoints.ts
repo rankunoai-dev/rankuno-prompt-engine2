@@ -19,9 +19,13 @@ export type Project = Complete<Schemas["Project"]>;
 export type Locale = Complete<Schemas["Locale"]>;
 export type Brand = Complete<Schemas["Brand"]>;
 
-// Executive reports and alerting (ADR 0024).
+// Executive reports and alerting (ADR 0024); data workbooks (ADR 0029).
 export type ReportRecord = Complete<Schemas["ReportRecord"]>;
 export type ReportRequest = Schemas["ReportRequest"];
+export type ExportKind = Schemas["ExportKind"];
+export type ExportFormat = Schemas["ExportFormat"];
+export type DownloadFormat = Schemas["DownloadFormat"];
+export type WorkbookRequest = Schemas["WorkbookRequest"];
 export type ReportState = Schemas["ReportState"];
 export type NarrativeSource = Schemas["NarrativeSource"];
 export type AlertDestinationView = Complete<Schemas["AlertDestinationView"]>;
@@ -47,6 +51,8 @@ export type ProjectUpdate = Schemas["ProjectUpdate"];
 export type ClientProfile = Complete<Schemas["ClientProfile"]>;
 export type TrackedPrompt = Complete<Schemas["TrackedPrompt"]>;
 export type TrackedPromptCreate = Schemas["TrackedPromptCreate"];
+export type PromptFileResult = Complete<Schemas["PromptFileResult"]>;
+export type ParsedPrompt = Complete<Schemas["ParsedPrompt"]>;
 /** `clear_overrides` defaults to false on the server, so the body may omit it. */
 export type TrackedPromptUpdate = Omit<Schemas["TrackedPromptUpdate"], "clear_overrides"> & {
     clear_overrides?: boolean;
@@ -207,6 +213,21 @@ export const endpoints = {
         http.post<TrackedPrompt>(`${p(id)}/prompts`, body),
     importPrompts: (id: string, text: string) =>
         http.post<TrackedPrompt[]>(`${p(id)}/prompts/import`, { text }),
+    /**
+     * Upload a .xlsx, .docx, .csv or .txt prompt list.
+     *
+     * Takes bytes rather than a `File`: a File is only a `Blob` in its own
+     * realm, so one handed over directly can be posted as the literal string
+     * "[object File]". `filename` only tells the server which reader to use. With `preview` nothing is written, so the parse can be
+     * checked before any prompt id is minted - an id is never recomputed
+     * afterwards (ADR 0016).
+     */
+    importPromptFile: (id: string, filename: string, bytes: ArrayBuffer, preview = false) =>
+        http.post<PromptFileResult>(
+            `${p(id)}/prompts/import-file?filename=${encodeURIComponent(filename)}` +
+                (preview ? "&preview=true" : ""),
+            bytes,
+        ),
     updatePrompt: (id: string, tid: string, body: TrackedPromptUpdate) =>
         http.put<TrackedPrompt>(`${p(id)}/prompts/${encodeURIComponent(tid)}`, body),
     deletePrompt: (id: string, tid: string) =>
@@ -255,16 +276,26 @@ export const endpoints = {
     ) => http.get<AnswerSample[]>(`${p(id)}/samples`, { ...o, query: params }),
 
     // Executive reports and alerting (ADR 0024).
-    reports: (id: string, o?: RequestOptions) => http.get<ReportRecord[]>(`${p(id)}/reports`, o),
+    reports: (id: string, kind?: ExportKind, o?: RequestOptions) =>
+        http.get<ReportRecord[]>(`${p(id)}/reports${kind ? `?kind=${kind}` : ""}`, o),
     report: (id: string, reportId: string, o?: RequestOptions) =>
         http.get<ReportRecord>(`${p(id)}/reports/${encodeURIComponent(reportId)}`, o),
     createReport: (id: string, body: ReportRequest) =>
         http.post<ReportRecord>(`${p(id)}/reports`, body),
+    createWorkbook: (id: string, body: WorkbookRequest) =>
+        http.post<ReportRecord>(`${p(id)}/workbooks`, body),
     deleteReport: (id: string, reportId: string) =>
         http.del(`${p(id)}/reports/${encodeURIComponent(reportId)}`),
-    /** A plain URL for an anchor: the browser downloads the PDF itself. */
-    reportDownloadUrl: (id: string, reportId: string) =>
-        `${p(id)}/reports/${encodeURIComponent(reportId)}/download`,
+    /**
+     * A plain URL for an anchor: the browser downloads the file itself.
+     *
+     * `format` picks one of a workbook's sibling files. The server validates it
+     * against an enum and against what the report was asked for, so a bad value
+     * is a 422 rather than a path.
+     */
+    reportDownloadUrl: (id: string, reportId: string, format?: DownloadFormat) =>
+        `${p(id)}/reports/${encodeURIComponent(reportId)}/download` +
+        (format ? `?format=${format}` : ""),
     uploadLogo: (id: string, file: Blob) =>
         http.post<{ logo_id: string }>(`${p(id)}/branding/logo`, file),
     logoUrl: (id: string) => `${p(id)}/branding/logo`,

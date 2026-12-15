@@ -513,6 +513,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/prompts/import-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Prompt File
+         * @description Read prompts out of an uploaded .xlsx, .docx, .csv or .txt.
+         *
+         *     The body is the file's bytes; `filename` only chooses the reader and
+         *     never becomes a path. With `preview=true` nothing is written, so an
+         *     analyst can check the parse before three hundred prompt ids are minted.
+         */
+        post: operations["import_prompt_file_api_projects__project_id__prompts_import_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/reports": {
         parameters: {
             query?: never;
@@ -522,7 +546,9 @@ export interface paths {
         };
         /**
          * List Reports
-         * @description A project's reports, newest first.
+         * @description A project's reports and workbooks, newest first.
+         *
+         *     `kind` is `pdf` or `workbook`; both are returned when it is omitted.
          */
         get: operations["list_reports_api_projects__project_id__reports_get"];
         put?: never;
@@ -570,7 +596,12 @@ export interface paths {
         };
         /**
          * Download Report
-         * @description Serve the PDF from the path this process built for it.
+         * @description Serve the artefact from the path this process built for it.
+         *
+         *     `format` selects a sibling file of the same report. It is an enum, so
+         *     an unknown value is a 422 before any path is built, and it is checked
+         *     against the formats the report was asked for, so a caller cannot probe
+         *     for files this report never wrote.
          */
         get: operations["download_report_api_projects__project_id__reports__report_id__download_get"];
         put?: never;
@@ -666,6 +697,30 @@ export interface paths {
         get: operations["sampling_api_projects__project_id__sampling_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/workbooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Workbook
+         * @description Queue a data workbook over the selected runs. Poll the row for its state.
+         *
+         *     An owner write like the PDF, for one reason only: a workbook carries
+         *     every captured answer verbatim, which is the most sensitive thing this
+         *     product stores. It spends no vendor money.
+         */
+        post: operations["create_workbook_api_projects__project_id__workbooks_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -851,14 +906,7 @@ export interface components {
          * @description What an alert can be about.
          * @enum {string}
          */
-        AlertRule:
-            | "citation_drop"
-            | "lost_prompt"
-            | "competitor_surge"
-            | "negative_claim"
-            | "engine_silent"
-            | "spend"
-            | "crawl_failed";
+        AlertRule: "citation_drop" | "lost_prompt" | "competitor_surge" | "negative_claim" | "engine_silent" | "spend" | "crawl_failed";
         /**
          * AlertSeverity
          * @description How loudly to say it.
@@ -1615,6 +1663,16 @@ export interface components {
             share: number;
         };
         /**
+         * DownloadFormat
+         * @description What a download route will serve.
+         *
+         *     Deliberately not `ExportFormat`: that one says what a *workbook request*
+         *     may ask to be built, and a PDF is not one of those. Keeping them apart is
+         *     what stops `formats: ["pdf"]` on a workbook from type-checking.
+         * @enum {string}
+         */
+        DownloadFormat: "pdf" | "xlsx" | "csv" | "json";
+        /**
          * Engine
          * @description AI answer engines the tracker audits.
          *
@@ -1624,7 +1682,7 @@ export interface components {
          *     Search, not ChatGPT itself.
          * @enum {string}
          */
-        Engine: "GOOGLE_AI_OVERVIEW" | "CHATGPT_SEARCH" | "PERPLEXITY" | "GEMINI";
+        Engine: "GOOGLE_AI_OVERVIEW" | "GOOGLE_AI_MODE" | "CHATGPT_SEARCH" | "COPILOT" | "PERPLEXITY" | "GEMINI";
         /**
          * EngineHealth
          * @description One platform's verdict for the project.
@@ -1696,6 +1754,22 @@ export interface components {
              */
             url?: string | null;
         };
+        /**
+         * ExportFormat
+         * @description A file a workbook request can produce.
+         *
+         *     Excel is the only one that can carry highlighting, several sheets and a
+         *     3,000-character answer in one cell, so it stays the default. The others
+         *     exist because a spreadsheet is not always what the next tool wants.
+         * @enum {string}
+         */
+        ExportFormat: "xlsx" | "csv" | "json";
+        /**
+         * ExportKind
+         * @description Which artefact a record describes.
+         * @enum {string}
+         */
+        ExportKind: "pdf" | "workbook";
         /**
          * FanoutQuery
          * @description A sub-query an engine ran to answer the project's prompts.
@@ -2140,6 +2214,18 @@ export interface components {
             title?: string | null;
             /** Url */
             url: string;
+        };
+        /**
+         * ParsedPrompt
+         * @description One prompt a file was read as, before anything is stored.
+         */
+        ParsedPrompt: {
+            /** Keyword */
+            keyword?: string | null;
+            /** Prompt Text */
+            prompt_text: string;
+            /** Subtopic */
+            subtopic?: string | null;
         };
         /**
          * PlacementProfile
@@ -2609,6 +2695,29 @@ export interface components {
             velocity?: components["schemas"]["VelocityReport"] | null;
         };
         /**
+         * PromptFileResult
+         * @description What a file was read as, and what was done with it.
+         *
+         *     `added` is empty on a preview. The UI shows the parse first because an
+         *     import that read the wrong column produces three hundred prompts whose ids
+         *     are already minted, and a prompt_id is never recomputed (ADR 0016).
+         */
+        PromptFileResult: {
+            /** Added */
+            added?: components["schemas"]["TrackedPrompt"][];
+            /** Filename */
+            filename: string;
+            /** Found */
+            found: number;
+            /** Parsed */
+            parsed: components["schemas"]["ParsedPrompt"][];
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+        };
+        /**
          * PromptPosition
          * @description One consolidated position for this prompt, with its window for the x-axis.
          */
@@ -2683,9 +2792,19 @@ export interface components {
         };
         /**
          * ReportRecord
-         * @description One generation attempt.
+         * @description One generation attempt, for either artefact.
+         *
+         *     `request` stays required and every one of its fields has a default, so a
+         *     workbook row carries a harmless empty one rather than forcing the field
+         *     optional and breaking every reader of the PDF path.
          */
         ReportRecord: {
+            /**
+             * Answers In Scope
+             * @description Usable answers behind the rates.
+             * @default 0
+             */
+            answers_in_scope: number;
             brand: components["schemas"]["Brand"];
             /**
              * Created At
@@ -2707,18 +2826,48 @@ export interface components {
             file_name?: string | null;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Flagged Rows
+             * @description Workbook rows carrying a Note the reader must see.
+             */
+            flagged_rows?: number | null;
             /** Id */
             id: string;
+            /** @default pdf */
+            kind: components["schemas"]["ExportKind"];
             /** Narrative Model */
             narrative_model?: string | null;
             narrative_source?: components["schemas"]["NarrativeSource"] | null;
             /** Pages */
             pages?: number | null;
+            /**
+             * Percent
+             * @description How far the build has got, for a live progress bar.
+             * @default 0
+             */
+            percent: number;
+            /**
+             * Pooled
+             * @description True when the scope passed two answers per pair and the layout switched.
+             * @default false
+             */
+            pooled: boolean;
             /** Project Id */
             project_id: string;
             /** Purged At */
             purged_at?: string | null;
-            request: components["schemas"]["ReportRequest"];
+            request?: components["schemas"]["ReportRequest"];
+            /**
+             * Rows
+             * @description Workbook rows written.
+             */
+            rows?: number | null;
+            /**
+             * Runs In Scope
+             * @description Captures the artefact pooled.
+             * @default 0
+             */
+            runs_in_scope: number;
             /** Size Bytes */
             size_bytes?: number | null;
             /**
@@ -2730,6 +2879,12 @@ export interface components {
             started_at?: string | null;
             /** @default queued */
             state: components["schemas"]["ReportState"];
+            /**
+             * Step
+             * @description What it is doing right now.
+             * @default
+             */
+            step: string;
             /** Title */
             title: string;
             /**
@@ -2737,6 +2892,8 @@ export interface components {
              * @default
              */
             window_label: string;
+            /** @description Set when `kind` is workbook; the runs it pools. */
+            workbook?: components["schemas"]["WorkbookRequest"] | null;
         };
         /**
          * ReportRequest
@@ -3476,6 +3633,70 @@ export interface components {
             vendor: string;
             /** Vendor Reported Usd */
             vendor_reported_usd: number;
+        };
+        /**
+         * WorkbookRequest
+         * @description Which captures a data workbook covers, and how to label them.
+         *
+         *     The three ways of choosing runs are checked in the order declared:
+         *     explicit ids, then a single day, then a range. All three empty means the
+         *     newest run alone, because pooling every capture a prompt ever had would
+         *     turn "1 of 2" into "55 of 73" and mix answers taken weeks apart.
+         */
+        WorkbookRequest: {
+            /**
+             * Collapse Identical
+             * @description Count a byte-identical answer once. Off keeps every served copy.
+             * @default true
+             */
+            collapse_identical: boolean;
+            /** Date From */
+            date_from?: string | null;
+            /**
+             * Date To
+             * @description Inclusive; the whole day is covered.
+             */
+            date_to?: string | null;
+            /**
+             * Extra Media Domains
+             * @description Publishers to add to the curated media list for this project.
+             */
+            extra_media_domains?: string[];
+            /**
+             * Formats
+             * @description Which files to produce. Excel always carries every sheet.
+             */
+            formats?: components["schemas"]["ExportFormat"][];
+            /**
+             * Include Gap Analysis
+             * @description One row per pair with organic rank and the evidence behind the gap.
+             * @default true
+             */
+            include_gap_analysis: boolean;
+            /**
+             * Include Summary
+             * @description Platform standings and the four gap buckets on one page.
+             * @default true
+             */
+            include_summary: boolean;
+            /**
+             * Market
+             * @description Sheet name, e.g. Canada. Excel caps it at 31.
+             * @default Report
+             */
+            market: string;
+            /**
+             * On Date
+             * @description Every run that started on this UTC date.
+             */
+            on_date?: string | null;
+            /**
+             * Run Ids
+             * @description Exact runs to pool. Ids not belonging to this project are ignored.
+             */
+            run_ids?: string[];
+            /** Title */
+            title?: string | null;
         };
     };
     responses: never;
@@ -4578,9 +4799,44 @@ export interface operations {
             };
         };
     };
+    import_prompt_file_api_projects__project_id__prompts_import_file_post: {
+        parameters: {
+            query?: {
+                filename?: string;
+                preview?: boolean;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptFileResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reports_api_projects__project_id__reports_get: {
         parameters: {
             query?: {
+                kind?: components["schemas"]["ExportKind"] | null;
                 limit?: number;
             };
             header?: never;
@@ -4710,7 +4966,9 @@ export interface operations {
     };
     download_report_api_projects__project_id__reports__report_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: components["schemas"]["DownloadFormat"] | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -4891,6 +5149,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SamplingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_workbook_api_projects__project_id__workbooks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkbookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRecord"];
                 };
             };
             /** @description Validation Error */

@@ -1,9 +1,47 @@
-/** Import prompts from a file or pasted text, or add one prompt. Files are read in the browser. */
-import { useRef, useState } from "react";
-import { App, Button, Card, Col, Input, Row, Space, Typography, Upload } from "antd";
+/**
+ * Import prompts from a file or pasted text, or add one prompt.
+ *
+ * Plain text is read in the browser. A spreadsheet, a Word document, a CSV or a
+ * TSV goes to the server, which reads it and sends back what it found - see
+ * `SERVER_READ` below for why each one. Either way the result lands in the box
+ * below as editable text, and nothing is written until Import is pressed: a
+ * prompt id is minted once and never recomputed (ADR 0016), so a bad parse has
+ * to be caught before the write, not after it.
+ */
+import { useState } from "react";
+import { App, Alert, Button, Card, Col, Input, Row, Space, Typography, Upload } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import { useAddPrompt, useImportPrompts } from "@/api/mutations";
+import { useImportPromptFile } from "@/api/queries";
 import { parseImportText } from "@/lib/promptView";
+
+/**
+ * A file's bytes, via FileReader.
+ *
+ * Not `file.arrayBuffer()`: that method is missing from older DOM
+ * implementations, including the one the tests run against, and its absence
+ * only shows up at the moment someone uploads a real spreadsheet.
+ */
+function readBytes(file: File): Promise<ArrayBuffer> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = () => reject(new Error("Could not read that file."));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+/**
+ * Extensions the server parses rather than the browser.
+ *
+ * Spreadsheets and Word because they are ZIPs of XML. CSV and TSV because they
+ * have headers and delimiters, and reading them here would put a `Prompt`
+ * header row in the box as a prompt - the server already knows to skip it.
+ * Plain text is left alone: it is already the format the box expects.
+ */
+const SERVER_READ = [".xlsx", ".xlsm", ".docx", ".csv", ".tsv"];
+
+const ACCEPT = ".txt,.csv,.tsv,.xlsx,.xlsm,.docx";
 
 export function ImportCard({ projectId }: { projectId: string }) {
     const { message } = App.useApp();
@@ -13,12 +51,40 @@ export function ImportCard({ projectId }: { projectId: string }) {
     const [single, setSingle] = useState("");
     const [keyword, setKeyword] = useState("");
     const [subtopic, setSubtopic] = useState("");
-    const fileRef = useRef<HTMLInputElement>(null);
+    const readOnServer = useImportPromptFile(projectId);
+    const [source, setSource] = useState<string | null>(null);
     const parsed = parseImportText(text);
 
     const readFile = (file: File) => {
+        const name = file.name.toLowerCase();
+        if (SERVER_READ.some((ext) => name.endsWith(ext))) {
+            void readBytes(file)
+                .then((bytes) =>
+                    readOnServer.mutateAsync({ filename: file.name, bytes, preview: true }),
+                )
+                .then((result) => {
+                    setText(
+                        result.parsed
+                            .map((row) =>
+                                [row.prompt_text, row.keyword ?? "", row.subtopic ?? ""]
+                                    .join(" | ")
+                                    .replace(/( \| )+$/, ""),
+                            )
+                            .join("\n"),
+                    );
+                    setSource(`${file.name} — ${result.found} prompt(s) found`);
+                })
+                .catch((err: unknown) => {
+                    setSource(null);
+                    message.error(err instanceof Error ? err.message : "Could not read that file.");
+                });
+            return;
+        }
         const reader = new FileReader();
-        reader.onload = () => setText(String(reader.result ?? ""));
+        reader.onload = () => {
+            setText(String(reader.result ?? ""));
+            setSource(file.name);
+        };
         reader.onerror = () => message.error("Could not read that file.");
         reader.readAsText(file);
     };
@@ -30,19 +96,31 @@ export function ImportCard({ projectId }: { projectId: string }) {
                     <Space direction="vertical" style={{ width: "100%" }} size={8}>
                         <Space wrap>
                             <Upload
-                                accept=".txt,.csv,text/plain"
+                                accept={ACCEPT}
                                 showUploadList={false}
                                 beforeUpload={(file) => {
                                     readFile(file);
                                     return false;
                                 }}
                             >
-                                <Button icon={<UploadOutlined />}>Choose a prompts file</Button>
+                                <Button icon={<UploadOutlined />} loading={readOnServer.isPending}>
+                                    Choose a prompts file
+                                </Button>
                             </Upload>
                             <Typography.Text type="secondary">
-                                One prompt per line. Optional: <code>| keyword | subtopic</code>
+                                Excel, Word, CSV or plain text. One prompt per line or per row; a
+                                column headed <code>Prompt</code>, <code>Keyword</code> or{" "}
+                                <code>Section</code> is used when present.
                             </Typography.Text>
                         </Space>
+                        {source && (
+                            <Alert
+                                type="info"
+                                showIcon
+                                message={source}
+                                description="Check the prompts below before importing. Nothing has been saved yet."
+                            />
+                        )}
                         <Input.TextArea
                             aria-label="Prompts to import"
                             rows={5}
@@ -71,7 +149,6 @@ export function ImportCard({ projectId }: { projectId: string }) {
                             >
                                 {parsed.length ? `Import ${parsed.length} prompt(s)` : "Import"}
                             </Button>
-                            <input ref={fileRef} type="file" hidden />
                         </Space>
                     </Space>
                 </Col>

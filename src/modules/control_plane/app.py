@@ -12,6 +12,7 @@ A run request returns 202 with a `RunJob` immediately; the page polls
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, Response
@@ -20,12 +21,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.core.config import Settings, get_settings
+from src.core.logger import get_logger
 from src.integrations.schemas import Engine
 from src.integrations.usage import get_usage_ledger
 from src.modules.control_plane.auth import BasicAuthMiddleware
 from src.modules.control_plane.crawler_routes import register_crawler_routes
 from src.modules.control_plane.jobs import JobManager, QueueFull
 from src.modules.control_plane.project_access import register_project_access
+from src.modules.control_plane.prompt_files import extract_prompts
 from src.modules.control_plane.report_routes import register_report_routes
 from src.modules.control_plane.runner import ProjectRunner, engine_options
 from src.modules.control_plane.sampling_routes import register_sampling_routes
@@ -53,10 +56,13 @@ from src.modules.control_plane.schemas import (
 from src.modules.control_plane.store import ProjectStore
 from src.modules.prompt_tracking.atlas_export import export_atlas
 from src.modules.prompt_tracking.costing import CostReport, build_cost_report
+from src.modules.prompt_tracking.inputs import parse_prompt_lines
 from src.modules.prompt_tracking.schemas import AnswerSample
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB
+from src.modules.reporting.schemas import WorkbookRequest
 from src.modules.reporting.store import ReportStore
-from src.modules.reporting.worker import ReportInputs, ReportWorker
+from src.modules.reporting.workbook import WorkbookOptions
+from src.modules.reporting.worker import ReportInputs, ReportWorker, WorkbookInputs
 
 __all__ = ["STATIC_DIR", "UI_DIST", "create_app"]
 
@@ -65,6 +71,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 # Built React front end (`cd ui && npm run build`). Served at `/` when present;
 # the hand-written page stays reachable at `/legacy` until parity is confirmed.
 UI_DIST = _REPO_ROOT / "ui" / "dist"
+
+
+_logger = get_logger(__name__)
 
 
 def _ui_index() -> Path | None:
@@ -76,6 +85,30 @@ class ImportBody(BaseModel):
     """Prompts-file text posted from the browser (files are read client-side)."""
 
     text: str = Field(min_length=1, max_length=2_000_000)
+
+
+class ParsedPrompt(BaseModel):
+    """One prompt a file was read as, before anything is stored."""
+
+    prompt_text: str
+    keyword: str | None = None
+    subtopic: str | None = None
+
+
+class PromptFileResult(BaseModel):
+    """What a file was read as, and what was done with it.
+
+    `added` is empty on a preview. The UI shows the parse first because an
+    import that read the wrong column produces three hundred prompts whose ids
+    are already minted, and a prompt_id is never recomputed (ADR 0016).
+    """
+
+    filename: str
+    found: int
+    parsed: list[ParsedPrompt]
+    added: list[TrackedPrompt] = Field(default_factory=list)
+    skipped: int = 0
+    """Prompts the project already tracks, or rows too short to be a prompt."""
 
 
 class RunRow(BaseModel):
@@ -275,6 +308,57 @@ def create_app(
         store.get_project(project_id)
         return store.import_prompts(project_id, body.text)
 
+    @app.post(
+        "/api/projects/{project_id}/prompts/import-file",
+        response_model=PromptFileResult,
+        dependencies=owner_only,
+    )
+    async def import_prompt_file(
+        project_id: str,
+        request: Request,
+        filename: str = "prompts.xlsx",
+        preview: bool = False,
+    ) -> PromptFileResult:
+        """Read prompts out of an uploaded .xlsx, .docx, .csv or .txt.
+
+        The body is the file's bytes; `filename` only chooses the reader and
+        never becomes a path. With `preview=true` nothing is written, so an
+        analyst can check the parse before three hundred prompt ids are minted.
+        """
+        store.get_project(project_id)
+        raw = bytes(await request.body())
+        text = extract_prompts(filename, raw)
+        parsed = [
+            ParsedPrompt(
+                prompt_text=custom.prompt_text, keyword=custom.keyword, subtopic=custom.subtopic
+            )
+            for custom in parse_prompt_lines(text)
+        ]
+        if preview:
+            return PromptFileResult(filename=filename, found=len(parsed), parsed=parsed)
+        existing = {p.prompt_text.strip().lower() for p in store.list_prompts(project_id)}
+        fresh = [p for p in parsed if p.prompt_text.strip().lower() not in existing]
+        added = store.import_prompts(
+            project_id,
+            "\n".join(f"{p.prompt_text} | {p.keyword or ''} | {p.subtopic or ''}" for p in fresh),
+        )
+        _logger.info(
+            "prompt_file_imported",
+            extra={
+                "project_id": project_id,
+                "bytes": len(raw),
+                "found": len(parsed),
+                "added": len(added),
+            },
+        )
+        return PromptFileResult(
+            filename=filename,
+            found=len(parsed),
+            parsed=parsed,
+            added=added,
+            skipped=len(parsed) - len(added),
+        )
+
     @app.get("/api/projects/{project_id}/prompts/{tracked_id}", response_model=TrackedPrompt)
     async def get_prompt(project_id: str, tracked_id: str) -> TrackedPrompt:
         return store.get_prompt(project_id, tracked_id)
@@ -469,11 +553,45 @@ def create_app(
             spend_usd=spend,
         )
 
+    def workbook_inputs(project_id: str, request: WorkbookRequest) -> WorkbookInputs:
+        """Resolve one workbook's scope from the project and the request.
+
+        The project's own configured domains drive the counting, which is the
+        structural fix for a hand-run export that under-counted a brand owning
+        five domains because only two were passed on the command line.
+        """
+        project = store.get_project(project_id)
+        client = project.client
+        start, end = request.window
+        return WorkbookInputs(
+            lob=client.lob,
+            db_path=db.path,
+            options=WorkbookOptions(
+                project_id=project_id,
+                market=request.market or client.lob,
+                brand_terms=tuple(client.brand_terms()),
+                client_domains=tuple(d.lower().lstrip(".") for d in client.domains),
+                competitor_names=tuple(client.competitor_names),
+                competitor_domains=tuple(d.lower().lstrip(".") for d in client.competitor_domains),
+                media_domains=tuple(request.extra_media_domains),
+                include_summary=request.include_summary,
+                include_gap_analysis=request.include_gap_analysis,
+                collapse_identical=request.collapse_identical,
+            ),
+            run_ids=list(request.run_ids),
+            # A date names a whole UTC day: a crawl that started at 23:40 is on
+            # the day the operator picked, not excluded by a midnight boundary.
+            date_from=datetime.combine(start, time.min, tzinfo=UTC) if start else None,
+            date_to=datetime.combine(end, time.max, tzinfo=UTC) if end else None,
+        )
+
     register_report_routes(
         app,
         store=store,
         reports=report_store,
-        worker=ReportWorker(report_store, report_inputs, settings=active),
+        worker=ReportWorker(
+            report_store, report_inputs, workbook_loader=workbook_inputs, settings=active
+        ),
         alerts=runner.alerts,
         guard=guard,
         settings=store_settings,

@@ -47,6 +47,8 @@ that imports everything.
 | `perplexity.py` | `POST /v1/responses` (Agent API), model `perplexity/sonar`, `web_search` tool forced with `user_location`, 120 s timeout | `EngineAnswer`; sources from the `search_results` output item, ordered by `[n]` markers when present |
 | `gemini_search.py` | `POST models/{model}:generateContent` with `google_search` tool, key in header | `EngineAnswer`; `resolved=False` for unresolved redirect links |
 | `serp_api.py` | `GET search.json?engine=google` (+ `google_ai_overview` with `page_token`); `gl`/`hl`/`location` from the project locale, `device` fixed | `SerpSnapshot` (AI Overview + `organic_results`) / `EngineAnswer`; `search_and_ask()` returns both from one call |
+| `serp_ai_mode.py` | `GET search.json?engine=google_ai_mode`, same key, quota and breaker as `serp_api.py` | `EngineAnswer`; no organic ranking; `resolved=False` for opaque Google links |
+| `copilot.py` | `GET api.api.sh/copilot/v1/ask` with `country` | `EngineAnswer`; third-party route, no fan-out queries |
 | `url_resolver.py` | HEAD per redirect hop, pinned transport, robots per host | `ResolvedUrl` |
 | `slack.py` | `POST` to an incoming webhook, host pinned to `hooks.slack.com` | — (alert delivery; the URL is a credential and is never logged) |
 | `email_send.py` | SMTP + STARTTLS via stdlib, not HTTP, so not a `BaseAPIClient` | — (report delivery and alerts; recipients masked in every log line) |
@@ -371,12 +373,57 @@ cards, fed to `InsightEngine` through its `extra_cards` hook so analyst state
 applies. Purge runs at start-up and after every import. `delete_project` clears
 the project's crawler data.
 
+### Data workbooks (ADR 0029, ADR 0031) — `src/modules/reporting/workbook.py`
+
+The analyst's artefact, beside the executive PDF and sharing its table, queue,
+retention and download route (`kind` discriminates the row).
+
+| Piece | Role |
+| :-- | :-- |
+| `resolve_runs(conn, lob, *, run_ids, date_from, date_to, limit)` | The scope. Explicit ids win, then a UTC-day window over `started_at`, then the newest run alone. Ids are checked against the database rather than trusted, so a caller cannot widen its scope past its own line of business |
+| `collect(conn, lob, run_ids, *, collapse_identical)` | Every prompt x platform pair with its answers in capture order. A pair is emitted even when every answer failed, so a prompt never silently vanishes from a sheet whose rows a client counts. Byte-identical answers collapse to one observation |
+| `build_rows(pairs, options, labels, *, pooled)` | `(rows, answer_rows, facts)`. **Rates pool the answers; percentages are never averaged** — a mean of ratios lets a half-failed capture move a headline number on its own. `facts` is the per-pair counts, so every sheet reads one set of numbers |
+| `gap_category` / `gap_priority` | The four buckets (competitors win / both / client wins / neither), and this tool's own priority rule: commercial intent, winnability, organic proximity. Printed on the Method sheet because no rule could be recovered from the hand-built original |
+| `_organic_ranks` / `_read_not_cited` / `_reasons` | The gap sheet's evidence: Google's position for the same wording from the same run, client pages an AI crawler read and no answer cited (**project-wide** — an access log does not say which question a bot was answering), and a note assembled only from what is in the workbook |
+| `build_workbook(..., on_progress)` | Summary → Gap Analysis → \<Market\> → Answers → Method. `on_progress(percent, step)` fires once per stage, not per row |
+| `workbook_csv` / `workbook_json` | The market sheet flat (with a BOM, or Excel reads UTF-8 as Windows-1252) and the per-pair counts. Both from the same `WorkbookResult`, never a second read of the database |
+
+Control plane side: `workbook_inputs()` in `app.py` builds `WorkbookOptions`
+from the **project record** — the structural fix for a hand-run export that
+counted a brand on two of its five domains. `POST .../workbooks` is an owner
+write (a workbook carries every captured answer verbatim); listing stays open
+per ADR 0019. The download route takes a `DownloadFormat` enum checked against
+the formats the row was asked for, and `ReportStore` builds every path from the
+record's own id plus a suffix from a fixed tuple, sweeping all of them on delete
+and purge.
+
+### Prompt file import (ADR 0031) — `src/modules/control_plane/prompt_files.py`
+
+`extract_prompts(filename, data)` reduces `.xlsx`, `.xlsm`, `.docx`, `.csv`,
+`.tsv` and `.txt` to the `prompt | keyword | subtopic` lines `parse_prompt_lines`
+already understands; the store still decides what a prompt is. Headers are
+matched exactly against a known list, so `Prompt ID` is not read as the prompt,
+and an unheaded list keeps its first row. A `.docx` is read as the ZIP of XML it
+is, with `zipfile` and `xml.etree` — paragraphs and table rows, each paragraph
+read once. The old binary `.xls` is refused by its OLE2 magic bytes with
+instructions, not mis-parsed.
+
+An upload is untrusted: 8 MB on the file, 64 MB on what the archive *declares*
+it expands to (checked against the ZIP directory before any decompression),
+5,000 rows, 1,000 characters a cell. A pipe inside a cell becomes a slash so one
+prompt cannot split into two fields. `POST .../prompts/import-file` is an owner
+write and takes `preview=true`, which reads without creating anything — a
+`prompt_id` is minted once and never recomputed (ADR 0016), so a wrong parse has
+to be caught before the write.
+
 ## 4. Storage
 
 SQLite at `TRACKER_DB_PATH` (ADR 0003). Tables: `prompts`, `snapshots`,
 `projects`, `project_prompts` (control-plane configuration, JSON payloads),
 `answer_samples` (one row per raw engine answer: model, response id, verdict),
-`organic_snapshots`, `runs`, `jobs` (scheduler state), and the crawler-log
+`organic_snapshots`, `runs`, `jobs` (scheduler state), `report_runs` (one row
+per artefact, PDF or workbook, with its progress and the request it was built
+from), and the crawler-log
 aggregates `crawler_imports`, `crawler_import_days`, `crawler_hits`,
 `crawler_stealth` (per-day counts only; no addresses or lines). Column additions after
 first release are applied idempotently by `_migrate()`. Every connection goes

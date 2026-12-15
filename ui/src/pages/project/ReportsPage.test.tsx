@@ -13,7 +13,7 @@ describe("reports and alerts", () => {
 
         expect(await screen.findByText("Executive reports")).toBeInTheDocument();
         // The list loads after the card; wait for it rather than racing the query.
-        expect(await screen.findByText(/No reports yet/)).toBeInTheDocument();
+        expect(await screen.findByText(/Nothing exported yet/)).toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: /Export a report/ }));
         const dialog = await screen.findByRole("dialog");

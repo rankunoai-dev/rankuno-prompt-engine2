@@ -1,4 +1,4 @@
-/** Client-ready PDFs and the alert destination (ADR 0024). */
+/** Client-ready PDFs (ADR 0024), data workbooks (ADR 0029) and the alert destination. */
 import { useState } from "react";
 import {
     Alert,
@@ -12,6 +12,7 @@ import {
     Input,
     Modal,
     Popconfirm,
+    Progress,
     Select,
     Skeleton,
     Space,
@@ -21,9 +22,17 @@ import {
     Tooltip,
     Typography,
 } from "antd";
-import { DownloadOutlined, FilePdfOutlined } from "@ant-design/icons";
+import { DownloadOutlined, FileExcelOutlined, FilePdfOutlined } from "@ant-design/icons";
+
 import { useOutletContext } from "react-router-dom";
-import type { AlertRecord, AlertRule, Project, ReportRecord, ReportRequest } from "@/api/endpoints";
+import type {
+    AlertRecord,
+    AlertRule,
+    DownloadFormat,
+    Project,
+    ReportRecord,
+    ReportRequest,
+} from "@/api/endpoints";
 import { endpoints } from "@/api/endpoints";
 import {
     useAlertHistory,
@@ -34,6 +43,26 @@ import {
     useSaveAlerts,
 } from "@/api/queries";
 import { fmtDateTime } from "@/app/format";
+import { WorkbookCard, WorkbookDialog } from "./WorkbookCard";
+/** What each downloadable format is called on its button. */
+const FORMAT_LABEL: Record<DownloadFormat, string> = {
+    pdf: "PDF",
+    xlsx: "Excel",
+    csv: "CSV",
+    json: "JSON",
+};
+
+/**
+ * The formats this row has a file for, Excel or PDF first.
+ *
+ * Read from the request the row carries, not guessed from its kind: a workbook
+ * asked for as Excel alone must not offer a CSV link that 400s.
+ */
+function downloadable(row: ReportRecord): DownloadFormat[] {
+    if (row.kind !== "workbook" || !row.workbook) return ["pdf"];
+    const asked = new Set<string>(row.workbook.formats ?? ["xlsx"]);
+    return (["xlsx", "csv", "json"] as const).filter((f) => f === "xlsx" || asked.has(f));
+}
 
 const STATE_COLOR: Record<string, string> = {
     queued: "default",
@@ -386,6 +415,7 @@ export function ReportsPage() {
     const { data: reports, isLoading, error } = useReports(project.id);
     const remove = useDeleteReport(project.id);
     const [open, setOpen] = useState(false);
+    const [workbookOpen, setWorkbookOpen] = useState(false);
 
     if (error) return <Alert type="error" showIcon message={error.message} />;
 
@@ -395,7 +425,14 @@ export function ReportsPage() {
             dataIndex: "title",
             render: (title: string, row: ReportRecord) => (
                 <Space direction="vertical" size={0}>
-                    <Typography.Text strong>{title}</Typography.Text>
+                    <Space size={6}>
+                        {row.kind === "workbook" ? (
+                            <FileExcelOutlined style={{ color: "#1D6F42" }} />
+                        ) : (
+                            <FilePdfOutlined style={{ color: "#C00000" }} />
+                        )}
+                        <Typography.Text strong>{title}</Typography.Text>
+                    </Space>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {row.window_label || fmtDateTime(row.created_at)}
                     </Typography.Text>
@@ -405,12 +442,32 @@ export function ReportsPage() {
         {
             title: "State",
             dataIndex: "state",
-            width: 140,
-            render: (state: string, row: ReportRecord) => (
-                <Tooltip title={row.error ?? undefined}>
-                    <Tag color={STATE_COLOR[state] ?? "default"}>{state}</Tag>
-                </Tooltip>
-            ),
+            width: 170,
+            render: (state: string, row: ReportRecord) => {
+                // While it builds, the bar is the state: a tag reading "running"
+                // for ninety seconds tells an analyst nothing about whether it
+                // is nearly done or stuck.
+                if (state === "running" || state === "queued") {
+                    return (
+                        <Space direction="vertical" size={2} style={{ width: "100%" }}>
+                            <Progress
+                                percent={row.percent}
+                                size="small"
+                                status="active"
+                                aria-label={`${row.percent}% complete`}
+                            />
+                            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                {row.step || state}
+                            </Typography.Text>
+                        </Space>
+                    );
+                }
+                return (
+                    <Tooltip title={row.error ?? undefined}>
+                        <Tag color={STATE_COLOR[state] ?? "default"}>{state}</Tag>
+                    </Tooltip>
+                );
+            },
         },
         {
             title: "Summary by",
@@ -432,11 +489,35 @@ export function ReportsPage() {
                 ),
         },
         {
-            title: "Pages",
+            title: "Size",
             dataIndex: "pages",
-            width: 90,
-            render: (pages: number | null, row: ReportRecord) =>
-                pages ? `${pages} · ${bytes(row.size_bytes)}` : "—",
+            width: 180,
+            render: (pages: number | null, row: ReportRecord) => {
+                if (row.kind === "workbook") {
+                    if (row.rows === null) return "—";
+                    return (
+                        <Tooltip
+                            title={
+                                row.pooled
+                                    ? `Pooled across ${row.runs_in_scope} captures (${row.answers_in_scope} answers); the answers are on their own sheet.`
+                                    : `${row.runs_in_scope} capture(s), ${row.answers_in_scope} answers.`
+                            }
+                        >
+                            <Space direction="vertical" size={0}>
+                                <span>
+                                    {row.rows} rows · {bytes(row.size_bytes)}
+                                </span>
+                                {row.flagged_rows ? (
+                                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                        {row.flagged_rows} with a note
+                                    </Typography.Text>
+                                ) : null}
+                            </Space>
+                        </Tooltip>
+                    );
+                }
+                return pages ? `${pages} pages · ${bytes(row.size_bytes)}` : "—";
+            },
         },
         {
             title: "Emailed",
@@ -447,18 +528,25 @@ export function ReportsPage() {
         {
             title: "",
             key: "actions",
-            width: 170,
+            width: 240,
             render: (_: unknown, row: ReportRecord) => (
-                <Space>
-                    <Button
-                        size="small"
-                        icon={<DownloadOutlined />}
-                        disabled={row.state !== "done" || !!row.purged_at}
-                        href={endpoints.reportDownloadUrl(project.id, row.id)}
-                        download
-                    >
-                        PDF
-                    </Button>
+                <Space wrap size={4}>
+                    {downloadable(row).map((format) => (
+                        <Button
+                            key={format}
+                            size="small"
+                            icon={
+                                format === "xlsx" || format === "pdf" ? (
+                                    <DownloadOutlined />
+                                ) : undefined
+                            }
+                            disabled={row.state !== "done" || !!row.purged_at}
+                            href={endpoints.reportDownloadUrl(project.id, row.id, format)}
+                            download
+                        >
+                            {FORMAT_LABEL[format]}
+                        </Button>
+                    ))}
                     <Popconfirm
                         title="Delete this report?"
                         okText="Delete"
@@ -532,6 +620,8 @@ export function ReportsPage() {
                 </Typography.Paragraph>
             </Card>
 
+            <WorkbookCard project={project} onOpen={() => setWorkbookOpen(true)} />
+
             {isLoading ? (
                 <Skeleton active paragraph={{ rows: 4 }} />
             ) : reports?.length ? (
@@ -542,13 +632,18 @@ export function ReportsPage() {
                     pagination={{ pageSize: 10, hideOnSinglePage: true }}
                 />
             ) : (
-                <Empty description="No reports yet. Export one to send a client the month's numbers." />
+                <Empty description="Nothing exported yet. A PDF sends a client the month's numbers; a workbook gives an analyst every answer behind them." />
             )}
 
             <AlertsCard project={project} />
             <AlertHistory project={project} />
 
             <ExportDialog project={project} open={open} onClose={() => setOpen(false)} />
+            <WorkbookDialog
+                project={project}
+                open={workbookOpen}
+                onClose={() => setWorkbookOpen(false)}
+            />
         </div>
     );
 }

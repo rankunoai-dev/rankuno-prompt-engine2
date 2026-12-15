@@ -9,9 +9,21 @@ import pytest
 from src.core.branding import Brand
 from src.core.config import Settings
 from src.core.errors import IntegrationError
-from src.modules.reporting.schemas import NarrativeSource, ReportRequest, ReportState
+from src.modules.reporting.schemas import (
+    ExportFormat,
+    ExportKind,
+    NarrativeSource,
+    ReportRequest,
+    ReportState,
+    WorkbookRequest,
+)
 from src.modules.reporting.store import ReportStore
-from src.modules.reporting.worker import QueueFull, ReportInputs, ReportWorker
+from src.modules.reporting.worker import (
+    QueueFull,
+    ReportInputs,
+    ReportWorker,
+    WorkbookInputs,
+)
 
 # A real 4x2 PNG: Pillow verifies the CRC, so a hand-written header fails.
 PNG = bytes.fromhex(
@@ -203,3 +215,242 @@ def test_deleting_a_report_and_a_project_removes_the_artefacts(
     store.delete_project(project.id)
     assert store.list_for(project.id) == []
     assert path is not None and not path.exists()
+
+
+# -- sibling formats ------------------------------------------------------
+
+
+def _workbook_record(store, project):
+    """A done workbook row with its three files on disk."""
+    record = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(formats=[ExportFormat.XLSX, ExportFormat.CSV, ExportFormat.JSON]),
+    )
+    record.file_name = store.write_artifact(record, b"xlsx-bytes")
+    store.write_artifact(record, b"csv,bytes", "csv")
+    store.write_artifact(record, b'{"a":1}', "json")
+    record.state = ReportState.DONE
+    store.save(record)
+    return record
+
+
+def test_every_requested_format_is_written_under_the_record_id(store, project):
+    record = _workbook_record(store, project)
+    for suffix, expected in (("xlsx", b"xlsx-bytes"), ("csv", b"csv,bytes"), ("json", b'{"a":1}')):
+        path = store.file_path(record, suffix)
+        assert path is not None and path.name == f"{record.id}.{suffix}"
+        assert path.read_bytes() == expected
+
+
+def test_a_format_this_app_does_not_write_is_refused_before_a_path_is_built(store, project):
+    """The suffix is checked against a fixed set, never used as given."""
+    record = _workbook_record(store, project)
+    for bad in ("exe", "../../etc/passwd", "xlsx.exe", ""):
+        with pytest.raises(ValueError, match="not a format"):
+            store.file_path(record, bad)
+        with pytest.raises(ValueError, match="not a format"):
+            store.write_artifact(record, b"x", bad)
+
+
+def test_deleting_sweeps_every_sibling_format(store, project):
+    """A CSV left behind after the row says it is gone is a data leak."""
+    record = _workbook_record(store, project)
+    paths = [store.file_path(record, s) for s in ("xlsx", "csv", "json")]
+    assert all(p is not None and p.exists() for p in paths)
+    assert store.delete(record.id) is True
+    assert not any(p.exists() for p in paths if p is not None)
+
+
+def test_purging_sweeps_every_sibling_format(store, project):
+    import sqlite3
+
+    record = _workbook_record(store, project)
+    paths = [store.file_path(record, s) for s in ("xlsx", "csv", "json")]
+    with sqlite3.connect(store._path) as conn:  # noqa: SLF001 - fixing the row's age
+        conn.execute(
+            "UPDATE report_runs SET created_at=? WHERE id=?",
+            ((datetime.now(UTC) - timedelta(days=500)).isoformat(), record.id),
+        )
+    assert store.purge(400) == 1
+    assert not any(p.exists() for p in paths if p is not None)
+
+
+def test_the_record_lists_only_the_formats_it_was_asked_for(store, project):
+    record = _workbook_record(store, project)
+    assert record.formats() == ("xlsx", "csv", "json")
+
+    csv_only = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(formats=[ExportFormat.CSV]),
+    )
+    # Excel is always present: it is the workbook itself, not an extra.
+    assert csv_only.formats() == ("xlsx", "csv")
+
+
+def test_a_pdf_report_offers_only_a_pdf(store, project, insights, positions, previous_positions):
+    worker = _worker(store, _inputs(project, insights, positions, previous_positions))
+    done = worker.generate(store.create(project.id, ReportRequest(), project.brand, "t"))
+    assert done.formats() == ("pdf",)
+    assert done.media_type == "application/pdf"
+
+
+# -- the worker's workbook path -------------------------------------------
+
+
+@pytest.fixture
+def workbook_db(tmp_path):
+    """A real time-series database with one capture, built through the store.
+
+    Reuses the workbook tests' fixture rather than writing rows by hand, so a
+    schema rename breaks this test too.
+    """
+    from tests.modules.reporting.test_workbook import LOB, RUN_C, seed_time_series
+
+    return LOB, RUN_C, seed_time_series(tmp_path / "ts.sqlite").path
+
+
+def _workbook_worker(store, project, lob, db_path, request_formats):
+    from src.modules.reporting.workbook import WorkbookOptions
+
+    def loader(_project_id: str, request: WorkbookRequest) -> WorkbookInputs:
+        assert request.formats == request_formats
+        return WorkbookInputs(
+            lob=lob,
+            db_path=db_path,
+            options=WorkbookOptions(market="Canada", brand_terms=("Manulife",)),
+            run_ids=list(request.run_ids),
+        )
+
+    return ReportWorker(
+        store,
+        lambda _pid, _cid: None,  # type: ignore[arg-type,return-value]
+        workbook_loader=loader,
+        settings=Settings(anthropic_api_key=None),
+        autostart=False,
+    )
+
+
+def test_the_worker_builds_a_workbook_with_every_requested_format(store, project, workbook_db):
+    lob, run_id, db_path = workbook_db
+    formats = [ExportFormat.XLSX, ExportFormat.CSV, ExportFormat.JSON]
+    worker = _workbook_worker(store, project, lob, db_path, formats)
+    record = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Canada data workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(market="Canada", run_ids=[run_id], formats=formats),
+    )
+
+    done = worker.generate(record)
+
+    assert done.state is ReportState.DONE, done.error
+    assert done.rows and done.rows > 0
+    assert done.answers_in_scope > 0
+    assert done.runs_in_scope == 1
+    assert done.percent == 100 and done.step == "Ready"
+    for suffix in ("xlsx", "csv", "json"):
+        path = store.file_path(done, suffix)
+        assert path is not None and path.exists(), f"no .{suffix} was written"
+        assert path.stat().st_size > 0
+
+
+def test_a_format_that_was_not_asked_for_is_not_written(store, project, workbook_db):
+    lob, run_id, db_path = workbook_db
+    formats = [ExportFormat.XLSX]
+    worker = _workbook_worker(store, project, lob, db_path, formats)
+    record = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Canada data workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(market="Canada", run_ids=[run_id], formats=formats),
+    )
+
+    done = worker.generate(record)
+
+    assert done.state is ReportState.DONE, done.error
+    assert store.file_path(done, "xlsx").exists()  # type: ignore[union-attr]
+    assert not store.file_path(done, "csv").exists()  # type: ignore[union-attr]
+
+
+def test_progress_is_saved_as_the_build_runs(store, project, workbook_db):
+    """The browser polls the row, so the row has to carry the stage."""
+    lob, run_id, db_path = workbook_db
+    worker = _workbook_worker(store, project, lob, db_path, [ExportFormat.XLSX])
+    record = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Canada data workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(market="Canada", run_ids=[run_id]),
+    )
+    seen: list[tuple[int, str]] = []
+    original = store.save
+
+    def spy(row):
+        seen.append((row.percent, row.step))
+        return original(row)
+
+    store.save = spy  # type: ignore[method-assign]
+    try:
+        worker.generate(record)
+    finally:
+        store.save = original  # type: ignore[method-assign]
+
+    percents = [p for p, _ in seen]
+    assert percents == sorted(percents), "progress must not go backwards"
+    assert percents[-1] == 100
+    assert any(step and step != "Ready" for _, step in seen), "a bar with no label says nothing"
+
+
+def test_a_pdf_reports_its_stages_too(store, project, insights, positions, previous_positions):
+    """A bar stuck at 0% while the state says 'running' is worse than a tag."""
+    worker = _worker(store, _inputs(project, insights, positions, previous_positions))
+    record = store.create(project.id, ReportRequest(narrative=False), project.brand, "t")
+    seen: list[tuple[int, str]] = []
+    original = store.save
+
+    def spy(row):
+        seen.append((row.percent, row.step))
+        return original(row)
+
+    store.save = spy  # type: ignore[method-assign]
+    try:
+        done = worker.generate(record)
+    finally:
+        store.save = original  # type: ignore[method-assign]
+
+    assert done.state is ReportState.DONE, done.error
+    percents = [p for p, _ in seen]
+    assert percents == sorted(percents)
+    assert percents[-1] == 100
+    assert done.step == "Ready"
+    assert any(step not in {"", "Ready"} for _, step in seen)
+
+
+def test_a_workbook_without_a_loader_fails_the_row_rather_than_the_process(store, project):
+    """A process built without workbook support says so instead of crashing."""
+    worker = _worker(store, None)
+    record = store.create(
+        project.id,
+        ReportRequest(),
+        project.brand,
+        "Canada data workbook",
+        kind=ExportKind.WORKBOOK,
+        workbook=WorkbookRequest(market="Canada"),
+    )
+    done = worker.generate(record)
+    assert done.state is ReportState.FAILED
+    assert "without workbook support" in (done.error or "")

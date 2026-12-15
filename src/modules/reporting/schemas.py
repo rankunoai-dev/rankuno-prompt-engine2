@@ -11,11 +11,16 @@ Three layers, deliberately separate:
 The split is what makes the narrative safe to delegate: the model sees a
 FactSheet and may only restate it, and every number it writes is checked back
 against the same object before the PDF is drawn.
+
+One record covers both artefacts the product exports (ADR 0029): the executive
+PDF and the per-prompt data workbook. `kind` says which, and the two requests
+sit side by side rather than in a union, so a row written before workbooks
+existed still reads back without a migration of its JSON.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Final
 
@@ -28,6 +33,8 @@ from src.integrations.schemas import Engine
 
 __all__ = [
     "ActionFact",
+    "ExportFormat",
+    "ExportKind",
     "ChangeFact",
     "CompetitorFact",
     "EngineFact",
@@ -41,12 +48,17 @@ __all__ = [
     "ReportState",
     "SentimentFact",
     "WindowFact",
+    "WorkbookRequest",
 ]
 
 MAX_ACTIONS: Final = 8
 MAX_CHANGES: Final = 12
 MAX_PAGES: Final = 8
 MAX_COMPETITORS: Final = 8
+
+#: A workbook pooling more runs than this is almost always a mis-click, and the
+#: sheet stops being readable long before the query stops being cheap.
+MAX_RUNS_IN_SCOPE: Final = 24
 
 
 class ReportState(StrEnum):
@@ -56,6 +68,112 @@ class ReportState(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+
+
+class ExportKind(StrEnum):
+    """Which artefact a record describes."""
+
+    PDF = "pdf"
+    """The executive report: narrative, charts, one window (ADR 0024)."""
+
+    WORKBOOK = "workbook"
+    """The analyst's data workbook: one row per prompt x platform (ADR 0029)."""
+
+
+MEDIA_TYPES: Final[dict[str, str]] = {
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "csv": "text/csv; charset=utf-8",
+    "json": "application/json",
+}
+"""The only content types this module will serve, keyed by the only suffixes
+the store will write. A download's type is looked up here, never echoed back
+from whatever the caller asked for."""
+
+
+class DownloadFormat(StrEnum):
+    """What a download route will serve.
+
+    Deliberately not `ExportFormat`: that one says what a *workbook request*
+    may ask to be built, and a PDF is not one of those. Keeping them apart is
+    what stops `formats: ["pdf"]` on a workbook from type-checking.
+    """
+
+    PDF = "pdf"
+    XLSX = "xlsx"
+    CSV = "csv"
+    JSON = "json"
+
+
+class ExportFormat(StrEnum):
+    """A file a workbook request can produce.
+
+    Excel is the only one that can carry highlighting, several sheets and a
+    3,000-character answer in one cell, so it stays the default. The others
+    exist because a spreadsheet is not always what the next tool wants.
+    """
+
+    XLSX = "xlsx"
+    """The full workbook: every sheet, with the brand highlighted in the text."""
+
+    CSV = "csv"
+    """The market sheet alone, flat, for a pivot table or a database import."""
+
+    JSON = "json"
+    """The per-pair counts, for a script that does not want to parse a sheet."""
+
+
+class WorkbookRequest(StrictModel):
+    """Which captures a data workbook covers, and how to label them.
+
+    The three ways of choosing runs are checked in the order declared:
+    explicit ids, then a single day, then a range. All three empty means the
+    newest run alone, because pooling every capture a prompt ever had would
+    turn "1 of 2" into "55 of 73" and mix answers taken weeks apart.
+    """
+
+    run_ids: list[str] = Field(
+        default_factory=list,
+        max_length=MAX_RUNS_IN_SCOPE,
+        description="Exact runs to pool. Ids not belonging to this project are ignored.",
+    )
+    on_date: date | None = Field(
+        default=None, description="Every run that started on this UTC date."
+    )
+    date_from: date | None = None
+    date_to: date | None = Field(default=None, description="Inclusive; the whole day is covered.")
+    market: str = Field(
+        default="Report", max_length=31, description="Sheet name, e.g. Canada. Excel caps it at 31."
+    )
+    title: str | None = Field(default=None, max_length=120)
+    include_summary: bool = Field(
+        default=True, description="Platform standings and the four gap buckets on one page."
+    )
+    include_gap_analysis: bool = Field(
+        default=True,
+        description="One row per pair with organic rank and the evidence behind the gap.",
+    )
+    collapse_identical: bool = Field(
+        default=True,
+        description="Count a byte-identical answer once. Off keeps every served copy.",
+    )
+    formats: list[ExportFormat] = Field(
+        default_factory=lambda: [ExportFormat.XLSX],
+        max_length=3,
+        description="Which files to produce. Excel always carries every sheet.",
+    )
+    extra_media_domains: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Publishers to add to the curated media list for this project.",
+    )
+
+    @property
+    def window(self) -> tuple[date | None, date | None]:
+        """The resolved day range, with `on_date` read as a single-day window."""
+        if self.on_date is not None:
+            return self.on_date, self.on_date
+        return self.date_from, self.date_to
 
 
 class NarrativeSource(StrEnum):
@@ -253,12 +371,21 @@ class ReportRequest(StrictModel):
 
 
 class ReportRecord(StrictModel):
-    """One generation attempt."""
+    """One generation attempt, for either artefact.
+
+    `request` stays required and every one of its fields has a default, so a
+    workbook row carries a harmless empty one rather than forcing the field
+    optional and breaking every reader of the PDF path.
+    """
 
     id: str = Field(min_length=8)
     project_id: str = Field(min_length=8)
+    kind: ExportKind = ExportKind.PDF
     state: ReportState = ReportState.QUEUED
-    request: ReportRequest
+    request: ReportRequest = Field(default_factory=lambda: ReportRequest())
+    workbook: WorkbookRequest | None = Field(
+        default=None, description="Set when `kind` is workbook; the runs it pools."
+    )
     brand: Brand
     title: str
     created_at: datetime
@@ -267,6 +394,20 @@ class ReportRecord(StrictModel):
     file_name: str | None = Field(default=None, description="Inside the project's report folder.")
     size_bytes: int | None = Field(default=None, ge=0)
     pages: int | None = Field(default=None, ge=0)
+    rows: int | None = Field(default=None, ge=0, description="Workbook rows written.")
+    flagged_rows: int | None = Field(
+        default=None, ge=0, description="Workbook rows carrying a Note the reader must see."
+    )
+    percent: int = Field(
+        default=0, ge=0, le=100, description="How far the build has got, for a live progress bar."
+    )
+    step: str = Field(default="", max_length=120, description="What it is doing right now.")
+    runs_in_scope: int = Field(default=0, ge=0, description="Captures the artefact pooled.")
+    answers_in_scope: int = Field(default=0, ge=0, description="Usable answers behind the rates.")
+    pooled: bool = Field(
+        default=False,
+        description="True when the scope passed two answers per pair and the layout switched.",
+    )
     narrative_source: NarrativeSource | None = None
     narrative_model: str | None = None
     spend_usd: float = Field(default=0.0, ge=0.0)
@@ -279,3 +420,24 @@ class ReportRecord(StrictModel):
     def downloadable(self) -> bool:
         """True when a file exists to serve."""
         return self.state is ReportState.DONE and self.file_name is not None and not self.purged_at
+
+    @property
+    def suffix(self) -> str:
+        """The artefact's file extension."""
+        return "xlsx" if self.kind is ExportKind.WORKBOOK else "pdf"
+
+    @property
+    def media_type(self) -> str:
+        """What to serve the artefact as."""
+        return MEDIA_TYPES[self.suffix]
+
+    def formats(self) -> tuple[str, ...]:
+        """Every suffix this record has a file for, the default first.
+
+        Read from the request rather than from disk, so a download link is
+        offered only for a format that was actually asked for.
+        """
+        if self.kind is not ExportKind.WORKBOOK or self.workbook is None:
+            return (self.suffix,)
+        asked = {fmt.value for fmt in self.workbook.formats} | {ExportFormat.XLSX.value}
+        return tuple(fmt.value for fmt in ExportFormat if fmt.value in asked)

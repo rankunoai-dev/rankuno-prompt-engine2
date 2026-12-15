@@ -12,7 +12,14 @@ from src.modules.control_plane.runner import ProjectRunner
 from tests.modules.control_plane.conftest import CLIENT, NOW
 from tests.modules.control_plane.test_runner import FakePipeline
 
-ENGINES = {"GOOGLE_AI_OVERVIEW", "CHATGPT_SEARCH", "PERPLEXITY", "GEMINI"}
+ENGINES = {
+    "GOOGLE_AI_OVERVIEW",
+    "GOOGLE_AI_MODE",
+    "CHATGPT_SEARCH",
+    "COPILOT",
+    "PERPLEXITY",
+    "GEMINI",
+}
 
 
 def _client(store, db, settings, fake):
@@ -46,7 +53,9 @@ def test_index_health_and_options(client):
     opts = client.get("/api/options").json()
     assert [e["value"] for e in opts["engines"]] == [
         "GOOGLE_AI_OVERVIEW",
+        "GOOGLE_AI_MODE",
         "CHATGPT_SEARCH",
+        "COPILOT",
         "PERPLEXITY",
         "GEMINI",
     ]
@@ -140,7 +149,9 @@ def test_run_is_queued_then_visible_with_progress(client):
     done = client.get(f"/api/jobs/{job['id']}").json()
     assert done["state"] == "finished"
     assert done["progress"]["phase"] == "done" and done["progress"]["percent"] == 100.0
-    assert done["progress"]["checks_total"] == 4 and done["progress"]["checks_done"] == 4
+    # one prompt x every platform the project tracks, which is all of them here
+    assert done["progress"]["checks_total"] == len(ENGINES)
+    assert done["progress"]["checks_done"] == len(ENGINES)
     out = done["outcome"]
     assert out["batches"] == 1 and out["prompts_run"] == 1 and out["statuses"] == ["success"]
     assert (
@@ -199,7 +210,8 @@ def test_atlas_data_is_served_live_from_the_store(client):
     client.post(f"/api/projects/{pid}/run")
     client.jobs.run_pending()
     doc = client.get("/docs/prompt-atlas-data.json").json()
-    assert len(doc["snapshots"]) == 4 and doc["snapshots"][0]["mention_rate"] == 0.0
+    assert len(doc["snapshots"]) == len(ENGINES)
+    assert doc["snapshots"][0]["mention_rate"] == 0.0
     assert doc["prompts"][0]["prompt_text"] == "Some prompt text"
     assert doc["meta"]["competitor_domains"] == ["coupa.com"]
     assert client.get("/reports/prompt-atlas-data.json?lob=other").json()["prompts"] == []
@@ -291,7 +303,7 @@ def test_consolidation_routes(client):
     assert out["consolidation_id"]
     view = client.get(f"/api/projects/{pid}/positions").json()
     assert view["consolidation"]["trigger"] == "auto" and view["consolidation"]["window_runs"] == 2
-    assert len(view["positions"]) == 4 and view["runs_since_last"] == 0
+    assert len(view["positions"]) == len(ENGINES) and view["runs_since_last"] == 0
     assert view["positions"][0]["cited"] is True and view["positions"][0]["runs"] == 2
 
     manual = client.post(
@@ -437,3 +449,65 @@ def test_locale_reaches_the_pipeline_and_freezes_after_the_first_crawl(client):
     # Re-sending the same locale is not a change, so it is allowed.
     assert client.put(f"/api/projects/{pid}", json={"locale": london}).status_code == 200
     assert client.get(f"/api/projects/{pid}").json()["locale"]["city"] == "London"
+
+
+def test_import_prompt_file_previews_before_it_writes(client):
+    """A preview mints nothing: an id, once minted, is never recomputed (ADR 0016)."""
+    from tests.modules.control_plane.test_prompt_files import make_xlsx
+
+    pid = _create(client)["id"]
+    data = make_xlsx(
+        [
+            ["Prompt", "Keyword", "Section"],
+            ["which supplier management tool is best", "supplier management", "Sourcing"],
+            ["how does e-procurement reduce cost", "e-procurement", "Savings"],
+        ]
+    )
+    res = client.post(
+        f"/api/projects/{pid}/prompts/import-file",
+        params={"filename": "client-list.xlsx", "preview": "true"},
+        content=data,
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["found"] == 2
+    assert body["added"] == []
+    assert body["parsed"][0]["keyword"] == "supplier management"
+    assert client.get(f"/api/projects/{pid}/prompts").json() == []
+
+    res = client.post(
+        f"/api/projects/{pid}/prompts/import-file",
+        params={"filename": "client-list.xlsx"},
+        content=data,
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["found"] == 2 and len(body["added"]) == 2 and body["skipped"] == 0
+    assert len(client.get(f"/api/projects/{pid}/prompts").json()) == 2
+
+
+def test_importing_the_same_file_twice_adds_nothing_the_second_time(client):
+    from tests.modules.control_plane.test_prompt_files import make_xlsx
+
+    pid = _create(client)["id"]
+    data = make_xlsx([["Prompt"], ["which supplier management tool is best"]])
+    first = client.post(
+        f"/api/projects/{pid}/prompts/import-file", params={"filename": "a.xlsx"}, content=data
+    ).json()
+    second = client.post(
+        f"/api/projects/{pid}/prompts/import-file", params={"filename": "a.xlsx"}, content=data
+    ).json()
+    assert len(first["added"]) == 1
+    assert second["found"] == 1 and second["added"] == [] and second["skipped"] == 1
+    assert len(client.get(f"/api/projects/{pid}/prompts").json()) == 1
+
+
+def test_import_prompt_file_rejects_an_unreadable_file(client):
+    pid = _create(client)["id"]
+    res = client.post(
+        f"/api/projects/{pid}/prompts/import-file",
+        params={"filename": "list.pdf"},
+        content=b"%PDF-1.4 not a prompt list",
+    )
+    assert res.status_code == 400
+    assert ".xlsx" in res.json()["detail"]

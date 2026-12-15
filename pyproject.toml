@@ -30,6 +30,8 @@ ui = [
     # operator develops on Windows. Pillow validates and sizes uploaded logos.
     "reportlab>=4.2",
     "pillow>=10.3",
+    # Excel data workbooks (ADR 0029).
+    "openpyxl>=3.1",
 ]
 dev = [
     "pypdf>=4.2",  # reads generated PDFs back in tests
@@ -107,6 +109,18 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "src.modules.reporting.pdf"
+disallow_subclassing_any = false
+disallow_any_unimported = false
+
+# openpyxl ships no type information either (ADR 0029). Same containment as
+# ReportLab: one module touches it, and the rows it writes are built from our
+# own values before openpyxl ever sees them.
+[[tool.mypy.overrides]]
+module = ["openpyxl.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "src.modules.reporting.workbook"
 disallow_subclassing_any = false
 disallow_any_unimported = false
 

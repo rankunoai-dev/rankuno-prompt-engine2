@@ -21,6 +21,7 @@ import type {
     AtlasDataset,
     ReportRecord,
     ReportRequest,
+    WorkbookRequest,
     Insights,
     Consolidation,
     CostReport,
@@ -379,6 +380,52 @@ export const liveHandlers = [
         mockState.prompts[id] = [...(mockState.prompts[id] ?? []), ...added];
         return HttpResponse.json(added);
     }),
+    /**
+     * The file reader. The real one parses .xlsx and .docx; here the body's
+     * bytes are decoded as text, which is enough to prove the UI sends the
+     * file and renders what came back.
+     */
+    http.post("/api/projects/:id/prompts/import-file", async ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const url = new URL(request.url);
+        const filename = url.searchParams.get("filename") ?? "prompts.xlsx";
+        const preview = url.searchParams.get("preview") === "true";
+        const text = new TextDecoder().decode(await request.arrayBuffer());
+        const parsed = text
+            .split(/\r?\n/)
+            .map((line) => line.split("|").map((part) => part.trim()))
+            .filter((parts) => parts[0] && parts[0].length >= 3)
+            .map((parts) => ({
+                prompt_text: parts[0]!,
+                keyword: parts[1] || null,
+                subtopic: parts[2] || null,
+            }));
+        if (!parsed.length) {
+            return HttpResponse.json(
+                { detail: "No prompts were found in that file." },
+                { status: 400 },
+            );
+        }
+        if (preview) {
+            return HttpResponse.json({
+                filename,
+                found: parsed.length,
+                parsed,
+                added: [],
+                skipped: 0,
+            });
+        }
+        const added = parsed.map((row) => makePrompt(id, row));
+        mockState.prompts[id] = [...(mockState.prompts[id] ?? []), ...added];
+        return HttpResponse.json({
+            filename,
+            found: parsed.length,
+            parsed,
+            added,
+            skipped: 0,
+        });
+    }),
     http.post("/api/projects/:id/prompts", async ({ params, request }) => {
         const id = String(params.id);
         if (!project(id)) return notFound(id);
@@ -732,6 +779,68 @@ export const crawlerHandlers = [
     }),
 ];
 
+/**
+ * A finished workbook row, exactly as the API returns one.
+ *
+ * Exported so a test can show the same row mid-build without hand-writing
+ * thirty fields that would drift from the real shape.
+ */
+export function makeWorkbookRecord(id: string, body: WorkbookRequest): ReportRecord {
+    const p = project(id)!;
+    const runs = body.run_ids?.length ?? 0;
+    const pooled = runs > 1;
+    return {
+        id: newId(),
+        project_id: id,
+        kind: "workbook",
+        state: "done",
+        workbook: {
+            run_ids: body.run_ids ?? [],
+            on_date: body.on_date ?? null,
+            date_from: body.date_from ?? null,
+            date_to: body.date_to ?? null,
+            market: body.market ?? "Report",
+            title: body.title ?? null,
+            include_summary: body.include_summary ?? true,
+            include_gap_analysis: body.include_gap_analysis ?? true,
+            collapse_identical: body.collapse_identical ?? true,
+            formats: body.formats ?? ["xlsx"],
+            extra_media_domains: body.extra_media_domains ?? [],
+        },
+        request: {
+            consolidation_id: null,
+            title: null,
+            narrative: true,
+            include_actions: true,
+            include_sentiment: true,
+            include_pages: true,
+            email_to: [],
+        },
+        rows: 300,
+        flagged_rows: 38,
+        runs_in_scope: Math.max(runs, 1),
+        answers_in_scope: pooled ? 596 : 300,
+        pooled,
+        percent: 100,
+        step: "Ready",
+        brand: p.brand,
+        title: body.title || `${body.market ?? "Report"} data workbook — 30 Nov 2026`,
+        created_at: now(),
+        started_at: now(),
+        finished_at: now(),
+        file_name: "workbook.xlsx",
+        size_bytes: 833_000,
+        pages: null,
+        narrative_source: null,
+        narrative_model: null,
+        spend_usd: 0,
+        window_label: pooled ? "2 crawls, 30 Nov 2026" : "1 crawl, 30 Nov 2026",
+        emailed_to: 0,
+        error: null,
+        purged_at: null,
+    };
+}
+
 export const reportHandlers = [
     http.get("/api/projects/:id/reports", ({ params }) => {
         const id = String(params.id);
@@ -747,7 +856,16 @@ export const reportHandlers = [
         const record: ReportRecord = {
             id: newId(),
             project_id: id,
+            kind: "pdf",
             state: "done",
+            workbook: null,
+            rows: null,
+            flagged_rows: null,
+            runs_in_scope: 6,
+            answers_in_scope: 540,
+            pooled: false,
+            percent: 100,
+            step: "Ready",
             request: {
                 consolidation_id: body.consolidation_id ?? null,
                 title: body.title ?? null,
@@ -773,6 +891,13 @@ export const reportHandlers = [
             error: null,
             purged_at: null,
         };
+        (mockState.reports[id] ??= []).unshift(record);
+        return HttpResponse.json(record, { status: 202 });
+    }),
+    http.post("/api/projects/:id/workbooks", async ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const record = makeWorkbookRecord(id, (await request.json()) as WorkbookRequest);
         (mockState.reports[id] ??= []).unshift(record);
         return HttpResponse.json(record, { status: 202 });
     }),

@@ -86,8 +86,11 @@ async function request<T>(
     retried = false,
 ): Promise<T> {
     const headers: Record<string, string> = {};
-    // A Blob or ArrayBuffer is sent as-is (the logo upload): the browser sets
-    // the type, and it must not be JSON-stringified into "[object Blob]".
+    // A Blob or ArrayBuffer is sent as-is (the logo upload, a prompt file): the
+    // browser sets the type, and it must not be JSON-stringified into
+    // "[object Blob]". Callers with a `File` read it to an ArrayBuffer first -
+    // a File from another realm fails `instanceof Blob` and would otherwise be
+    // posted as the string "[object File]".
     const raw = body instanceof Blob || body instanceof ArrayBuffer;
     if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
     const projectId = projectIdFromPath(path);

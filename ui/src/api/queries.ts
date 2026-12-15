@@ -17,6 +17,7 @@ import {
     type Engine,
     type ReportRecord,
     type ReportRequest,
+    type WorkbookRequest,
     type RunJob,
 } from "./endpoints";
 
@@ -77,6 +78,32 @@ export function usePrompts(id: string | undefined) {
         queryKey: qk.prompts(id ?? ""),
         queryFn: ({ signal }) => endpoints.prompts(id!, { signal }),
         enabled: !!id,
+    });
+}
+
+/**
+ * Upload a prompt list file.
+ *
+ * `preview` reads the file without writing anything, so the caller can show
+ * the parse first. Only a real import invalidates the prompt list.
+ */
+export function useImportPromptFile(projectId: string) {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: ({
+            filename,
+            bytes,
+            preview,
+        }: {
+            filename: string;
+            bytes: ArrayBuffer;
+            preview?: boolean;
+        }) => endpoints.importPromptFile(projectId, filename, bytes, preview ?? false),
+        onSuccess: (_result, variables) => {
+            if (!variables.preview) {
+                void client.invalidateQueries({ queryKey: qk.prompts(projectId) });
+            }
+        },
     });
 }
 
@@ -203,13 +230,13 @@ export function useUpdateAction(projectId: string) {
     });
 }
 
-// -- Executive reports and alerting (ADR 0024) -------------------------------
+// -- Reports, workbooks and alerting (ADR 0024, ADR 0029) --------------------
 
 /** A report is generated in the background, so the list polls while one is live. */
 export function useReports(id: string | undefined) {
     return useQuery({
         queryKey: qk.reports(id ?? ""),
-        queryFn: ({ signal }) => endpoints.reports(id!, { signal }),
+        queryFn: ({ signal }) => endpoints.reports(id!, undefined, { signal }),
         enabled: !!id,
         refetchInterval: (query) => {
             const rows = (query.state.data ?? []) as ReportRecord[];
@@ -223,6 +250,15 @@ export function useCreateReport(projectId: string) {
     const client = useQueryClient();
     return useMutation({
         mutationFn: (body: ReportRequest) => endpoints.createReport(projectId, body),
+        onSuccess: () => client.invalidateQueries({ queryKey: qk.reports(projectId) }),
+    });
+}
+
+/** Queue a data workbook (ADR 0029). Same list, same polling, same download. */
+export function useCreateWorkbook(projectId: string) {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: (body: WorkbookRequest) => endpoints.createWorkbook(projectId, body),
         onSuccess: () => client.invalidateQueries({ queryKey: qk.reports(projectId) }),
     });
 }
