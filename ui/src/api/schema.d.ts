@@ -906,7 +906,14 @@ export interface components {
          * @description What an alert can be about.
          * @enum {string}
          */
-        AlertRule: "citation_drop" | "lost_prompt" | "competitor_surge" | "negative_claim" | "engine_silent" | "spend" | "crawl_failed";
+        AlertRule:
+            | "citation_drop"
+            | "lost_prompt"
+            | "competitor_surge"
+            | "negative_claim"
+            | "engine_silent"
+            | "spend"
+            | "crawl_failed";
         /**
          * AlertSeverity
          * @description How loudly to say it.
@@ -1682,7 +1689,13 @@ export interface components {
          *     Search, not ChatGPT itself.
          * @enum {string}
          */
-        Engine: "GOOGLE_AI_OVERVIEW" | "GOOGLE_AI_MODE" | "CHATGPT_SEARCH" | "COPILOT" | "PERPLEXITY" | "GEMINI";
+        Engine:
+            | "GOOGLE_AI_OVERVIEW"
+            | "GOOGLE_AI_MODE"
+            | "CHATGPT_SEARCH"
+            | "COPILOT"
+            | "PERPLEXITY"
+            | "GEMINI";
         /**
          * EngineHealth
          * @description One platform's verdict for the project.
