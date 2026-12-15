@@ -28,6 +28,8 @@ __all__ = ["ENGINE_COLUMNS", "write_master_sheet", "write_ui_dataset"]
 
 _ENGINE_LABELS = {
     Engine.GOOGLE_AI_OVERVIEW: "Google AIO",
+    Engine.GOOGLE_AI_MODE: "Google AI Mode",
+    Engine.COPILOT: "Microsoft Copilot",
     Engine.CHATGPT_SEARCH: "ChatGPT Search",
     Engine.PERPLEXITY: "Perplexity",
     Engine.GEMINI: "Gemini",

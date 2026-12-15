@@ -174,6 +174,9 @@ def _engine_cost(settings, engine_list: list[Engine]) -> float:
         Engine.PERPLEXITY: settings.cost_perplexity_call_usd,
         Engine.GEMINI: settings.cost_gemini_grounded_call_usd,
         Engine.GOOGLE_AI_OVERVIEW: settings.cost_serpapi_call_usd,
+        # AI Mode is a second SerpApi search, billed at the same per-search rate.
+        Engine.GOOGLE_AI_MODE: settings.cost_serpapi_call_usd,
+        Engine.COPILOT: settings.cost_copilot_call_usd,
     }
     return sum(per_call[e] for e in engine_list)
 

@@ -86,6 +86,8 @@ ProgressSink = Callable[[RunProgress], None]
 _GENERATE_JOB = "project:{project_id}:generate"
 _ENGINE_LABELS = {
     Engine.GOOGLE_AI_OVERVIEW: "Google AI Overview",
+    Engine.GOOGLE_AI_MODE: "Google AI Mode",
+    Engine.COPILOT: "Microsoft Copilot",
     Engine.CHATGPT_SEARCH: "ChatGPT Search",
     Engine.PERPLEXITY: "Perplexity",
     Engine.GEMINI: "Gemini",

@@ -23,7 +23,14 @@ from src.modules.prompt_tracking.schemas import (
 )
 
 NOW = datetime(2026, 9, 16, tzinfo=UTC)
-LABELS = ["Google AIO", "ChatGPT Search", "Perplexity", "Gemini"]
+LABELS = [
+    "Google AIO",
+    "Google AI Mode",
+    "ChatGPT Search",
+    "Microsoft Copilot",
+    "Perplexity",
+    "Gemini",
+]
 # Column offsets in a row: 10 fixed, then 5 per engine, then the trailing block.
 _ENGINE_START = 10
 _PER_ENGINE = 5
@@ -196,11 +203,13 @@ class TestWriteMasterSheet:
         ]
         # Google AIO: cited at rank 1 (no URLs/mentions on this fixture).
         assert row[_ENGINE_START : _ENGINE_START + 5] == ["Yes", "1.00", "1", "", ""]
-        # ChatGPT Search and Perplexity have no snapshot.
+        # Google AI Mode, ChatGPT Search and Perplexity have no snapshot.
         assert row[_ENGINE_START + 5 : _ENGINE_START + 10] == ["n/a", "", "", "", ""]
         assert row[_ENGINE_START + 10 : _ENGINE_START + 15] == ["n/a", "", "", "", ""]
-        # Gemini: not cited.
-        assert row[_ENGINE_START + 15 : _ENGINE_START + 20] == [
+        assert row[_ENGINE_START + 15 : _ENGINE_START + 20] == ["n/a", "", "", "", ""]
+        assert row[_ENGINE_START + 20 : _ENGINE_START + 25] == ["n/a", "", "", "", ""]
+        # Gemini: not cited. Last in LABELS, so the offset follows that order.
+        assert row[_ENGINE_START + 25 : _ENGINE_START + 30] == [
             "No",
             "0.00",
             "Not cited",

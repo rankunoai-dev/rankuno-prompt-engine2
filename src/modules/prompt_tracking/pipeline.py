@@ -36,12 +36,14 @@ from src.core.guardrails import GuardrailEngine
 from src.core.logger import get_logger
 from src.core.rate_limiter import CostLedger
 from src.core.schemas import RiskClass, ToolMetadata
+from src.integrations.copilot import CopilotClient
 from src.integrations.gemini_search import GEMINI_REDIRECT_HOST, GeminiSearchClient
 from src.integrations.openai_search import OpenAISearchClient
 from src.integrations.openrouter import OpenRouterEngineClient, engine_route
 from src.integrations.perplexity import PerplexityClient
 from src.integrations.schemas import Engine, EngineAnswer, KeywordRecord, KeywordSource
 from src.integrations.semrush import SemrushClient
+from src.integrations.serp_ai_mode import GoogleAiModeClient
 from src.integrations.serp_api import SerpApiClient
 from src.integrations.url_resolver import RedirectResolver
 from src.integrations.usage import current_usage_context, usage_context
@@ -513,6 +515,12 @@ class PromptTrackerPipeline(BaseTool[PipelineInput, TrackerRunSummary]):
                 # Gemini has no location field; the locale is deliberately not passed.
                 Engine.GEMINI: lambda: GeminiSearchClient(self._settings),
                 Engine.GOOGLE_AI_OVERVIEW: lambda: SerpApiClient(self._settings, locale=locale),
+                # AI Mode is a second SerpApi engine and a second billed search; it
+                # returns no organic ranking, so organic still comes from the Overview.
+                Engine.GOOGLE_AI_MODE: lambda: GoogleAiModeClient(self._settings, locale=locale),
+                # Copilot via api.sh: the honest stand-in where OpenAI does not
+                # serve the market (Hong Kong). ADR 0028.
+                Engine.COPILOT: lambda: CopilotClient(self._settings, locale=locale),
             }
             if engine_route(self._settings, engine) == "openrouter":
                 # One key and one balance for the language-model platforms (ADR 0026).

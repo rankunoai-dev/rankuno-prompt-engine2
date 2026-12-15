@@ -153,6 +153,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     perplexity_api_key: SecretStr | None = None
+    apish_api_key: SecretStr | None = None
 
     # -- AI search engines (prompt tracker) --------------------------------
     openai_search_model: str = Field(
@@ -187,6 +188,16 @@ class Settings(BaseSettings):
         default="desktop",
         pattern="^(desktop|mobile|tablet)$",
         description="Organic rankings differ by device; fixed per tracker so history compares.",
+    )
+    serp_no_cache: bool = Field(
+        default=True,
+        description=(
+            "Ask SerpApi for a fresh result rather than its one-hour cache. On by "
+            "default because the cache silently breaks multi-sample capture: a live "
+            "run took two samples seconds apart and got byte-identical answers for "
+            "all 100 prompts on both Google surfaces, making every stability and "
+            "overlap figure meaningless. Fresh results are billed; cached ones are not."
+        ),
     )
 
     def default_locale(self) -> Locale:
@@ -254,6 +265,11 @@ class Settings(BaseSettings):
     cost_perplexity_call_usd: float = Field(default=0.02, ge=0.0)
     cost_gemini_grounded_call_usd: float = Field(default=0.04, ge=0.0)
     cost_serpapi_call_usd: float = Field(default=0.01, ge=0.0)
+    cost_copilot_call_usd: float = Field(
+        default=0.001,
+        ge=0.0,
+        description="api.sh charges one credit per Copilot answer; credits are $1 per 1,000.",
+    )
     cost_semrush_unit_usd: float = Field(default=0.000005, ge=0.0)
     cost_anthropic_judge_call_usd: float = Field(
         default=0.005, ge=0.0, description="Per judge batch (about 40 sentences)."

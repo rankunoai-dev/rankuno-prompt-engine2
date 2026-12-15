@@ -646,7 +646,9 @@ function label(engine: Engine): string {
     return (
         {
             GOOGLE_AI_OVERVIEW: "Google AI Overview",
+            GOOGLE_AI_MODE: "Google AI Mode",
             CHATGPT_SEARCH: "ChatGPT Search",
+            COPILOT: "Microsoft Copilot",
             PERPLEXITY: "Perplexity",
             GEMINI: "Gemini",
         }[engine] ?? engine

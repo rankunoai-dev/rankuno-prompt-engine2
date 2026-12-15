@@ -27,7 +27,7 @@ from typing import Any, ClassVar
 import httpx
 
 from src.core.config import Settings
-from src.core.domains import registrable_domain
+from src.core.domains import registrable_domain, unwrap_redirect
 from src.core.locale import Locale
 from src.core.logger import get_logger
 from src.integrations.base_client import BaseAPIClient
@@ -85,6 +85,7 @@ class SerpApiClient(BaseAPIClient):
             "hl": self._locale.language,
             "location": self._locale.serp_location or self._settings.serp_location,
             "device": self._settings.serp_device,
+            "no_cache": "true" if self._settings.serp_no_cache else None,
             "api_key": self._api_key,
         }
         payload = self.call(
@@ -155,6 +156,7 @@ class SerpApiClient(BaseAPIClient):
         params = {
             "engine": "google_ai_overview",
             "page_token": page_token,
+            "no_cache": "true" if self._settings.serp_no_cache else None,
             "api_key": self._api_key,
         }
         payload = self.call(
@@ -198,7 +200,10 @@ def _parse_snapshot(
         for ref in overview.get("references") or []:
             if not isinstance(ref, dict):
                 continue
-            link = str(ref.get("link") or "")
+            # Google wraps many AI Overview sources in `google.com/url?...url=`;
+            # the destination is plain text, and not unwrapping it recorded 514
+            # citations of "google.com" in one live run.
+            link = unwrap_redirect(str(ref.get("link") or ""))
             domain = registrable_domain(link)
             if not link or not domain or link in seen:
                 continue

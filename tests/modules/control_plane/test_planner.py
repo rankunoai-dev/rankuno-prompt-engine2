@@ -155,7 +155,15 @@ def test_overrides_stretch_the_interval_and_split_boosted_platforms(project, pro
     assert "never sampled" in item.reason and "stretched" not in item.reason
     groups = batches(project, items)
     assert [(g.engines, g.samples_per_engine) for g in groups] == [
-        ([Engine.GOOGLE_AI_OVERVIEW, Engine.CHATGPT_SEARCH], None),
+        (
+            [
+                Engine.GOOGLE_AI_OVERVIEW,
+                Engine.GOOGLE_AI_MODE,
+                Engine.CHATGPT_SEARCH,
+                Engine.COPILOT,
+            ],
+            None,
+        ),
         ([Engine.PERPLEXITY], 5),
     ]
     # Past the stretched interval the pair is due again and says so.

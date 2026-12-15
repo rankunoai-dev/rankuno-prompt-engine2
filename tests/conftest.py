@@ -119,6 +119,7 @@ def settings(tmp_path) -> Settings:
         semrush_api_key=SecretStr("test-semrush-key"),
         openai_api_key=SecretStr("test-openai-key"),
         perplexity_api_key=SecretStr("test-perplexity-key"),
+        apish_api_key=SecretStr("test-apish-key"),
         gemini_api_key=SecretStr("test-gemini-key"),
         serp_api_key=SecretStr("test-serpapi-key"),
     )

@@ -14,14 +14,25 @@ list, and the list is the one thing a reviewer needs to see.
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-__all__ = ["domain_matches", "normalize_domain", "registrable_domain"]
+__all__ = ["domain_matches", "normalize_domain", "registrable_domain", "unwrap_redirect"]
 
 # Second-level public suffixes under which the registrable domain has three
 # labels (e.g. `example.co.uk`). Extend deliberately; each entry is a decision.
 _MULTI_LABEL_SUFFIXES: frozenset[str] = frozenset(
     {
+        "gc.ca",
+        "on.ca",
+        "qc.ca",
+        "bc.ca",
+        "ab.ca",
+        "ns.ca",
+        "mb.ca",
+        "sk.ca",
+        "nb.ca",
+        "pe.ca",
+        "nl.ca",
         "co.uk",
         "org.uk",
         "ac.uk",
@@ -49,6 +60,18 @@ _MULTI_LABEL_SUFFIXES: frozenset[str] = frozenset(
         "com.sa",
         "com.eg",
         "com.ng",
+        "com.vn",
+        "com.my",
+        "com.ph",
+        "com.pk",
+        "co.th",
+        "co.id",
+        "or.id",
+        "edu.hk",
+        "gov.hk",
+        "org.hk",
+        "net.hk",
+        "idv.hk",
     }
 )
 
@@ -99,3 +122,34 @@ def domain_matches(candidate: str, target: str) -> bool:
     if not cand or not tgt:
         return False
     return cand == tgt or cand.endswith(f".{tgt}")
+
+
+_REDIRECT_HOSTS: frozenset[str] = frozenset({"google.com", "news.google.com"})
+_REDIRECT_KEYS: tuple[str, ...] = ("url", "q", "imgurl")
+
+
+def unwrap_redirect(url: str) -> str:
+    """The real destination behind a Google click wrapper, or `url` unchanged.
+
+    Google hands back two different wrappers and only one of them can be read
+    locally. `google.com/url?...&url=https://real.example/x` carries the
+    destination in plain text, and a live run found 514 of them being recorded
+    as citations of `google.com`. `google.com/goto?url=CAESY...` carries an
+    opaque, encoded payload instead; that one is returned unchanged and stays
+    flagged for the redirect resolver.
+    """
+    candidate = url.strip()
+    if not candidate or "google.com" not in candidate:
+        return url
+    parts = urlsplit(candidate)
+    host = (parts.hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if host not in _REDIRECT_HOSTS:
+        return url
+    query = parse_qs(parts.query)
+    for key in _REDIRECT_KEYS:
+        for value in query.get(key, []):
+            if value.startswith(("http://", "https://")):
+                return value
+    return url

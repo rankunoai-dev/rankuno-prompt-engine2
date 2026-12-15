@@ -123,6 +123,8 @@ def engine_call_cost(settings: Settings, engine: Engine) -> float:
         Engine.PERPLEXITY: settings.cost_perplexity_call_usd,
         Engine.GEMINI: settings.cost_gemini_grounded_call_usd,
         Engine.GOOGLE_AI_OVERVIEW: settings.cost_serpapi_call_usd,
+        Engine.GOOGLE_AI_MODE: settings.cost_serpapi_call_usd,
+        Engine.COPILOT: settings.cost_copilot_call_usd,
     }[engine]
 
 
