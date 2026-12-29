@@ -26,6 +26,9 @@ const RunsPage = lazy(() =>
 const ActionsPage = lazy(() =>
     import("./pages/project/ActionsPage").then((m) => ({ default: m.ActionsPage })),
 );
+const VisibilityPage = lazy(() =>
+    import("./pages/project/VisibilityPage").then((m) => ({ default: m.VisibilityPage })),
+);
 const CrawlerLogsPage = lazy(() =>
     import("./pages/project/CrawlerLogsPage").then((m) => ({ default: m.CrawlerLogsPage })),
 );
@@ -106,6 +109,14 @@ export function App() {
                         element={
                             <Suspense fallback={fallback}>
                                 <ActionsPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route
+                        path="visibility"
+                        element={
+                            <Suspense fallback={fallback}>
+                                <VisibilityPage />
                             </Suspense>
                         }
                     />

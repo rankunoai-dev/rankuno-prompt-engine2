@@ -703,6 +703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visibility
+         * @description How often the brand appears, where, beside which sources, and where it is absent.
+         */
+        get: operations["visibility_api_projects__project_id__visibility_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/workbooks": {
         parameters: {
             query?: never;
@@ -1465,6 +1485,11 @@ export interface components {
             /** Calls */
             calls: number;
             /**
+             * Daily
+             * @description The same calls by UTC day, oldest first.
+             */
+            daily?: components["schemas"]["DayCost"][];
+            /**
              * Generated At
              * Format: date-time
              */
@@ -1658,6 +1683,36 @@ export interface components {
              * Format: date
              */
             until: string;
+        };
+        /**
+         * DayCost
+         * @description Spend on one UTC day. A day with no call is absent: it cost nothing.
+         */
+        DayCost: {
+            /** Actual Usd */
+            actual_usd: number;
+            /**
+             * By Vendor
+             * @description Actual spend per vendor on the day.
+             */
+            by_vendor?: {
+                [key: string]: number;
+            };
+            /** Calls */
+            calls: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Estimated Usd */
+            estimated_usd: number;
+            /**
+             * Failed
+             * @description Calls that errored or were refused.
+             * @default 0
+             */
+            failed: number;
         };
         /**
          * DomainShare
@@ -3648,6 +3703,629 @@ export interface components {
             vendor_reported_usd: number;
         };
         /**
+         * VisibilityBrand
+         * @description One brand the answers name that the project does not list as a competitor.
+         */
+        VisibilityBrand: {
+            /**
+             * Absent Answers
+             * @description Answers naming it in which the client is neither named nor linked.
+             * @default 0
+             */
+            absent_answers: number;
+            /** @description Answers naming it, over the answers read for brands. */
+            answers: components["schemas"]["VisibilityRate"];
+            /** Brand Key */
+            brand_key: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Kind
+             * @description company or product, as the answers present it.
+             */
+            kind: string;
+            /**
+             * Mean Order
+             * @description Mean rank of first appearance among an answer's brands.
+             * @default 0
+             */
+            mean_order: number;
+            /** Name */
+            name: string;
+            /** Prompts */
+            prompts: number;
+            /**
+             * Status
+             * @description pending, or rival once an analyst has accepted it.
+             */
+            status: string;
+        };
+        /**
+         * VisibilityCounters
+         * @description True totals behind each table, which may itself be cut at the row limit.
+         */
+        VisibilityCounters: {
+            /**
+             * Cited Pages
+             * @default 0
+             */
+            cited_pages: number;
+            /**
+             * Cited Sources
+             * @default 0
+             */
+            cited_sources: number;
+            /**
+             * Discovered Brands
+             * @default 0
+             */
+            discovered_brands: number;
+            /**
+             * Open Field Pairs
+             * @description Pairs with answers where neither the brand nor a rival appears.
+             * @default 0
+             */
+            open_field_pairs: number;
+            /**
+             * Open Field Topics
+             * @description Sections where no answer names the brand and no rival is present. They are in neither topic table.
+             * @default 0
+             */
+            open_field_topics: number;
+            /**
+             * Performing Prompts
+             * @default 0
+             */
+            performing_prompts: number;
+            /**
+             * Performing Topics
+             * @default 0
+             */
+            performing_topics: number;
+            /**
+             * Prompt Opportunities
+             * @default 0
+             */
+            prompt_opportunities: number;
+            /**
+             * Source Opportunities
+             * @default 0
+             */
+            source_opportunities: number;
+            /**
+             * Topic Opportunities
+             * @default 0
+             */
+            topic_opportunities: number;
+        };
+        /**
+         * VisibilityEnrichment
+         * @description How much of the scope each paid enrichment has reached. Zero means not run.
+         */
+        VisibilityEnrichment: {
+            /**
+             * Answers Read
+             * @description Answers in scope read for brands.
+             * @default 0
+             */
+            answers_read: number;
+            /**
+             * Answers Readable
+             * @description Answers in scope that have text.
+             * @default 0
+             */
+            answers_readable: number;
+            /**
+             * Database
+             * @description The Semrush regional database both are read from.
+             * @default
+             */
+            database: string;
+            /**
+             * Shared Volume Prompts
+             * @description Prompts whose volume is a keyword that another prompt in scope shares.
+             * @default 0
+             */
+            shared_volume_prompts: number;
+            /**
+             * Traffic As Of
+             * @description When the oldest traffic figure in use was fetched.
+             */
+            traffic_as_of?: string | null;
+            /**
+             * Traffic Known
+             * @description Cited domains with traffic on file.
+             * @default 0
+             */
+            traffic_known: number;
+            /**
+             * Traffic No Data
+             * @default 0
+             */
+            traffic_no_data: number;
+            /**
+             * Traffic Pending
+             * @default 0
+             */
+            traffic_pending: number;
+            /**
+             * Volume As Of
+             * @description When the oldest search volume in use was fetched.
+             */
+            volume_as_of?: string | null;
+            /**
+             * Volume Known
+             * @description Prompts with a search volume on file.
+             * @default 0
+             */
+            volume_known: number;
+            /**
+             * Volume No Data
+             * @description Prompts the vendor has no volume for.
+             * @default 0
+             */
+            volume_no_data: number;
+            /**
+             * Volume Pending
+             * @description Prompts nobody has looked up.
+             * @default 0
+             */
+            volume_pending: number;
+        };
+        /**
+         * VisibilityHeadline
+         * @description The tiles at the top of the page.
+         */
+        VisibilityHeadline: {
+            /**
+             * Ai Volume
+             * @description AI-adjusted search volume: each keyword's monthly searches times the published ratio for each platform it was tracked on, a keyword counted once per platform. An estimate that orders demand, not a count of prompts typed.
+             */
+            ai_volume?: number | null;
+            /**
+             * Audience
+             * @description The same estimate weighted by the share of answers that name the brand for that keyword on that platform.
+             */
+            audience?: number | null;
+            /**
+             * Citation Pairs
+             * @description Pairs where at least one answer links the client.
+             */
+            citation_pairs: number;
+            /** @description Answers that link a client domain. */
+            citations: components["schemas"]["VisibilityRate"];
+            /**
+             * Cited Pages
+             * @description Distinct client pages linked.
+             */
+            cited_pages: number;
+            /**
+             * Cited Without Mention
+             * @description Answers that link the client and never name it in the text.
+             */
+            cited_without_mention: number;
+            /**
+             * Mention Pairs
+             * @description Pairs where at least one answer names the brand.
+             */
+            mention_pairs: number;
+            /** @description The same rate over prompts that do not contain the brand. */
+            non_branded_visibility?: components["schemas"]["VisibilityRate"] | null;
+            /**
+             * Search Volume
+             * @description Monthly searches, summed over the distinct keywords behind the prompts. None when no prompt has a volume on file.
+             */
+            search_volume?: number | null;
+            /** @description Answers that name the brand. */
+            visibility: components["schemas"]["VisibilityRate"];
+            /**
+             * Visibility Mean Of Platforms
+             * @description Plain mean of the per-platform rates, the way Semrush totals its score. Shown beside the pooled rate so a reader can see when the two differ.
+             */
+            visibility_mean_of_platforms?: number | null;
+            /**
+             * Volume Keywords
+             * @description Distinct keywords that sum is taken over.
+             * @default 0
+             */
+            volume_keywords: number;
+        };
+        /**
+         * VisibilityOverview
+         * @description Everything the Visibility page shows, from one pass over the stored answers.
+         */
+        VisibilityOverview: {
+            /** Cited Pages */
+            cited_pages?: components["schemas"]["VisibilityPage"][];
+            /** Cited Sources */
+            cited_sources?: components["schemas"]["VisibilitySource"][];
+            counters?: components["schemas"]["VisibilityCounters"];
+            /**
+             * Discovered Brands
+             * @description Brands the answers name that nobody configured, most widely named first.
+             */
+            discovered_brands?: components["schemas"]["VisibilityBrand"][];
+            enrichment?: components["schemas"]["VisibilityEnrichment"];
+            headline: components["schemas"]["VisibilityHeadline"];
+            /**
+             * Notes
+             * @description Things a reader must know before quoting a figure from this scope.
+             */
+            notes?: string[];
+            /** Performing Prompts */
+            performing_prompts?: components["schemas"]["VisibilityPrompt"][];
+            /** Performing Topics */
+            performing_topics?: components["schemas"]["VisibilityTopic"][];
+            /** Platforms */
+            platforms?: components["schemas"]["VisibilityPlatform"][];
+            /** Prompt Opportunities */
+            prompt_opportunities?: components["schemas"]["VisibilityPrompt"][];
+            scope: components["schemas"]["VisibilityScope"];
+            /** Source Opportunities */
+            source_opportunities?: components["schemas"]["VisibilitySource"][];
+            /** Topic Opportunities */
+            topic_opportunities?: components["schemas"]["VisibilityTopic"][];
+        };
+        /**
+         * VisibilityPage
+         * @description One client page.
+         */
+        VisibilityPage: {
+            /** Answers */
+            answers: number;
+            /** Engines */
+            engines?: string[];
+            /** Prompts */
+            prompts: number;
+            /**
+             * Url
+             * @description Host and path, with tracking parameters removed.
+             */
+            url: string;
+        };
+        /**
+         * VisibilityPlatform
+         * @description One platform's share of the headline.
+         */
+        VisibilityPlatform: {
+            /**
+             * Ai Volume
+             * @description AI-adjusted search volume on this platform alone.
+             */
+            ai_volume?: number | null;
+            /** Answers */
+            answers: number;
+            /** Audience */
+            audience?: number | null;
+            citations: components["schemas"]["VisibilityRate"];
+            /** Cited Pages */
+            cited_pages: number;
+            /**
+             * Cited Pages Share
+             * @description This platform's distinct client pages over all distinct client pages. Shares overlap, so they do not add to 1.
+             */
+            cited_pages_share?: number | null;
+            /**
+             * Empty Answers
+             * @default 0
+             */
+            empty_answers: number;
+            /** Engine */
+            engine: string;
+            /** Mention Pairs */
+            mention_pairs: number;
+            /**
+             * Share Of Mentions
+             * @description This platform's answers naming the brand over all that do.
+             */
+            share_of_mentions?: number | null;
+            visibility: components["schemas"]["VisibilityRate"];
+        };
+        /**
+         * VisibilityPrompt
+         * @description One prompt on one platform.
+         */
+        VisibilityPrompt: {
+            /**
+             * Ai Volume
+             * @description That volume times the published ratio for this platform.
+             */
+            ai_volume?: number | null;
+            /** Answers */
+            answers: number;
+            /**
+             * Branded
+             * @default false
+             */
+            branded: boolean;
+            /**
+             * Brands
+             * @description Distinct brands named across this pair's answers that were read for brands; None when none has been read.
+             */
+            brands?: number | null;
+            /** Cited Answers */
+            cited_answers: number;
+            /** Engine */
+            engine: string;
+            /**
+             * Intent
+             * @default
+             */
+            intent: string;
+            /** Mentioned Answers */
+            mentioned_answers: number;
+            /** Prompt */
+            prompt: string;
+            /** Prompt Id */
+            prompt_id: string;
+            /**
+             * Rivals
+             * @description Configured and accepted rivals named or linked in the answers.
+             */
+            rivals?: string[];
+            /**
+             * Search Volume
+             * @description Monthly searches for the keyword behind the prompt.
+             */
+            search_volume?: number | null;
+            /**
+             * Sources
+             * @description Distinct domains cited across this pair's answers.
+             */
+            sources: number;
+            /** Topic */
+            topic: string;
+            /**
+             * Urls
+             * @description Distinct pages cited across this pair's answers.
+             */
+            urls: number;
+            /**
+             * Volume Keyword
+             * @description The keyword the volume belongs to.
+             * @default
+             */
+            volume_keyword: string;
+            /**
+             * Volume Shared
+             * @description Prompts in scope whose volume is this same keyword's. Above 1, the volume is the keyword's and not this prompt's own.
+             * @default 0
+             */
+            volume_shared: number;
+            /**
+             * Volume Source
+             * @description Why that keyword: `mapped` by an analyst, stored by the prompt `pipeline`, the `prompt` text itself, or the `seed` keyword the prompt was imported under.
+             * @default
+             * @enum {string}
+             */
+            volume_source: "" | "mapped" | "pipeline" | "prompt" | "seed";
+            /**
+             * Volume Status
+             * @default not_looked_up
+             * @enum {string}
+             */
+            volume_status: "known" | "no_data" | "not_looked_up";
+        };
+        /**
+         * VisibilityRate
+         * @description A pooled count and its Wilson 95% interval.
+         *
+         *     `rate` is `None` with no trials, and the bounds are `None` below two trials:
+         *     one answer is not a sample of anything (the workbook's rule, ADR 0029).
+         */
+        VisibilityRate: {
+            /** High */
+            high?: number | null;
+            /** Hits */
+            hits: number;
+            /** Low */
+            low?: number | null;
+            /** Rate */
+            rate?: number | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * VisibilityRun
+         * @description One run inside the scope.
+         */
+        VisibilityRun: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /**
+         * VisibilityScope
+         * @description What the figures were computed over.
+         */
+        VisibilityScope: {
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Available Periods
+             * @description Months that hold at least one run, newest first.
+             */
+            available_periods?: string[];
+            /** Brand */
+            brand: string;
+            /**
+             * Branded Prompts
+             * @default 0
+             */
+            branded_prompts: number;
+            /**
+             * Collapsed
+             * @description Byte-identical repeats of an answer, counted once (ADR 0029).
+             * @default 0
+             */
+            collapsed: number;
+            /**
+             * Empty Answers
+             * @description Answers the platform returned with no text; kept in every total.
+             * @default 0
+             */
+            empty_answers: number;
+            /** Engines */
+            engines?: string[];
+            /** Lob */
+            lob: string;
+            /**
+             * Pairs
+             * @description Prompt x platform pairs with at least one answer.
+             * @default 0
+             */
+            pairs: number;
+            /**
+             * Period
+             * @description `all`, or the month `YYYY-MM` the runs fall in.
+             */
+            period: string;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /**
+             * Recovered Mentions
+             * @description Answers whose text names the brand though the row stored at capture says it does not. Counted as named here; a workbook still shows the stored verdict.
+             * @default 0
+             */
+            recovered_mentions: number;
+            /** Runs */
+            runs?: components["schemas"]["VisibilityRun"][];
+            /**
+             * Unanswered Pairs
+             * @description Pairs a run planned that hold no stored answer. In no rate; named so a platform that failed is not read as a platform that was never asked.
+             * @default 0
+             */
+            unanswered_pairs: number;
+        };
+        /**
+         * VisibilitySource
+         * @description One cited domain.
+         */
+        VisibilitySource: {
+            /**
+             * Answers
+             * @description Answers in this table's universe that cite the domain.
+             */
+            answers: number;
+            /** Domain */
+            domain: string;
+            /**
+             * Kind
+             * @default other
+             * @enum {string}
+             */
+            kind: "client" | "competitor" | "search_engine" | "other";
+            /** Organic Keywords */
+            organic_keywords?: number | null;
+            /**
+             * Organic Traffic
+             * @description Estimated monthly organic visits to the domain (Semrush).
+             */
+            organic_traffic?: number | null;
+            /** Prompts */
+            prompts: number;
+            /**
+             * Rival Answers
+             * @description How many of those answers name a rival.
+             * @default 0
+             */
+            rival_answers: number;
+            /**
+             * Rivals
+             * @description Rivals named in the answers that cite it.
+             */
+            rivals?: string[];
+            /**
+             * Traffic Status
+             * @default not_looked_up
+             * @enum {string}
+             */
+            traffic_status: "known" | "no_data" | "not_looked_up";
+            /** Urls */
+            urls: number;
+        };
+        /**
+         * VisibilityTopic
+         * @description One section of the prompt set.
+         */
+        VisibilityTopic: {
+            /** Ai Volume */
+            ai_volume?: number | null;
+            /** Answers */
+            answers: number;
+            /** Audience */
+            audience?: number | null;
+            /**
+             * Brands
+             * @description Distinct brands named across this section's answers that were read for brands; None when none has been read.
+             */
+            brands?: number | null;
+            citations: components["schemas"]["VisibilityRate"];
+            /**
+             * Intents
+             * @description Prompts per search intent in this section.
+             */
+            intents?: {
+                [key: string]: number;
+            };
+            /** Mention Pairs */
+            mention_pairs: number;
+            /**
+             * Opportunity Pairs
+             * @description Pairs where a rival is present and the brand is absent.
+             * @default 0
+             */
+            opportunity_pairs: number;
+            /**
+             * Opportunity Prompts
+             * @default 0
+             */
+            opportunity_prompts: number;
+            /** Prompts */
+            prompts: number;
+            /**
+             * Rivals
+             * @description Rivals present in the opportunity pairs.
+             */
+            rivals?: string[];
+            /**
+             * Search Volume
+             * @description Monthly searches, summed over the section's distinct keywords.
+             */
+            search_volume?: number | null;
+            /**
+             * Shared Keywords
+             * @description How many of those keywords another section's prompts also resolve to. Their volume is in both sections' totals and once in the headline.
+             * @default 0
+             */
+            shared_keywords: number;
+            /** Topic */
+            topic: string;
+            visibility: components["schemas"]["VisibilityRate"];
+            /**
+             * Volume Keywords
+             * @description Distinct keywords behind that volume.
+             * @default 0
+             */
+            volume_keywords: number;
+            /**
+             * Volume Prompts
+             * @description Prompts here with a volume on file.
+             * @default 0
+             */
+            volume_prompts: number;
+        };
+        /**
          * WorkbookRequest
          * @description Which captures a data workbook covers, and how to label them.
          *
@@ -3686,6 +4364,12 @@ export interface components {
              * @default true
              */
             include_gap_analysis: boolean;
+            /**
+             * Include Sentiment
+             * @description Per-sentence sentiment for the client and each named competitor (ADR 0032). Blank where the judge never ran.
+             * @default true
+             */
+            include_sentiment: boolean;
             /**
              * Include Summary
              * @description Platform standings and the four gap buckets on one page.
@@ -5162,6 +5846,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SamplingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visibility_api_projects__project_id__visibility_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description Rows per table. Counters always carry the true totals. */
+                limit?: number;
+                /** @description `latest` (the newest month with a run), `all`, or a month `YYYY-MM`. */
+                period?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisibilityOverview"];
                 };
             };
             /** @description Validation Error */

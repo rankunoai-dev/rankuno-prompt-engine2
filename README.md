@@ -390,6 +390,35 @@ result is a count of `verified_hits` (refresh with
 `scripts\refresh_bot_ranges.py`). The import response says all of this in one
 sentence, for the client who asks. Design: ADR 0022.
 
+## Visibility overview, and the vendor figures beside it
+
+The **Visibility** tab of a project (`GET /api/projects/{id}/visibility`) rolls
+up every stored answer of the project's line of business for a month: how often
+the brand is named, per platform, per section of the prompt set, beside which
+sources, and where a rival is present and the brand is not (ADR 0034). Rates
+are pooled counts with a 95% band. The route only reads.
+
+Two columns need a vendor and stay "not looked up" until an owner fetches them:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\enrich.py plan    --project <id>
+.\.venv\Scripts\python.exe scripts\enrich.py volumes --project <id> --approve-spend
+.\.venv\Scripts\python.exe scripts\enrich.py traffic --project <id> --top 50 --approve-spend
+.\.venv\Scripts\python.exe scripts\enrich.py map     --project <id> --prompt-id <prompt_id> --keyword "triple quadrupole mass spectrometer"
+```
+
+`plan` spends nothing and prints the worst case. `volumes` asks Semrush for the
+search volume behind each prompt, `traffic` for the organic traffic of the
+most-cited domains; each bills ten units a returned row, stops before
+`SEMRUSH_ENRICHMENT_MAX_UNITS`, and reuses a stored answer for
+`SEMRUSH_ENRICHMENT_TTL_DAYS`. Lookups use the Semrush database of the
+project's own market. A question nobody types as a search has no volume of its
+own: it takes its core keyword's, which other prompts may share, and every
+total counts a shared keyword once. `map` lets an analyst assign a finer
+keyword. "AI-adjusted volume" and "audience" on the page are models built on
+those volumes, and the page says so. Brands nobody configured come from
+`scripts/research.py discover` (ADR 0033).
+
 ## Demonstration data
 
 `.\.venv\Scripts\python.exe scripts\seed_demo_project.py --reset` seeds a
@@ -441,6 +470,13 @@ src/modules/research/
                    brands (discovery over stored answers), store (sightings, rulings),
                    matrix (buckets: prompts, topics, sources), volume, service,
                    workbook, schemas; scripts/research.py is the door (ADR 0033)
+src/modules/enrichment/
+                   keywords (which keyword a prompt's demand belongs to), store
+                   (keyword_volumes, domain_traffic, prompt_keywords), service (the two
+                   capped Semrush passes), schemas; scripts/enrich.py is the door (ADR 0034)
+src/modules/reporting/
+                   visibility (the overview rollup), visibility_inputs (what the paid
+                   passes stored), workbook, facts, narrative, pdf, store, worker
 tests/             mirrors src/ package-for-package; all network mocked
 docs/              ARCHITECTURE.md, KNOWN_GAPS.md, adr/, build-log/, standards/
 ```

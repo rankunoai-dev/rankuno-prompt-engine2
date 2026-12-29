@@ -306,6 +306,20 @@ class Settings(BaseSettings):
         "10,000 rows when unset, so this is always sent explicitly.",
     )
     semrush_max_units_per_run: int = Field(default=20_000, ge=0)
+    semrush_enrichment_max_units: int = Field(
+        default=1_000,
+        ge=0,
+        description="Hard cap on Semrush units one enrichment pass may bill (ADR 0034): "
+        "search volume for a project's prompts, or organic traffic for its cited domains. "
+        "The pass stops before the lookup that could pass it.",
+    )
+    semrush_enrichment_ttl_days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        description="How long a stored volume or traffic figure is reused before a pass "
+        "asks Semrush again. Semrush refreshes both monthly.",
+    )
 
     # -- Prompt tracker storage -------------------------------------------
     tracker_db_path: Path = REPO_ROOT / "data" / "prompt_tracker.sqlite"

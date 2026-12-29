@@ -44,6 +44,16 @@ export type FunnelPage = Complete<Schemas["FunnelPage"]>;
 export type PageFetches = Complete<Schemas["PageFetches"]>;
 export type FetchedNotCited = Complete<Schemas["FetchedNotCited"]>;
 export type RangesSnapshot = Complete<Schemas["RangesSnapshot"]>;
+
+// The visibility overview (ADR 0034).
+export type VisibilityOverview = Complete<Schemas["VisibilityOverview"]>;
+export type VisibilityRate = Complete<Schemas["VisibilityRate"]>;
+export type VisibilityPlatform = Complete<Schemas["VisibilityPlatform"]>;
+export type VisibilityTopic = Complete<Schemas["VisibilityTopic"]>;
+export type VisibilityPrompt = Complete<Schemas["VisibilityPrompt"]>;
+export type VisibilitySource = Complete<Schemas["VisibilitySource"]>;
+export type VisibilityPage = Complete<Schemas["VisibilityPage"]>;
+export type VisibilityBrand = Complete<Schemas["VisibilityBrand"]>;
 export type ProjectAccess = Complete<Schemas["ProjectAccess"]>;
 export type ProjectCredentials = Schemas["ProjectCredentials"];
 export type ProjectCreate = Schemas["ProjectCreate"];
@@ -310,6 +320,12 @@ export const endpoints = {
     crawlerBots: (o?: RequestOptions) => http.get<BotSpecOut[]>("/api/crawler-logs/bots", o),
     crawlerLogs: (id: string, days: number, o?: RequestOptions) =>
         http.get<CrawlerLogView>(`${p(id)}/crawler-logs`, { ...o, query: { days } }),
+    /** `engines` empty means every platform; the server takes one `engine` per value. */
+    visibility: (id: string, period: string, engines: string[], o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period });
+        for (const engine of engines) qs.append("engine", engine);
+        return http.get<VisibilityOverview>(`${p(id)}/visibility?${qs.toString()}`, o);
+    },
     /** Small, pre-filtered logs go as JSON; see `uploadCrawlerLog` for big ones. */
     importCrawlerLog: (id: string, text: string, note: string) =>
         http.post<CrawlerImportResult>(`${p(id)}/crawler-logs/import`, { text, note }),

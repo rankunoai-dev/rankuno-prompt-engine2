@@ -15,7 +15,7 @@ export const ATLAS_ENGINES: Engine[] = [
     "GEMINI",
 ];
 export const STAGES = ["AWARENESS", "CONSIDERATION", "DECISION", "POST_PURCHASE"];
-export const INTENTS = ["INFORMATIONAL", "COMMERCIAL", "TRANSACTIONAL", "NAVIGATIONAL"];
+export const INTENTS = ["INFORMATIONAL", "COMMERCIAL", "TRANSACTIONAL", "NAVIGATIONAL", "TASK"];
 
 export interface AtlasFilters {
     engines: Engine[];

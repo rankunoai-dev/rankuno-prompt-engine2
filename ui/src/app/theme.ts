@@ -15,6 +15,8 @@ export const ENGINE_COLOR: Record<string, string> = {
     CHATGPT_SEARCH: "#eb6834",
     PERPLEXITY: "#1baf7a",
     GEMINI: "#7c6ce0",
+    GOOGLE_AI_MODE: "#d95f9a",
+    COPILOT: "#d99a00",
 };
 
 export const ENGINE_LABEL: Record<string, string> = {
@@ -22,6 +24,8 @@ export const ENGINE_LABEL: Record<string, string> = {
     CHATGPT_SEARCH: "ChatGPT Search",
     PERPLEXITY: "Perplexity",
     GEMINI: "Gemini",
+    GOOGLE_AI_MODE: "Google AI Mode",
+    COPILOT: "Microsoft Copilot",
 };
 
 export const ENGINE_SHORT: Record<string, string> = {
@@ -29,6 +33,8 @@ export const ENGINE_SHORT: Record<string, string> = {
     CHATGPT_SEARCH: "ChatGPT",
     PERPLEXITY: "Perplexity",
     GEMINI: "Gemini",
+    GOOGLE_AI_MODE: "AI Mode",
+    COPILOT: "Copilot",
 };
 
 export function buildTheme(dark: boolean, reducedMotion = false): ThemeConfig {

@@ -199,3 +199,97 @@ class TestUnitAccounting:
         with pytest.raises(IntegrationError, match="would reach 130 units"):
             client.phrase_all("procurement")
         assert len(recorder.requests) == 1
+
+
+_DOMAIN_HEADER = "Domain;Rank;Organic Keywords;Organic Traffic"
+
+
+class TestDatabaseOverride:
+    def test_a_keyword_lookup_can_name_its_own_market(self, settings):
+        body = f"{_HEADER}\r\nlife insurance;22000;9.10;0.90;1000\r\n"
+        client, recorder = _client(settings, httpx.Response(200, text=body))
+        record = client.phrase_all("life insurance", database="CA")
+
+        assert recorder.requests[0].url.params["database"] == "ca"
+        # The row says which market the volume is for, not which one is configured.
+        assert record is not None
+        assert record.database == "ca"
+
+    def test_the_configured_database_is_the_default(self, settings):
+        body = f"{_HEADER}\r\nprocurement;9900;4.20;0.77;5000000\r\n"
+        client, recorder = _client(settings, httpx.Response(200, text=body))
+        record = client.phrase_all("procurement")
+        assert recorder.requests[0].url.params["database"] == settings.semrush_database
+        assert record is not None
+        assert record.database == settings.semrush_database
+
+
+class TestDomainRank:
+    def test_reads_rank_keywords_and_traffic(self, settings):
+        body = f"{_DOMAIN_HEADER}\r\nseobook.com;24041;5249;37332\r\n"
+        client, recorder = _client(settings, httpx.Response(200, text=body))
+        record = client.domain_rank("SeoBook.com ", database="us")
+
+        assert record is not None
+        assert (record.domain, record.rank) == ("seobook.com", 24041)
+        assert (record.organic_keywords, record.organic_traffic) == (5249, 37332)
+        assert record.database == "us"
+        params = recorder.requests[0].url.params
+        assert params["type"] == "domain_rank"
+        assert params["domain"] == "seobook.com"
+        assert params["export_columns"] == "Dn,Rk,Or,Ot"
+        assert params["key"] == "test-semrush-key"
+        # One line per call: nothing to limit, and the report documents no limit.
+        assert "display_limit" not in params
+
+    def test_bills_ten_units_only_when_a_row_comes_back(self, settings):
+        body = f"{_DOMAIN_HEADER}\r\nexample.com;10;20;30\r\n"
+        client, _ = _client(
+            settings,
+            httpx.Response(200, text="ERROR 50 :: NOTHING FOUND"),
+            httpx.Response(200, text=body),
+        )
+        assert client.domain_rank("unknown.example") is None
+        assert client.units_consumed == 0
+        assert client.domain_rank("example.com") is not None
+        assert client.units_consumed == 10
+
+    def test_a_header_with_no_row_is_no_data(self, settings):
+        client, _ = _client(settings, httpx.Response(200, text=f"{_DOMAIN_HEADER}\r\n"))
+        assert client.domain_rank("example.com") is None
+        assert client.units_consumed == 0
+
+    @pytest.mark.parametrize(
+        "row",
+        [
+            "example.com;n/a;20;30",  # a figure that is not a number
+            "example.com;10;20",  # a column short
+            "example.com;10;;30",  # a blank figure
+            ";10;20;30",  # no domain
+        ],
+    )
+    def test_a_row_it_cannot_read_is_an_error_not_a_zero(self, settings, row):
+        client, _ = _client(settings, httpx.Response(200, text=f"{_DOMAIN_HEADER}\r\n{row}\r\n"))
+        with pytest.raises(UpstreamClientError, match="unreadable row"):
+            client.domain_rank("example.com")
+        assert client.units_consumed == 0
+
+    def test_other_error_bodies_are_client_errors(self, settings):
+        client, _ = _client(
+            settings, httpx.Response(200, text="ERROR 132 :: API UNITS BALANCE IS ZERO")
+        )
+        with pytest.raises(UpstreamClientError, match="BALANCE IS ZERO"):
+            client.domain_rank("example.com")
+
+    def test_an_empty_domain_is_refused_before_any_request(self, settings):
+        client, recorder = _client(settings)
+        with pytest.raises(ValueError, match="must not be empty"):
+            client.domain_rank("   ")
+        assert recorder.requests == []
+
+    def test_the_ceiling_refuses_before_any_request(self, settings):
+        settings.semrush_max_units_per_run = 9
+        client, recorder = _client(settings)
+        with pytest.raises(IntegrationError, match="per-run ceiling of 9"):
+            client.domain_rank("example.com")
+        assert recorder.requests == []

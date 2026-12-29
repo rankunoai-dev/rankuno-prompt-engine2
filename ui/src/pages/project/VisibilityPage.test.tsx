@@ -1,0 +1,194 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { renderApp } from "@/test/render";
+import { App } from "@/App";
+import { PROJECT_ID, PROJECT_2_ID, mockState } from "@/mocks/handlers";
+
+const route = (id: string) => `/projects/${id}/visibility`;
+
+describe("visibility tab", () => {
+    it("leads with the pooled rate, its counts and its band", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const tile = await screen.findByTestId("tile-Visibility");
+        // 27 of 60 answers name the brand.
+        expect(within(tile).getByText("45%")).toBeInTheDocument();
+        expect(within(tile).getByText(/Named in 27 of 60 answers/)).toBeInTheDocument();
+        expect(within(tile).getByText(/95% band 33–58%/)).toBeInTheDocument();
+        // The platforms average 48%; shown because it differs from the pooled 45%.
+        expect(within(tile).getByText(/Mean of platforms 48%/)).toBeInTheDocument();
+        expect(
+            within(tile).getByText(/Without branded prompts 38% \(19 of 50\)/),
+        ).toBeInTheDocument();
+        expect(screen.getByTestId("scope-line")).toHaveTextContent(
+            "6 prompts · 18 pairs · 60 answers · 2 runs",
+        );
+    });
+
+    it("says what the text recovered and what a reader must know first", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const mentions = await screen.findByTestId("tile-Mentions");
+        expect(
+            within(mentions).getByText(/In 10 of 18 prompt and platform pairs/),
+        ).toBeInTheDocument();
+        expect(within(mentions).getByText(/2 recovered from the answer text/)).toBeInTheDocument();
+        const notes = screen.getByTestId("notes");
+        expect(within(notes).getByText(/stored at capture says they do not/)).toBeInTheDocument();
+        expect(within(notes).getByText(/2 runs are pooled/)).toBeInTheDocument();
+    });
+
+    it("breaks the headline down by platform", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const card = (await screen.findByText("By platform")).closest(".ant-card") as HTMLElement;
+        const rows = card.querySelectorAll(".ant-table-tbody tr.ant-table-row");
+        expect(rows.length).toBe(3);
+        const chatgpt = rows[0] as HTMLElement;
+        expect(within(chatgpt).getByText("ChatGPT Search")).toBeInTheDocument();
+        expect(within(chatgpt).getByText("63%")).toBeInTheDocument();
+        expect(within(chatgpt).getByText("56%")).toBeInTheDocument();
+    });
+
+    it("opens on the opportunities and lists who is there instead", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const card = await screen.findByTestId("prompts");
+        expect(
+            within(card).getByText("Which spend analytics platform should I buy?"),
+        ).toBeInTheDocument();
+        expect(within(card).getByText("Opportunities (5)")).toBeInTheDocument();
+        // Two rows came back and five exist: the cut is said, not hidden.
+        expect(within(card).getByText(/Showing the first 2 of 5 pairs/)).toBeInTheDocument();
+        expect(within(card).getByText(/3 more pairs name neither/)).toBeInTheDocument();
+        // Six rivals in one answer: four are shown and the rest are folded away.
+        expect(within(card).getByText("Jaggaer")).toBeInTheDocument();
+        expect(within(card).getByText("+2 more")).toBeInTheDocument();
+        expect(within(card).queryByText("Zycus")).not.toBeInTheDocument();
+
+        fireEvent.click(within(card).getByText("Performing (10)"));
+        expect(
+            await within(card).findByText("What is the best procurement software?"),
+        ).toBeInTheDocument();
+        expect(within(card).getByText("branded")).toBeInTheDocument();
+        expect(within(card).getByText("task")).toBeInTheDocument();
+    });
+
+    it("keeps an absent vendor figure apart from a zero", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const card = await screen.findByTestId("sources");
+        // g2.com has traffic on file; the trade magazine was looked up and has none.
+        expect(within(card).getByText("7,600,000")).toBeInTheDocument();
+        expect(within(card).getByText("no data")).toBeInTheDocument();
+        fireEvent.click(within(card).getByText("Cited beside you (38)"));
+        expect(await within(card).findByText("yours")).toBeInTheDocument();
+        expect(within(card).getByText("rival")).toBeInTheDocument();
+        expect(within(card).getByText("search engine")).toBeInTheDocument();
+        // Two domains were never looked up: a dash, never 0.
+        expect(within(card).queryByText("0")).not.toBeInTheDocument();
+    });
+
+    it("lists topics, pages and the brands nobody configured", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const performing = await screen.findByTestId("performing-topics");
+        expect(within(performing).getByText("Source to pay")).toBeInTheDocument();
+        const gaps = screen.getByTestId("topic-opportunities");
+        expect(within(gaps).getByText("4 · 2 prompts")).toBeInTheDocument();
+        // One keyword sits behind both sections, so both say their figure overlaps.
+        expect(within(performing).getAllByText("shared keyword").length).toBe(2);
+        expect(within(gaps).getAllByText("shared keyword").length).toBe(2);
+        const pages = screen.getByTestId("cited-pages");
+        expect(within(pages).getByText("gep.com/software/gep-smart")).toHaveAttribute(
+            "href",
+            "https://gep.com/software/gep-smart",
+        );
+        const brands = screen.getByTestId("discovered-brands");
+        expect(within(brands).getByText("Ivalua")).toBeInTheDocument();
+        expect(within(brands).getByText("accepted rival")).toBeInTheDocument();
+        expect(within(brands).getByText(/40 of 58 answers read for brands/)).toBeInTheDocument();
+        expect(within(brands).getByText(/Showing the first 2 of 17 brands/)).toBeInTheDocument();
+    });
+
+    it("labels demand as an estimate and says what it rests on", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const tile = await screen.findByTestId("tile-AI-adjusted volume");
+        expect(within(tile).getByText("1,755")).toBeInTheDocument();
+        expect(
+            within(tile).getByText(/Estimate: 5,400 monthly searches over 2 keywords/),
+        ).toBeInTheDocument();
+        expect(within(tile).getByText(/Estimated audience when named: 766/)).toBeInTheDocument();
+        expect(within(tile).getByText(/Volume on file for 3 of 6 prompts/)).toBeInTheDocument();
+        const notes = screen.getByTestId("notes");
+        expect(within(notes).getByText(/a model, not a measurement/)).toBeInTheDocument();
+        expect(within(notes).getByText(/counted once in every total/)).toBeInTheDocument();
+
+        // Each platform carries its own share of that estimate.
+        const platforms = (await screen.findByText("By platform")).closest(
+            ".ant-card",
+        ) as HTMLElement;
+        expect(within(platforms).getByText("621 · 388 reached")).toBeInTheDocument();
+    });
+
+    it("shows whose volume a prompt carries, and when it is shared", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const card = await screen.findByTestId("prompts");
+        // The opportunity takes its volume from the keyword it was imported under.
+        expect(within(card).getByText("2,500")).toBeInTheDocument();
+        expect(within(card).getByText("shared by 2")).toBeInTheDocument();
+        expect(within(card).getByText("25")).toBeInTheDocument();
+
+        fireEvent.click(within(card).getByText("Performing (10)"));
+        // The pipeline's keyword is named; a prompt the vendor has nothing for says so.
+        expect(await within(card).findByText("2,900")).toBeInTheDocument();
+        expect(within(card).getByText("best procurement software")).toBeInTheDocument();
+        expect(within(card).getByText("334")).toBeInTheDocument();
+        expect(within(card).getAllByText("no data").length).toBe(2);
+    });
+
+    it("says how far the traffic lookup has reached", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const card = await screen.findByTestId("sources");
+        expect(
+            within(card).getByText(
+                /Organic traffic looked up for 4 of 6 cited domains \(Semrush US\), fetched/,
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("asks the server again when the period changes", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+        await screen.findByTestId("tile-Visibility");
+        const before = mockState.visibilityCalls.length;
+        expect(mockState.visibilityCalls.at(-1)).toEqual({ period: "latest", engines: [] });
+
+        // AntD puts the label on two nodes and renders options in a portal, so
+        // both are found by structure rather than by role.
+        const selector = screen.getByTestId("period-select").querySelector(".ant-select-selector");
+        fireEvent.mouseDown(selector as Element);
+        const option = await waitFor(() => {
+            const found = document.querySelector('.ant-select-item-option[title="All runs"]');
+            if (!found) throw new Error("the option list has not opened");
+            return found;
+        });
+        fireEvent.click(option);
+
+        await waitFor(() => expect(mockState.visibilityCalls.length).toBe(before + 1));
+        expect(mockState.visibilityCalls.at(-1)).toEqual({ period: "all", engines: [] });
+    });
+
+    it("shows an empty period as empty, with the reason", async () => {
+        renderApp(<App />, { route: route(PROJECT_2_ID) });
+
+        expect(
+            await screen.findByText("No stored answer in this period for the platforms chosen."),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText("No run has been recorded for this line of business yet."),
+        ).toBeInTheDocument();
+        expect(screen.queryByTestId("tile-Visibility")).not.toBeInTheDocument();
+    });
+});

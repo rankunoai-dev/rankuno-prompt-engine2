@@ -11,6 +11,8 @@ src/modules/control_plane ──▶ src/modules/crawler_logs ──▶ src/modul
 ```
 
 `core` imports nothing from the other two; `integrations` never imports `modules`.
+`research` and `enrichment` sit beside `prompt_tracking`: they import it,
+`integrations` and `core`, and nothing above. `reporting` reads both.
 Inside `modules`, `crawler_logs` may import `prompt_tracking` (it reads
 `TimeSeriesDB`) and never `control_plane`; `control_plane` is the only package
 that imports everything.
@@ -42,7 +44,7 @@ that imports everything.
 | `base_client.py` | — | `BaseAPIClient`: shared per-vendor rate bucket **and circuit breaker**, retry wrapper, audit log; `available` is False while the breaker is open; re-raises `IntegrationError`/`UpstreamClientError` unwrapped |
 | `http.py` | shared `httpx` client factory, `PinnedTransport` (host→resolved IP, SNI kept), status→error mapping | — |
 | `schemas.py` | — | `Engine`, `Citation`, `EngineAnswer`, `KeywordRecord`, `KeywordSource`, `SerpSnapshot` |
-| `semrush.py` | `GET api.semrush.com/?type=phrase_*` | `list[KeywordRecord]`; per-run unit ceiling; in-band `ERROR` bodies handled |
+| `semrush.py` | `GET api.semrush.com/?type=phrase_*` and `type=domain_rank`, each with an optional regional `database` | `list[KeywordRecord]`, `DomainRecord`; per-run unit ceiling; in-band `ERROR` bodies handled; a domain row it cannot read is an error, not a zero |
 | `openai_search.py` | `POST /v1/responses` with `tools=[{"type":"web_search", "user_location": ...}]` | `EngineAnswer`; citations = `url_citation` annotations by `start_index` |
 | `perplexity.py` | `POST /v1/responses` (Agent API), model `perplexity/sonar`, `web_search` tool forced with `user_location`, 120 s timeout | `EngineAnswer`; sources from the `search_results` output item, ordered by `[n]` markers when present |
 | `gemini_search.py` | `POST models/{model}:generateContent` with `google_search` tool, key in header | `EngineAnswer`; `resolved=False` for unresolved redirect links |
@@ -427,6 +429,37 @@ word-bounded matcher (`mentions.term_regex`, where an apostrophe matches any
 apostrophe) counts them over the stored text. Accepting a rival therefore
 applies to every stored answer at once and costs nothing.
 
+### Visibility overview and vendor figures (ADR 0034) — `src/modules/reporting/visibility.py`, `src/modules/enrichment`
+
+One pass over the stored answers of a line of business in a period, read
+through the workbook's own readers so a page and a sheet cannot disagree.
+
+```
+stored answers ─▶ workbook.collect()                 pairs of prompt x platform, identical repeats once
+               ─▶ visibility._read_answer()          named (stored verdict or stored text), cited (host match)
+brand tables   ─▶ visibility_inputs.load_enrichment  sightings, read answers, rulings        (ADR 0033)
+vendor tables  ─▶ visibility_inputs.load_enrichment  keyword volumes, keyword rulings, domain traffic
+               ─▶ enrichment.keywords.resolve()      prompt -> keyword: mapped | pipeline | prompt | seed
+               ─▶ visibility.build_overview()        headline, platforms, topics, prompts, sources, pages, brands
+GET /api/projects/{id}/visibility                    read-only, outside the owner guard
+
+scripts/enrich.py volumes|traffic --approve-spend ─▶ enrichment.service ─▶ SemrushClient ─▶ enrichment.store
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `visibility.build_overview` | Pure: a connection and an `Enrichment` in, `VisibilityOverview` out. Pooled counts with Wilson bands; performing / opportunity / open field; counters carry true totals when a table is cut at the row limit; `notes` lists what a reader must know before quoting a figure |
+| `visibility._Volumes.total` | Demand behind a set of pairs with each keyword counted once (once per platform for AI-adjusted volume and audience) |
+| `visibility_inputs.load_enrichment` | The one place that knows which tables an `Enrichment` is read from. Reads only |
+| `enrichment.keywords.lookup_phrase` / `resolve` | A phrase as it would be typed; then the fixed order `mapped`, `pipeline`, `prompt`, `seed`, a later rule only once the earlier ones are known to hold nothing |
+| `enrichment.store.EnrichmentStore` | `keyword_volumes`, `domain_traffic` (per regional database, with outcome `ok` or `no_data` and a fetch date) and `prompt_keywords`. `prompts.search_volume` is not written |
+| `enrichment.service.enrich_volumes` / `enrich_traffic` | Unit cap checked before every lookup, stored answers reused inside the TTL, a failed lookup never stored, three failures in a row end the pass. Returns a `PassSummary`; a missing key raises |
+| `enrichment.service.semrush_database` | The project locale's country as a Semrush database (`GB` is `uk`) |
+
+**No figure is invented.** A volume nobody fetched is a dash, one the vendor
+does not have is "no data", and neither is drawn as zero. AI-adjusted volume
+and audience are labelled as models on the page, with the source of the ratios.
+
 ### Prompt file import (ADR 0031) — `src/modules/control_plane/prompt_files.py`
 
 `extract_prompts(filename, data)` reduces `.xlsx`, `.xlsm`, `.docx`, `.csv`,
@@ -456,7 +489,10 @@ per artefact, PDF or workbook, with its progress and the request it was built
 from), and the crawler-log
 aggregates `crawler_imports`, `crawler_import_days`, `crawler_hits`,
 `crawler_stealth` (per-day counts only; no addresses or lines). Column additions after
-first release are applied idempotently by `_migrate()`. Every connection goes
+first release are applied idempotently by `_migrate()`. Enrichment adds
+`keyword_volumes`, `domain_traffic` and `prompt_keywords` (ADR 0034): vendor
+estimates per regional database and an analyst's keyword per prompt, created
+when the store is first opened. Every connection goes
 through `core/sqlite.connect()` — WAL journal, 30 s busy timeout, foreign keys —
 so the polling UI and the worker do not block each other. `velocity(prompt_id, engine, window_days)` compares
 the mean citation rate and best rank of the latest window against the one before

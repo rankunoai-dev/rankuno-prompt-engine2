@@ -54,6 +54,7 @@ from src.modules.control_plane.schemas import (
     TrackedPromptUpdate,
 )
 from src.modules.control_plane.store import ProjectStore
+from src.modules.control_plane.visibility_routes import register_visibility_routes
 from src.modules.prompt_tracking.atlas_export import export_atlas
 from src.modules.prompt_tracking.costing import CostReport, build_cost_report
 from src.modules.prompt_tracking.inputs import parse_prompt_lines
@@ -521,6 +522,9 @@ def create_app(
     )
     runner.crawler_logs.purge(active.crawler_log_retention_days)
     register_sampling_routes(app, runner=runner)
+    register_visibility_routes(
+        app, store=store, db_path=db.path, default_database=active.semrush_database
+    )
 
     # Executive reports and alert destinations (ADR 0024). The report worker is
     # a thread of its own rather than the crawl queue: a PDF must not wait

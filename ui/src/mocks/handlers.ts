@@ -18,6 +18,7 @@ import type {
     BotSpecOut,
     CrawlerImportResult,
     CrawlerLogView,
+    VisibilityOverview,
     AtlasDataset,
     ReportRecord,
     ReportRequest,
@@ -56,6 +57,7 @@ import costsProjectFixture from "./fixtures/costs_project.json";
 import atlasFixture from "./fixtures/atlas.json";
 import crawlerBotsFixture from "./fixtures/crawler_bots.json";
 import crawlerLogsFixture from "./fixtures/crawler_logs.json";
+import visibilityFixture from "./fixtures/visibility.json";
 
 export const PROJECT_ID = "e42161487b61";
 export const PROJECT_2_ID = "44848df7cc57";
@@ -81,6 +83,7 @@ interface MockState {
     reports: Record<string, ReportRecord[]>;
     /** Crawler-log view per project (ADR 0022). */
     crawlerLogs: Record<string, CrawlerLogView>;
+    visibilityCalls: { period: string; engines: string[] }[];
     alerts: Record<string, AlertDestinationView & { webhook: string | null; emails: string[] }>;
     alertEvents: Record<string, AlertRecord[]>;
 }
@@ -132,6 +135,7 @@ function fresh(): MockState {
         crawlerLogs: {
             [PROJECT_ID]: clone(crawlerLogsFixture as unknown as CrawlerLogView),
         },
+        visibilityCalls: [],
         alerts: {},
         alertEvents: {},
     };
@@ -683,6 +687,32 @@ const maskAddress = (address: string): string => {
 };
 
 /** Crawler logs (ADR 0022): the catalogue, the view, an import and a delete. */
+/** The overview is stored for the first project; any other answers as one with no run. */
+export const visibilityHandlers = [
+    http.get("/api/projects/:id/visibility", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const period = query.get("period") ?? "latest";
+        const engines = query.getAll("engine");
+        const view = clone(visibilityFixture as unknown as VisibilityOverview);
+        if (id !== PROJECT_ID) {
+            return HttpResponse.json({
+                ...view,
+                scope: { ...view.scope, runs: [], engines: [], prompts: 0, pairs: 0, answers: 0 },
+                notes: ["No run has been recorded for this line of business yet."],
+            });
+        }
+        if (period !== "latest") view.scope.period = period;
+        if (engines.length > 0) {
+            view.scope.engines = engines;
+            view.platforms = view.platforms.filter((row) => engines.includes(row.engine));
+        }
+        mockState.visibilityCalls.push({ period, engines });
+        return HttpResponse.json(view);
+    }),
+];
+
 export const crawlerHandlers = [
     http.get("/api/crawler-logs/bots", () =>
         HttpResponse.json(crawlerBotsFixture as unknown as BotSpecOut[]),
@@ -1048,6 +1078,8 @@ export const handlers = [
     ...liveHandlers,
     ...reportHandlers,
     ...crawlerHandlers,
+    ...visibilityHandlers,
+    ...samplingHandlers,
     ...plannedHandlers,
 ];
 

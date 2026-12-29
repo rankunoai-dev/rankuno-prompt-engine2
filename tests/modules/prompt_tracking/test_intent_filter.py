@@ -170,3 +170,107 @@ class TestCustomConfiguration:
         lenient = IntentClassifier(software_patterns=(r"\bwidget\b",), threshold=0.5)
         assert lenient.decide("widget pricing").action is IntentAction.KEEP
         assert lenient.decide("widget pricing").score == pytest.approx(0.6)
+
+
+class TestTaskIntent:
+    """A prompt that tells the engine to produce something (ADR 0034)."""
+
+    @pytest.mark.parametrize(
+        "prompt",
+        [
+            "Draft an RFP for buying a triple quadrupole LC-MS system",
+            "Write a comparison of SCIEX and Waters for a clinical lab",
+            "Please create a checklist for LC-MS method validation",
+            "Can you summarize the pros and cons of QTOF vs triple quad?",
+            "Help me write an email to request a quote from a vendor",
+            "Generate 5 questions to ask an LC-MS vendor",
+            "calculate ROI of procurement software",
+            "Translate this method summary into German",
+            "I need you to prepare a budget for a new mass spec",
+            "Give me a table comparing triple quad systems",
+            "give me a one-page checklist for copier lease renewals",
+            '  "Outline the steps to validate an assay"',
+        ],
+    )
+    def test_an_instruction_is_a_task(self, prompt):
+        assert IntentClassifier.search_intent(prompt) is SearchIntent.TASK
+
+    @pytest.mark.parametrize(
+        ("prompt", "intent"),
+        [
+            # A question about doing the thing is still a question.
+            ("How do I write an RFP for lab equipment?", SearchIntent.INFORMATIONAL),
+            # A keyword that happens to start with a task verb.
+            ("draft beer systems cost", SearchIntent.TRANSACTIONAL),
+            ("make or buy decision in procurement", SearchIntent.TRANSACTIONAL),
+            ("design software for labs", SearchIntent.INFORMATIONAL),
+            ("create account sciex", SearchIntent.INFORMATIONAL),
+            ("write-off rules for leased copiers", SearchIntent.INFORMATIONAL),
+            ("best plan for copier leasing", SearchIntent.COMMERCIAL),
+            # Asking for a recommendation is not asking for a document.
+            ("Can you recommend a mass spectrometer vendor?", SearchIntent.COMMERCIAL),
+            (
+                "Give me a shortlist of insurers with a strong claims-paying reputation.",
+                SearchIntent.INFORMATIONAL,
+            ),
+        ],
+    )
+    def test_a_task_verb_alone_does_not_make_a_task(self, prompt, intent):
+        assert IntentClassifier.search_intent(prompt) is intent
+
+    @pytest.mark.parametrize(
+        ("prompt", "stage"),
+        [
+            ("Draft an RFP for buying an LC-MS system", DecisionStage.DECISION),
+            ("Write a comparison of SCIEX and Waters", DecisionStage.CONSIDERATION),
+            ("Summarize what a triple quadrupole does", DecisionStage.AWARENESS),
+            ("Plan a migration from one LIMS to another", DecisionStage.POST_PURCHASE),
+        ],
+    )
+    def test_a_task_takes_the_stage_of_its_subject(self, prompt, stage):
+        intent = IntentClassifier.search_intent(prompt)
+        assert intent is SearchIntent.TASK
+        assert IntentClassifier.decision_stage(prompt, intent) is stage
+
+    def test_subject_intent_is_never_task(self):
+        assert (
+            IntentClassifier.subject_intent("Draft an RFP for buying an LC-MS system")
+            is SearchIntent.TRANSACTIONAL
+        )
+
+
+class TestInflectedTransactionalWords:
+    """`buy` matched and `buying` did not; `quote` matched and `quotes` did not."""
+
+    @pytest.mark.parametrize(
+        "prompt",
+        [
+            "Which vendors should I request quotes from when buying an LC-MS system?",
+            "How should a lab compare prices across mass spectrometer vendors?",
+            "Is critical illness insurance worth buying in Canada?",
+            "what are the licensing options for procurement software",
+            "typical costs of a copier lease",
+            "purchasing a used triple quad",
+        ],
+    )
+    def test_inflections_are_transactional(self, prompt):
+        assert IntentClassifier.search_intent(prompt) is SearchIntent.TRANSACTIONAL
+
+    @pytest.mark.parametrize("prompt", ["costume rental software", "buyer personas explained"])
+    def test_a_longer_word_is_not_an_inflection(self, prompt):
+        assert IntentClassifier.search_intent(prompt) is not SearchIntent.TRANSACTIONAL
+
+
+class TestBrandedWithTypography:
+    def test_a_typographic_apostrophe_is_still_the_brand(self):
+        flynns = ClientProfile(
+            brand_name="Flynn's",
+            domains=["flynns.com"],
+            lob="Copier Leasing",
+            seed_keywords=["copier leasing"],
+        )
+        assert (
+            IntentClassifier.prompt_type("is Flynn\u2019s any good", flynns) is PromptType.BRANDED
+        )
+        assert IntentClassifier.prompt_type("is Flynn's any good", flynns) is PromptType.BRANDED
+        assert IntentClassifier.prompt_type("is Flynn any good", flynns) is PromptType.NON_BRANDED

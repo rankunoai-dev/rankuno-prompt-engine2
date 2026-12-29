@@ -1,0 +1,546 @@
+{
+  "scope": {
+    "lob": "Procurement Software",
+    "brand": "GEP",
+    "period": "2026-09",
+    "available_periods": ["2026-09", "2026-08"],
+    "runs": [
+      {
+        "run_id": "run-0901",
+        "started_at": "2026-09-02T09:00:00Z"
+      },
+      {
+        "run_id": "run-0915",
+        "started_at": "2026-09-15T09:00:00Z"
+      }
+    ],
+    "engines": ["CHATGPT_SEARCH", "GOOGLE_AI_OVERVIEW", "PERPLEXITY"],
+    "prompts": 6,
+    "branded_prompts": 1,
+    "pairs": 18,
+    "answers": 60,
+    "empty_answers": 2,
+    "collapsed": 3,
+    "unanswered_pairs": 1,
+    "recovered_mentions": 2
+  },
+  "headline": {
+    "visibility": {
+      "hits": 27,
+      "total": 60,
+      "rate": 0.45,
+      "low": 0.3309,
+      "high": 0.5751
+    },
+    "visibility_mean_of_platforms": 0.4833,
+    "non_branded_visibility": {
+      "hits": 19,
+      "total": 50,
+      "rate": 0.38,
+      "low": 0.2586,
+      "high": 0.5185
+    },
+    "mention_pairs": 10,
+    "citations": {
+      "hits": 15,
+      "total": 60,
+      "rate": 0.25,
+      "low": 0.1578,
+      "high": 0.3723
+    },
+    "citation_pairs": 7,
+    "cited_without_mention": 3,
+    "cited_pages": 4,
+    "search_volume": 5400,
+    "volume_keywords": 2,
+    "ai_volume": 1755,
+    "audience": 766
+  },
+  "platforms": [
+    {
+      "engine": "CHATGPT_SEARCH",
+      "answers": 24,
+      "empty_answers": 0,
+      "visibility": {
+        "hits": 15,
+        "total": 24,
+        "rate": 0.625,
+        "low": 0.4271,
+        "high": 0.7884
+      },
+      "mention_pairs": 5,
+      "share_of_mentions": 0.5556,
+      "citations": {
+        "hits": 6,
+        "total": 24,
+        "rate": 0.25,
+        "low": 0.12,
+        "high": 0.449
+      },
+      "cited_pages": 2,
+      "cited_pages_share": 0.5,
+      "ai_volume": 621,
+      "audience": 388
+    },
+    {
+      "engine": "GOOGLE_AI_OVERVIEW",
+      "answers": 12,
+      "empty_answers": 2,
+      "visibility": {
+        "hits": 4,
+        "total": 12,
+        "rate": 0.3333,
+        "low": 0.1381,
+        "high": 0.6094
+      },
+      "mention_pairs": 2,
+      "share_of_mentions": 0.1481,
+      "citations": {
+        "hits": 7,
+        "total": 12,
+        "rate": 0.5833,
+        "low": 0.3195,
+        "high": 0.8067
+      },
+      "cited_pages": 3,
+      "cited_pages_share": 0.75,
+      "ai_volume": 1080,
+      "audience": 360
+    },
+    {
+      "engine": "PERPLEXITY",
+      "answers": 24,
+      "empty_answers": 0,
+      "visibility": {
+        "hits": 8,
+        "total": 24,
+        "rate": 0.3333,
+        "low": 0.1797,
+        "high": 0.5329
+      },
+      "mention_pairs": 3,
+      "share_of_mentions": 0.2963,
+      "citations": {
+        "hits": 2,
+        "total": 24,
+        "rate": 0.0833,
+        "low": 0.0232,
+        "high": 0.2585
+      },
+      "cited_pages": 1,
+      "cited_pages_share": 0.25,
+      "ai_volume": 54,
+      "audience": 18
+    }
+  ],
+  "performing_topics": [
+    {
+      "topic": "Source to pay",
+      "prompts": 3,
+      "answers": 30,
+      "visibility": {
+        "hits": 19,
+        "total": 30,
+        "rate": 0.6333,
+        "low": 0.4551,
+        "high": 0.7813
+      },
+      "mention_pairs": 7,
+      "citations": {
+        "hits": 11,
+        "total": 30,
+        "rate": 0.3667,
+        "low": 0.2187,
+        "high": 0.5449
+      },
+      "intents": {
+        "COMMERCIAL": 2,
+        "INFORMATIONAL": 1
+      },
+      "opportunity_pairs": 1,
+      "opportunity_prompts": 1,
+      "rivals": ["Coupa"],
+      "brands": 14,
+      "search_volume": 5400,
+      "ai_volume": 1755,
+      "audience": 766,
+      "volume_prompts": 3,
+      "volume_keywords": 2,
+      "shared_keywords": 1
+    },
+    {
+      "topic": "Spend analytics",
+      "prompts": 3,
+      "answers": 30,
+      "visibility": {
+        "hits": 8,
+        "total": 30,
+        "rate": 0.2667,
+        "low": 0.1418,
+        "high": 0.4445
+      },
+      "mention_pairs": 3,
+      "citations": {
+        "hits": 4,
+        "total": 30,
+        "rate": 0.1333,
+        "low": 0.0531,
+        "high": 0.2968
+      },
+      "intents": {
+        "COMMERCIAL": 1,
+        "TASK": 1,
+        "TRANSACTIONAL": 1
+      },
+      "opportunity_pairs": 4,
+      "opportunity_prompts": 2,
+      "rivals": ["Coupa", "SAP Ariba"],
+      "brands": null,
+      "search_volume": 2500,
+      "ai_volume": 25,
+      "audience": 10,
+      "volume_prompts": 1,
+      "volume_keywords": 1,
+      "shared_keywords": 1
+    }
+  ],
+  "topic_opportunities": [
+    {
+      "topic": "Spend analytics",
+      "prompts": 3,
+      "answers": 30,
+      "visibility": {
+        "hits": 8,
+        "total": 30,
+        "rate": 0.2667,
+        "low": 0.1418,
+        "high": 0.4445
+      },
+      "mention_pairs": 3,
+      "citations": {
+        "hits": 4,
+        "total": 30,
+        "rate": 0.1333,
+        "low": 0.0531,
+        "high": 0.2968
+      },
+      "intents": {
+        "COMMERCIAL": 1,
+        "TASK": 1,
+        "TRANSACTIONAL": 1
+      },
+      "opportunity_pairs": 4,
+      "opportunity_prompts": 2,
+      "rivals": ["Coupa", "SAP Ariba"],
+      "brands": null,
+      "search_volume": 2500,
+      "ai_volume": 25,
+      "audience": 10,
+      "volume_prompts": 1,
+      "volume_keywords": 1,
+      "shared_keywords": 1
+    },
+    {
+      "topic": "Source to pay",
+      "prompts": 3,
+      "answers": 30,
+      "visibility": {
+        "hits": 19,
+        "total": 30,
+        "rate": 0.6333,
+        "low": 0.4551,
+        "high": 0.7813
+      },
+      "mention_pairs": 7,
+      "citations": {
+        "hits": 11,
+        "total": 30,
+        "rate": 0.3667,
+        "low": 0.2187,
+        "high": 0.5449
+      },
+      "intents": {
+        "COMMERCIAL": 2,
+        "INFORMATIONAL": 1
+      },
+      "opportunity_pairs": 1,
+      "opportunity_prompts": 1,
+      "rivals": ["Coupa"],
+      "brands": 14,
+      "search_volume": 5400,
+      "ai_volume": 1755,
+      "audience": 766,
+      "volume_prompts": 3,
+      "volume_keywords": 2,
+      "shared_keywords": 1
+    }
+  ],
+  "performing_prompts": [
+    {
+      "prompt_id": "p1",
+      "prompt": "What is the best procurement software?",
+      "engine": "CHATGPT_SEARCH",
+      "topic": "Source to pay",
+      "intent": "COMMERCIAL",
+      "branded": false,
+      "answers": 4,
+      "mentioned_answers": 4,
+      "cited_answers": 2,
+      "sources": 9,
+      "urls": 12,
+      "rivals": ["Coupa"],
+      "brands": 7,
+      "search_volume": 2900,
+      "ai_volume": 334,
+      "volume_status": "known",
+      "volume_keyword": "best procurement software",
+      "volume_source": "pipeline",
+      "volume_shared": 1
+    },
+    {
+      "prompt_id": "p2",
+      "prompt": "Is GEP SMART good for source to pay?",
+      "engine": "PERPLEXITY",
+      "topic": "Source to pay",
+      "intent": "INFORMATIONAL",
+      "branded": true,
+      "answers": 4,
+      "mentioned_answers": 3,
+      "cited_answers": 1,
+      "sources": 6,
+      "urls": 8,
+      "rivals": [],
+      "brands": null,
+      "search_volume": null,
+      "ai_volume": null,
+      "volume_status": "no_data",
+      "volume_keyword": "is gep smart good for source to pay",
+      "volume_source": "prompt",
+      "volume_shared": 0
+    },
+    {
+      "prompt_id": "p3",
+      "prompt": "Draft an RFP template for spend analytics tools",
+      "engine": "CHATGPT_SEARCH",
+      "topic": "Spend analytics",
+      "intent": "TASK",
+      "branded": false,
+      "answers": 4,
+      "mentioned_answers": 1,
+      "cited_answers": 0,
+      "sources": 4,
+      "urls": 4,
+      "rivals": ["SAP Ariba"],
+      "brands": null,
+      "search_volume": null,
+      "ai_volume": null,
+      "volume_status": "not_looked_up",
+      "volume_keyword": "draft an rfp template for spend analytics tools",
+      "volume_source": "prompt",
+      "volume_shared": 0
+    }
+  ],
+  "prompt_opportunities": [
+    {
+      "prompt_id": "p4",
+      "prompt": "Which spend analytics platform should I buy?",
+      "engine": "GOOGLE_AI_OVERVIEW",
+      "topic": "Spend analytics",
+      "intent": "TRANSACTIONAL",
+      "branded": false,
+      "answers": 2,
+      "mentioned_answers": 0,
+      "cited_answers": 0,
+      "sources": 11,
+      "urls": 14,
+      "rivals": ["Basware", "Coupa", "Ivalua", "Jaggaer", "SAP Ariba", "Zycus"],
+      "brands": 9,
+      "search_volume": null,
+      "ai_volume": null,
+      "volume_status": "not_looked_up",
+      "volume_keyword": "which spend analytics platform should i buy",
+      "volume_source": "prompt",
+      "volume_shared": 0
+    },
+    {
+      "prompt_id": "p5",
+      "prompt": "Top source to pay suites for manufacturers",
+      "engine": "PERPLEXITY",
+      "topic": "Source to pay",
+      "intent": "COMMERCIAL",
+      "branded": false,
+      "answers": 4,
+      "mentioned_answers": 0,
+      "cited_answers": 0,
+      "sources": 7,
+      "urls": 9,
+      "rivals": ["Coupa"],
+      "brands": null,
+      "search_volume": 2500,
+      "ai_volume": 25,
+      "volume_status": "known",
+      "volume_keyword": "source to pay software",
+      "volume_source": "seed",
+      "volume_shared": 2
+    }
+  ],
+  "cited_sources": [
+    {
+      "domain": "gep.com",
+      "kind": "client",
+      "answers": 12,
+      "prompts": 4,
+      "urls": 4,
+      "rivals": ["Coupa"],
+      "rival_answers": 5,
+      "organic_traffic": 184000,
+      "organic_keywords": 31200,
+      "traffic_status": "known"
+    },
+    {
+      "domain": "gartner.com",
+      "kind": "other",
+      "answers": 9,
+      "prompts": 3,
+      "urls": 5,
+      "rivals": ["Coupa", "SAP Ariba"],
+      "rival_answers": 8,
+      "organic_traffic": 4200000,
+      "organic_keywords": 910000,
+      "traffic_status": "known"
+    },
+    {
+      "domain": "coupa.com",
+      "kind": "competitor",
+      "answers": 6,
+      "prompts": 3,
+      "urls": 4,
+      "rivals": ["Coupa"],
+      "rival_answers": 6,
+      "organic_traffic": null,
+      "organic_keywords": null,
+      "traffic_status": "not_looked_up"
+    },
+    {
+      "domain": "google.com",
+      "kind": "search_engine",
+      "answers": 3,
+      "prompts": 2,
+      "urls": 3,
+      "rivals": [],
+      "rival_answers": 0,
+      "organic_traffic": null,
+      "organic_keywords": null,
+      "traffic_status": "not_looked_up"
+    }
+  ],
+  "source_opportunities": [
+    {
+      "domain": "g2.com",
+      "kind": "other",
+      "answers": 7,
+      "prompts": 4,
+      "urls": 6,
+      "rivals": ["Coupa", "SAP Ariba"],
+      "rival_answers": 7,
+      "organic_traffic": 7600000,
+      "organic_keywords": 1800000,
+      "traffic_status": "known"
+    },
+    {
+      "domain": "procurementmag.com",
+      "kind": "other",
+      "answers": 3,
+      "prompts": 2,
+      "urls": 3,
+      "rivals": ["SAP Ariba"],
+      "rival_answers": 2,
+      "organic_traffic": null,
+      "organic_keywords": null,
+      "traffic_status": "no_data"
+    }
+  ],
+  "cited_pages": [
+    {
+      "url": "gep.com/software/gep-smart",
+      "prompts": 3,
+      "answers": 8,
+      "engines": ["CHATGPT_SEARCH", "GOOGLE_AI_OVERVIEW"]
+    },
+    {
+      "url": "gep.com/blog/strategy/what-is-source-to-pay",
+      "prompts": 2,
+      "answers": 4,
+      "engines": ["GOOGLE_AI_OVERVIEW"]
+    }
+  ],
+  "discovered_brands": [
+    {
+      "brand_key": "ivalua",
+      "name": "Ivalua",
+      "kind": "company",
+      "status": "pending",
+      "answers": {
+        "hits": 11,
+        "total": 40,
+        "rate": 0.275,
+        "low": 0.1611,
+        "high": 0.4284
+      },
+      "prompts": 4,
+      "engines": ["CHATGPT_SEARCH", "PERPLEXITY"],
+      "absent_answers": 6,
+      "mean_order": 3.2
+    },
+    {
+      "brand_key": "jaggaer",
+      "name": "JAGGAER",
+      "kind": "company",
+      "status": "rival",
+      "answers": {
+        "hits": 8,
+        "total": 40,
+        "rate": 0.2,
+        "low": 0.105,
+        "high": 0.3476
+      },
+      "prompts": 3,
+      "engines": ["CHATGPT_SEARCH"],
+      "absent_answers": 5,
+      "mean_order": 4.1
+    }
+  ],
+  "enrichment": {
+    "answers_read": 40,
+    "answers_readable": 58,
+    "volume_known": 3,
+    "volume_no_data": 1,
+    "volume_pending": 2,
+    "traffic_known": 3,
+    "traffic_no_data": 1,
+    "traffic_pending": 2,
+    "volume_as_of": "2026-09-16T08:00:00Z",
+    "traffic_as_of": "2026-09-16T08:00:00Z",
+    "database": "us",
+    "shared_volume_prompts": 2
+  },
+  "counters": {
+    "performing_topics": 2,
+    "topic_opportunities": 2,
+    "open_field_topics": 0,
+    "performing_prompts": 10,
+    "prompt_opportunities": 5,
+    "open_field_pairs": 3,
+    "cited_sources": 38,
+    "source_opportunities": 21,
+    "cited_pages": 4,
+    "discovered_brands": 17
+  },
+  "notes": [
+    "2 answer(s) name the brand in their text though the row stored at capture says they do not. They count as named here; a data workbook over the same runs still shows the stored verdict and will read lower.",
+    "1 of 6 prompts contain the brand name; the non-branded rate leaves them out.",
+    "2 runs are pooled. Rates are counts over all their answers, never a mean of per-run rates.",
+    "AI-adjusted volume is a model, not a measurement: a keyword's monthly search volume times a per-platform ratio (Ahrefs, 'What is AI adjusted volume and how is it calculated', 3 September 2026). Audience weights it by the share of answers that name the brand. Both order demand; neither counts prompts typed or people reached.",
+    "2 prompts take their volume from a keyword that another prompt shares. That keyword's volume is counted once in every total, so section totals can add up to more than the headline."
+  ]
+}

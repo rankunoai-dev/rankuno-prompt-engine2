@@ -45,6 +45,8 @@ export const qk = {
     alertHistory: (id: string) => ["projects", id, "alerts", "history"] as const,
     crawlerBots: () => ["crawler-bots"] as const,
     crawlerLogs: (id: string, days: number) => ["projects", id, "crawler-logs", days] as const,
+    visibility: (id: string, period: string, engines: string[]) =>
+        ["projects", id, "visibility", period, [...engines].sort().join(",")] as const,
 };
 
 export const isActiveJob = (job: RunJob | null | undefined): boolean =>
@@ -300,6 +302,18 @@ export function useSaveAlerts(projectId: string) {
     return useMutation({
         mutationFn: (body: AlertDestinationUpdate) => endpoints.setAlerts(projectId, body),
         onSuccess: () => client.invalidateQueries({ queryKey: ["projects", projectId, "alerts"] }),
+    });
+}
+
+// -- Visibility overview (ADR 0034) ------------------------------------------
+
+/** Recomputed from stored answers on every read; a new crawl is the only thing that changes it. */
+export function useVisibility(id: string | undefined, period: string, engines: string[]) {
+    return useQuery({
+        queryKey: qk.visibility(id ?? "", period, engines),
+        queryFn: ({ signal }) => endpoints.visibility(id!, period, engines, { signal }),
+        enabled: !!id,
+        placeholderData: (previous) => previous,
     });
 }
 

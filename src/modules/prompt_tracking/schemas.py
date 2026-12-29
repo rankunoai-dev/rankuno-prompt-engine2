@@ -55,12 +55,17 @@ __all__ = [
 
 
 class SearchIntent(StrEnum):
-    """Classic search-intent taxonomy."""
+    """The classic search-intent taxonomy, plus the one intent answer engines added.
+
+    `TASK` is a prompt that asks the engine to produce something (a draft, a
+    summary, a calculation) instead of finding something (ADR 0034).
+    """
 
     INFORMATIONAL = "INFORMATIONAL"
     COMMERCIAL = "COMMERCIAL"
     TRANSACTIONAL = "TRANSACTIONAL"
     NAVIGATIONAL = "NAVIGATIONAL"
+    TASK = "TASK"
 
 
 class DecisionStage(StrEnum):

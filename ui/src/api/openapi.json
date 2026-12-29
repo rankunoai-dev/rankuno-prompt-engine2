@@ -1711,6 +1711,100 @@
         }
       }
     },
+    "/api/projects/{project_id}/visibility": {
+      "get": {
+        "summary": "Visibility",
+        "description": "How often the brand appears, where, beside which sources, and where it is absent.",
+        "operationId": "visibility_api_projects__project_id__visibility_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`.",
+              "title": "Period"
+            },
+            "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Rows per table. Counters always carry the true totals.",
+              "default": 200,
+              "title": "Limit"
+            },
+            "description": "Rows per table. Counters always carry the true totals."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisibilityOverview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/reports": {
       "post": {
         "summary": "Create Report",
@@ -3910,6 +4004,14 @@
             "type": "array",
             "title": "Runs"
           },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "The same calls by UTC day, oldest first."
+          },
           "recommendations": {
             "items": {
               "$ref": "#/components/schemas/CostRecommendation"
@@ -4318,6 +4420,55 @@
         ],
         "title": "CrawlerLogView",
         "description": "Everything the Crawler logs tab shows for one window."
+      },
+      "DayCost": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Calls"
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Failed",
+            "description": "Calls that errored or were refused.",
+            "default": 0
+          },
+          "estimated_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Estimated Usd"
+          },
+          "actual_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Actual Usd"
+          },
+          "by_vendor": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Vendor",
+            "description": "Actual spend per vendor on the day."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "calls",
+          "estimated_usd",
+          "actual_usd"
+        ],
+        "title": "DayCost",
+        "description": "Spend on one UTC day. A day with no call is absent: it cost nothing."
       },
       "DomainShare": {
         "properties": {
@@ -8950,6 +9101,1080 @@
         "title": "VendorCost",
         "description": "Volume and spend for one vendor."
       },
+      "VisibilityBrand": {
+        "properties": {
+          "brand_key": {
+            "type": "string",
+            "title": "Brand Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "company or product, as the answers present it."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "pending, or rival once an analyst has accepted it."
+          },
+          "answers": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Answers naming it, over the answers read for brands."
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "absent_answers": {
+            "type": "integer",
+            "title": "Absent Answers",
+            "description": "Answers naming it in which the client is neither named nor linked.",
+            "default": 0
+          },
+          "mean_order": {
+            "type": "number",
+            "title": "Mean Order",
+            "description": "Mean rank of first appearance among an answer's brands.",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand_key",
+          "name",
+          "kind",
+          "status",
+          "answers",
+          "prompts"
+        ],
+        "title": "VisibilityBrand",
+        "description": "One brand the answers name that the project does not list as a competitor."
+      },
+      "VisibilityCounters": {
+        "properties": {
+          "performing_topics": {
+            "type": "integer",
+            "title": "Performing Topics",
+            "default": 0
+          },
+          "topic_opportunities": {
+            "type": "integer",
+            "title": "Topic Opportunities",
+            "default": 0
+          },
+          "open_field_topics": {
+            "type": "integer",
+            "title": "Open Field Topics",
+            "description": "Sections where no answer names the brand and no rival is present. They are in neither topic table.",
+            "default": 0
+          },
+          "performing_prompts": {
+            "type": "integer",
+            "title": "Performing Prompts",
+            "default": 0
+          },
+          "prompt_opportunities": {
+            "type": "integer",
+            "title": "Prompt Opportunities",
+            "default": 0
+          },
+          "open_field_pairs": {
+            "type": "integer",
+            "title": "Open Field Pairs",
+            "description": "Pairs with answers where neither the brand nor a rival appears.",
+            "default": 0
+          },
+          "cited_sources": {
+            "type": "integer",
+            "title": "Cited Sources",
+            "default": 0
+          },
+          "source_opportunities": {
+            "type": "integer",
+            "title": "Source Opportunities",
+            "default": 0
+          },
+          "cited_pages": {
+            "type": "integer",
+            "title": "Cited Pages",
+            "default": 0
+          },
+          "discovered_brands": {
+            "type": "integer",
+            "title": "Discovered Brands",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VisibilityCounters",
+        "description": "True totals behind each table, which may itself be cut at the row limit."
+      },
+      "VisibilityEnrichment": {
+        "properties": {
+          "answers_read": {
+            "type": "integer",
+            "title": "Answers Read",
+            "description": "Answers in scope read for brands.",
+            "default": 0
+          },
+          "answers_readable": {
+            "type": "integer",
+            "title": "Answers Readable",
+            "description": "Answers in scope that have text.",
+            "default": 0
+          },
+          "volume_known": {
+            "type": "integer",
+            "title": "Volume Known",
+            "description": "Prompts with a search volume on file.",
+            "default": 0
+          },
+          "volume_no_data": {
+            "type": "integer",
+            "title": "Volume No Data",
+            "description": "Prompts the vendor has no volume for.",
+            "default": 0
+          },
+          "volume_pending": {
+            "type": "integer",
+            "title": "Volume Pending",
+            "description": "Prompts nobody has looked up.",
+            "default": 0
+          },
+          "traffic_known": {
+            "type": "integer",
+            "title": "Traffic Known",
+            "description": "Cited domains with traffic on file.",
+            "default": 0
+          },
+          "traffic_no_data": {
+            "type": "integer",
+            "title": "Traffic No Data",
+            "default": 0
+          },
+          "traffic_pending": {
+            "type": "integer",
+            "title": "Traffic Pending",
+            "default": 0
+          },
+          "volume_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume As Of",
+            "description": "When the oldest search volume in use was fetched."
+          },
+          "traffic_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic As Of",
+            "description": "When the oldest traffic figure in use was fetched."
+          },
+          "database": {
+            "type": "string",
+            "title": "Database",
+            "description": "The Semrush regional database both are read from.",
+            "default": ""
+          },
+          "shared_volume_prompts": {
+            "type": "integer",
+            "title": "Shared Volume Prompts",
+            "description": "Prompts whose volume is a keyword that another prompt in scope shares.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VisibilityEnrichment",
+        "description": "How much of the scope each paid enrichment has reached. Zero means not run."
+      },
+      "VisibilityHeadline": {
+        "properties": {
+          "visibility": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Answers that name the brand."
+          },
+          "visibility_mean_of_platforms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility Mean Of Platforms",
+            "description": "Plain mean of the per-platform rates, the way Semrush totals its score. Shown beside the pooled rate so a reader can see when the two differ."
+          },
+          "non_branded_visibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisibilityRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same rate over prompts that do not contain the brand."
+          },
+          "mention_pairs": {
+            "type": "integer",
+            "title": "Mention Pairs",
+            "description": "Pairs where at least one answer names the brand."
+          },
+          "citations": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Answers that link a client domain."
+          },
+          "citation_pairs": {
+            "type": "integer",
+            "title": "Citation Pairs",
+            "description": "Pairs where at least one answer links the client."
+          },
+          "cited_without_mention": {
+            "type": "integer",
+            "title": "Cited Without Mention",
+            "description": "Answers that link the client and never name it in the text."
+          },
+          "cited_pages": {
+            "type": "integer",
+            "title": "Cited Pages",
+            "description": "Distinct client pages linked."
+          },
+          "search_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Volume",
+            "description": "Monthly searches, summed over the distinct keywords behind the prompts. None when no prompt has a volume on file."
+          },
+          "volume_keywords": {
+            "type": "integer",
+            "title": "Volume Keywords",
+            "description": "Distinct keywords that sum is taken over.",
+            "default": 0
+          },
+          "ai_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Volume",
+            "description": "AI-adjusted search volume: each keyword's monthly searches times the published ratio for each platform it was tracked on, a keyword counted once per platform. An estimate that orders demand, not a count of prompts typed."
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience",
+            "description": "The same estimate weighted by the share of answers that name the brand for that keyword on that platform."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "visibility",
+          "mention_pairs",
+          "citations",
+          "citation_pairs",
+          "cited_without_mention",
+          "cited_pages"
+        ],
+        "title": "VisibilityHeadline",
+        "description": "The tiles at the top of the page."
+      },
+      "VisibilityOverview": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/VisibilityScope"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/VisibilityHeadline"
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityPlatform"
+            },
+            "type": "array",
+            "title": "Platforms"
+          },
+          "performing_topics": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityTopic"
+            },
+            "type": "array",
+            "title": "Performing Topics"
+          },
+          "topic_opportunities": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityTopic"
+            },
+            "type": "array",
+            "title": "Topic Opportunities"
+          },
+          "performing_prompts": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityPrompt"
+            },
+            "type": "array",
+            "title": "Performing Prompts"
+          },
+          "prompt_opportunities": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityPrompt"
+            },
+            "type": "array",
+            "title": "Prompt Opportunities"
+          },
+          "cited_sources": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilitySource"
+            },
+            "type": "array",
+            "title": "Cited Sources"
+          },
+          "source_opportunities": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilitySource"
+            },
+            "type": "array",
+            "title": "Source Opportunities"
+          },
+          "cited_pages": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityPage"
+            },
+            "type": "array",
+            "title": "Cited Pages"
+          },
+          "discovered_brands": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityBrand"
+            },
+            "type": "array",
+            "title": "Discovered Brands",
+            "description": "Brands the answers name that nobody configured, most widely named first."
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/VisibilityEnrichment"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/VisibilityCounters"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "Things a reader must know before quoting a figure from this scope."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "headline"
+        ],
+        "title": "VisibilityOverview",
+        "description": "Everything the Visibility page shows, from one pass over the stored answers."
+      },
+      "VisibilityPage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Host and path, with tracking parameters removed."
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "prompts",
+          "answers"
+        ],
+        "title": "VisibilityPage",
+        "description": "One client page."
+      },
+      "VisibilityPlatform": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "empty_answers": {
+            "type": "integer",
+            "title": "Empty Answers",
+            "default": 0
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "mention_pairs": {
+            "type": "integer",
+            "title": "Mention Pairs"
+          },
+          "share_of_mentions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Of Mentions",
+            "description": "This platform's answers naming the brand over all that do."
+          },
+          "citations": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "cited_pages": {
+            "type": "integer",
+            "title": "Cited Pages"
+          },
+          "cited_pages_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cited Pages Share",
+            "description": "This platform's distinct client pages over all distinct client pages. Shares overlap, so they do not add to 1."
+          },
+          "ai_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Volume",
+            "description": "AI-adjusted search volume on this platform alone."
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "answers",
+          "visibility",
+          "mention_pairs",
+          "citations",
+          "cited_pages"
+        ],
+        "title": "VisibilityPlatform",
+        "description": "One platform's share of the headline."
+      },
+      "VisibilityPrompt": {
+        "properties": {
+          "prompt_id": {
+            "type": "string",
+            "title": "Prompt Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "intent": {
+            "type": "string",
+            "title": "Intent",
+            "default": ""
+          },
+          "branded": {
+            "type": "boolean",
+            "title": "Branded",
+            "default": false
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "mentioned_answers": {
+            "type": "integer",
+            "title": "Mentioned Answers"
+          },
+          "cited_answers": {
+            "type": "integer",
+            "title": "Cited Answers"
+          },
+          "sources": {
+            "type": "integer",
+            "title": "Sources",
+            "description": "Distinct domains cited across this pair's answers."
+          },
+          "urls": {
+            "type": "integer",
+            "title": "Urls",
+            "description": "Distinct pages cited across this pair's answers."
+          },
+          "rivals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rivals",
+            "description": "Configured and accepted rivals named or linked in the answers."
+          },
+          "brands": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brands",
+            "description": "Distinct brands named across this pair's answers that were read for brands; None when none has been read."
+          },
+          "search_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Volume",
+            "description": "Monthly searches for the keyword behind the prompt."
+          },
+          "ai_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Volume",
+            "description": "That volume times the published ratio for this platform."
+          },
+          "volume_status": {
+            "type": "string",
+            "enum": [
+              "known",
+              "no_data",
+              "not_looked_up"
+            ],
+            "title": "Volume Status",
+            "default": "not_looked_up"
+          },
+          "volume_keyword": {
+            "type": "string",
+            "title": "Volume Keyword",
+            "description": "The keyword the volume belongs to.",
+            "default": ""
+          },
+          "volume_source": {
+            "type": "string",
+            "enum": [
+              "",
+              "mapped",
+              "pipeline",
+              "prompt",
+              "seed"
+            ],
+            "title": "Volume Source",
+            "description": "Why that keyword: `mapped` by an analyst, stored by the prompt `pipeline`, the `prompt` text itself, or the `seed` keyword the prompt was imported under.",
+            "default": ""
+          },
+          "volume_shared": {
+            "type": "integer",
+            "title": "Volume Shared",
+            "description": "Prompts in scope whose volume is this same keyword's. Above 1, the volume is the keyword's and not this prompt's own.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt_id",
+          "prompt",
+          "engine",
+          "topic",
+          "answers",
+          "mentioned_answers",
+          "cited_answers",
+          "sources",
+          "urls"
+        ],
+        "title": "VisibilityPrompt",
+        "description": "One prompt on one platform."
+      },
+      "VisibilityRate": {
+        "properties": {
+          "hits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Hits"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hits",
+          "total"
+        ],
+        "title": "VisibilityRate",
+        "description": "A pooled count and its Wilson 95% interval.\n\n`rate` is `None` with no trials, and the bounds are `None` below two trials:\none answer is not a sample of anything (the workbook's rule, ADR 0029)."
+      },
+      "VisibilityRun": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "started_at"
+        ],
+        "title": "VisibilityRun",
+        "description": "One run inside the scope."
+      },
+      "VisibilityScope": {
+        "properties": {
+          "lob": {
+            "type": "string",
+            "title": "Lob"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "`all`, or the month `YYYY-MM` the runs fall in."
+          },
+          "available_periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Periods",
+            "description": "Months that hold at least one run, newest first."
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts",
+            "default": 0
+          },
+          "branded_prompts": {
+            "type": "integer",
+            "title": "Branded Prompts",
+            "default": 0
+          },
+          "pairs": {
+            "type": "integer",
+            "title": "Pairs",
+            "description": "Prompt x platform pairs with at least one answer.",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "default": 0
+          },
+          "empty_answers": {
+            "type": "integer",
+            "title": "Empty Answers",
+            "description": "Answers the platform returned with no text; kept in every total.",
+            "default": 0
+          },
+          "collapsed": {
+            "type": "integer",
+            "title": "Collapsed",
+            "description": "Byte-identical repeats of an answer, counted once (ADR 0029).",
+            "default": 0
+          },
+          "unanswered_pairs": {
+            "type": "integer",
+            "title": "Unanswered Pairs",
+            "description": "Pairs a run planned that hold no stored answer. In no rate; named so a platform that failed is not read as a platform that was never asked.",
+            "default": 0
+          },
+          "recovered_mentions": {
+            "type": "integer",
+            "title": "Recovered Mentions",
+            "description": "Answers whose text names the brand though the row stored at capture says it does not. Counted as named here; a workbook still shows the stored verdict.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lob",
+          "brand",
+          "period"
+        ],
+        "title": "VisibilityScope",
+        "description": "What the figures were computed over."
+      },
+      "VisibilitySource": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor",
+              "search_engine",
+              "other"
+            ],
+            "title": "Kind",
+            "default": "other"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers in this table's universe that cite the domain."
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "urls": {
+            "type": "integer",
+            "title": "Urls"
+          },
+          "rivals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rivals",
+            "description": "Rivals named in the answers that cite it."
+          },
+          "rival_answers": {
+            "type": "integer",
+            "title": "Rival Answers",
+            "description": "How many of those answers name a rival.",
+            "default": 0
+          },
+          "organic_traffic": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organic Traffic",
+            "description": "Estimated monthly organic visits to the domain (Semrush)."
+          },
+          "organic_keywords": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organic Keywords"
+          },
+          "traffic_status": {
+            "type": "string",
+            "enum": [
+              "known",
+              "no_data",
+              "not_looked_up"
+            ],
+            "title": "Traffic Status",
+            "default": "not_looked_up"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain",
+          "answers",
+          "prompts",
+          "urls"
+        ],
+        "title": "VisibilitySource",
+        "description": "One cited domain."
+      },
+      "VisibilityTopic": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "mention_pairs": {
+            "type": "integer",
+            "title": "Mention Pairs"
+          },
+          "citations": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "intents": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Intents",
+            "description": "Prompts per search intent in this section."
+          },
+          "opportunity_pairs": {
+            "type": "integer",
+            "title": "Opportunity Pairs",
+            "description": "Pairs where a rival is present and the brand is absent.",
+            "default": 0
+          },
+          "opportunity_prompts": {
+            "type": "integer",
+            "title": "Opportunity Prompts",
+            "default": 0
+          },
+          "rivals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rivals",
+            "description": "Rivals present in the opportunity pairs."
+          },
+          "brands": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brands",
+            "description": "Distinct brands named across this section's answers that were read for brands; None when none has been read."
+          },
+          "search_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Volume",
+            "description": "Monthly searches, summed over the section's distinct keywords."
+          },
+          "ai_volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Volume"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "volume_prompts": {
+            "type": "integer",
+            "title": "Volume Prompts",
+            "description": "Prompts here with a volume on file.",
+            "default": 0
+          },
+          "volume_keywords": {
+            "type": "integer",
+            "title": "Volume Keywords",
+            "description": "Distinct keywords behind that volume.",
+            "default": 0
+          },
+          "shared_keywords": {
+            "type": "integer",
+            "title": "Shared Keywords",
+            "description": "How many of those keywords another section's prompts also resolve to. Their volume is in both sections' totals and once in the headline.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "prompts",
+          "answers",
+          "visibility",
+          "mention_pairs",
+          "citations"
+        ],
+        "title": "VisibilityTopic",
+        "description": "One section of the prompt set."
+      },
       "WorkbookRequest": {
         "properties": {
           "run_ids": {
@@ -9028,6 +10253,12 @@
             "type": "boolean",
             "title": "Include Gap Analysis",
             "description": "One row per pair with organic rank and the evidence behind the gap.",
+            "default": true
+          },
+          "include_sentiment": {
+            "type": "boolean",
+            "title": "Include Sentiment",
+            "description": "Per-sentence sentiment for the client and each named competitor (ADR 0032). Blank where the judge never ran.",
             "default": true
           },
           "collapse_identical": {

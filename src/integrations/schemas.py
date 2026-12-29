@@ -19,6 +19,7 @@ from src.core.schemas import StrictModel
 __all__ = [
     "Citation",
     "CitationClaim",
+    "DomainRecord",
     "Engine",
     "EngineAnswer",
     "KeywordRecord",
@@ -147,6 +148,18 @@ class KeywordRecord(StrictModel):
     num_results: int = Field(default=0, ge=0)
     database: str = Field(min_length=2)
     source: KeywordSource
+
+
+class DomainRecord(StrictModel):
+    """One domain's organic totals in one Semrush regional database."""
+
+    domain: str = Field(min_length=1)
+    rank: int = Field(default=0, ge=0, description="Semrush Rank; 0 when the domain is unranked.")
+    organic_keywords: int = Field(default=0, ge=0)
+    organic_traffic: int = Field(
+        default=0, ge=0, description="Estimated monthly visits from organic search."
+    )
+    database: str = Field(min_length=2)
 
 
 class OrganicResult(StrictModel):

@@ -5,6 +5,30 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/reporting/visibility.py`, `src/modules/enrichment/` (cycle 0031,
+  ADR 0034) — the overview is scoped by line of business, so two projects on
+  one line of business show the same figures, including platforms one of them
+  does not track. Enrichment has no HTTP route and no button: volumes, traffic
+  and keyword mappings are run from `scripts/enrich.py`. A question nobody
+  types has no volume of its own and takes its core keyword's; where every
+  prompt was imported under one keyword (SCIEX: 50 under `mass spectrometry`)
+  the headline demand is one head term until an analyst maps finer keywords,
+  and no model proposes them. Pairs that name neither the brand nor a rival
+  are counted but not listed. Topics with a citation and no mention are not
+  "performing". Trend over months, share of voice against named rivals and
+  sentiment are not on the page. Lookups are one request per phrase; the batch
+  report is not used. Stored `search_intent` values were not recomputed when
+  `TASK` and the inflected transactional words were added.
+- `src/modules/prompt_tracking/pipeline.py` — keyword research and the stored
+  `search_volume` use the one configured `SEMRUSH_DATABASE` whatever the
+  project's locale; only enrichment (ADR 0034) asks the project's own market.
+  `upsert_prompt` overwrites `search_volume` on every crawl, including with 0.
+- `src/modules/control_plane/app.py` (`workbook_inputs`) — client and
+  competitor domains are lower-cased and nothing else, so a project configured
+  with a URL, a `www.` form or a subdomain is never counted as cited in a
+  workbook; and competitor domains are zipped with competitor names, which
+  mislabels rivals when the two lists differ in length. The overview handles
+  both; the workbook does not.
 - `src/modules/research/` (cycle 0030, ADR 0033) — command line only:
   `scripts/research.py` is the single door; there is no HTTP route, no screen
   and no UI brief, so rulings on discovered brands are made from a terminal.
