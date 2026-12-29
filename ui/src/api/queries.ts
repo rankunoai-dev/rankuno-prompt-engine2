@@ -213,8 +213,10 @@ export function useCosts(params: { project_id?: string; days?: number; exclude_s
     });
 }
 
-export function useAtlas(lob: string | null) {
+/** With no `lob` this fetches every client's data (10 MB+): hold `enabled` until the lob is known. */
+export function useAtlas(lob: string | null, enabled = true) {
     return useQuery({
+        enabled,
         queryKey: qk.atlas(lob),
         queryFn: ({ signal }) => endpoints.atlas(lob, { signal }),
     });

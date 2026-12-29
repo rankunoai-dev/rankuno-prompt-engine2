@@ -71,7 +71,7 @@ export function InspectionDrawer({
 }: Props) {
     const open = !!result && !!engine;
     const promptId = result?.prompt.prompt_id ?? "";
-    const { data: atlas } = useAtlas(open ? project.client.lob : null);
+    const { data: atlas } = useAtlas(project.client.lob, open);
     const { data: crawls } = useCrawls(open ? project.id : undefined);
     const history = useMemo<AtlasSnapshot[]>(
         () =>

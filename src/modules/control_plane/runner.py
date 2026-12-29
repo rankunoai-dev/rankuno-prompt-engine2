@@ -15,6 +15,8 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import wraps
+from typing import Concatenate, ParamSpec, TypeVar
 
 from pydantic import BaseModel
 
@@ -95,6 +97,22 @@ _ENGINE_LABELS = {
 _SAMPLES_LIMIT = 200
 _SAMPLES_MAX = 1000
 _HISTORY_LIMIT = 100
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _one_connection(
+    method: Callable[Concatenate[ProjectRunner, _P], _R],
+) -> Callable[Concatenate[ProjectRunner, _P], _R]:
+    """Serve all of a view's snapshot reads from one connection (`TimeSeriesDB.shared`)."""
+
+    @wraps(method)
+    def wrapper(self: ProjectRunner, /, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+        with self._db.shared():
+            return method(self, *args, **kwargs)
+
+    return wrapper
 
 
 def _engines_with_history(
@@ -501,6 +519,7 @@ class ProjectRunner:
         self._store.get_project(project_id)
         return self._positions.positions(project_id, consolidation_id)
 
+    @_one_connection
     def insights(
         self,
         project_id: str,
@@ -551,6 +570,7 @@ class ProjectRunner:
             limit=max(1, min(limit, _SAMPLES_MAX)),
         )
 
+    @_one_connection
     def prompt_detail(self, project_id: str, tracked_id: str) -> PromptDetail:
         """Everything known about one prompt: per-engine series, organic, positions.
 
@@ -605,6 +625,7 @@ class ProjectRunner:
         self._store.get_project(project_id)
         return self._positions.project_runs(project_id)
 
+    @_one_connection
     def sampling_view(self, project_id: str, policy: str | None = None) -> SamplingView:
         """Dry run of the next crawl under the project's policy, or a simulated one."""
         project = self._store.get_project(project_id)
@@ -753,6 +774,7 @@ class ProjectRunner:
 
     # -- reading -------------------------------------------------------------
 
+    @_one_connection
     def results(self, project_id: str) -> list[PromptResult]:
         """Latest snapshot per prompt per platform, plus what is due now."""
         project = self._store.get_project(project_id)
