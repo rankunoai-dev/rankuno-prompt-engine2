@@ -4347,10 +4347,20 @@ export interface components {
              */
             negative: number;
             /**
+             * Negative Share
+             * @description `negative` over `sentences`, pooled. None when none is about the brand.
+             */
+            negative_share?: number | null;
+            /**
              * Neutral
              * @default 0
              */
             neutral: number;
+            /**
+             * Neutral Share
+             * @description `neutral` over `sentences`, on the same terms.
+             */
+            neutral_share?: number | null;
             /**
              * Not About
              * @description Sentences where the name meant something else. They are in no share.
@@ -4367,6 +4377,11 @@ export interface components {
              * @default 0
              */
             positive: number;
+            /**
+             * Positive Share
+             * @description `positive` over `sentences`, on the same terms.
+             */
+            positive_share?: number | null;
             /**
              * Sentences
              * @description Sentences scored about the brand: the three counts added up.

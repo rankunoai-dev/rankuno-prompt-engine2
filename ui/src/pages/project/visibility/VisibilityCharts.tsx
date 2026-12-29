@@ -675,7 +675,12 @@ const SENTIMENT_COLORS = {
     positive: STATUS.good,
 };
 
-const negativeShare = (r: VisibilitySentiment) => (r.sentences > 0 ? r.negative / r.sentences : 0);
+/** The server's figures: a share is printed here, never worked out again. */
+const negativeShare = (r: VisibilitySentiment) => r.negative_share ?? 0;
+const sentimentShares = (r: VisibilitySentiment) =>
+    r.negative_share != null && r.neutral_share != null && r.positive_share != null
+        ? { negative: r.negative_share, neutral: r.neutral_share, positive: r.positive_share }
+        : undefined;
 
 function BrandSentiment({ view }: { view: VisibilityOverview }) {
     const all = view.sentiment ?? [];
@@ -769,6 +774,7 @@ function BrandSentiment({ view }: { view: VisibilityOverview }) {
                             negative: r.negative,
                             neutral: r.neutral,
                             positive: r.positive,
+                            shares: sentimentShares(r),
                         }))}
                     />
                 </div>

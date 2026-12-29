@@ -82,6 +82,13 @@ Decision record: ADR 0037.
   pass now leaves any verdict on file alone. No stored row was affected: the
   rubric has not changed since the pass was written.
 
+- Found by the push gate's frontend reviewer: the sentiment card divided
+  negative by sentences in the browser for its "Negative share" column, and
+  the bar beside it did the same for its labels. The rule is that a rate is
+  worked out once, by the server. `VisibilitySentiment` now carries the three
+  shares and the card prints them; `DivergingBars` takes the shares to print
+  and still draws from the counts.
+
 ## Measured
 
 On a copy of the database, every period, nothing spent:

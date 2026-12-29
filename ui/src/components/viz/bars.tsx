@@ -375,6 +375,11 @@ export interface DivergeRow {
     negative: number;
     neutral: number;
     positive: number;
+    /**
+     * The shares to print, as the server worked them out. The bar is drawn
+     * from the counts either way; without these it prints the counts' shares.
+     */
+    shares?: { negative: number; neutral: number; positive: number } | undefined;
 }
 
 /**
@@ -407,24 +412,26 @@ export function DivergingBars({
         <div className="pe-viz-rows">
             {rows.map((row, i) => {
                 const s = shares[i]!;
+                const said = row.shares ?? { negative: s.neg, neutral: s.neu, positive: s.pos };
                 const part = (
                     key: string,
                     name: string,
                     count: number,
                     share: number,
+                    printed: number,
                     left: number,
                     color: string,
                 ) =>
                     share > 0 ? (
                         <Tooltip
                             key={key}
-                            title={`${row.labelText}, ${name}: ${num(count)} of ${num(s.total)} ${unit} (${pct(share)})`}
+                            title={`${row.labelText}, ${name}: ${num(count)} of ${num(s.total)} ${unit} (${pct(printed)})`}
                         >
                             <i
                                 className="pe-viz-focus"
                                 tabIndex={0}
                                 role="img"
-                                aria-label={`${row.labelText}, ${name} ${pct(share)}`}
+                                aria-label={`${row.labelText}, ${name} ${pct(printed)}`}
                                 style={{
                                     left: `calc(${left}% + 1px)`,
                                     width: `max(2px, calc(${share * k}% - 2px))`,
@@ -441,6 +448,7 @@ export function DivergingBars({
                                 "negative",
                                 row.negative,
                                 s.neg,
+                                said.negative,
                                 50 - (s.neu / 2 + s.neg) * k,
                                 colors.negative,
                             )}
@@ -449,6 +457,7 @@ export function DivergingBars({
                                 "neutral",
                                 row.neutral,
                                 s.neu,
+                                said.neutral,
                                 50 - (s.neu / 2) * k,
                                 colors.neutral,
                             )}
@@ -457,13 +466,14 @@ export function DivergingBars({
                                 "positive",
                                 row.positive,
                                 s.pos,
+                                said.positive,
                                 50 + (s.neu / 2) * k,
                                 colors.positive,
                             )}
                             <span className="pe-viz-centre" aria-hidden />
                         </div>
                         <div className="pe-viz-value">
-                            {s.total > 0 ? pct(s.neg) : "—"}
+                            {s.total > 0 ? pct(said.negative) : "—"}
                             <small>negative</small>
                         </div>
                     </Row>

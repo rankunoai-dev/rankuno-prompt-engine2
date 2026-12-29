@@ -127,6 +127,29 @@ def test_a_name_that_meant_something_else_is_in_no_share(overview: VisibilityOve
     assert acme.sentences == acme.positive + acme.neutral + acme.negative
 
 
+def test_the_shares_are_the_pooled_counts_over_the_sentences_about_the_brand(
+    overview: VisibilityOverview,
+) -> None:
+    acme = overview.sentiment[0]
+    # One of each among three sentences; the fourth meant something else and is in no share.
+    assert (acme.negative_share, acme.neutral_share, acme.positive_share) == (0.3333,) * 3
+    rival = next(row for row in overview.sentiment if row.brand == "Rival")
+    assert (rival.negative_share, rival.neutral_share, rival.positive_share) == (0.0, 0.0, 1.0)
+
+
+def test_a_brand_with_no_sentence_about_it_has_no_share(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "UPDATE mention_judgements SET polarity = 'not_about_brand' WHERE entity = ?",
+        ("Northwind Labs",),
+    )
+    view = build_overview(conn, CLIENT, enrichment=Enrichment(decisions=[NORTHWIND]))
+    northwind = next(row for row in view.sentiment if row.brand == "Northwind Labs")
+    assert (northwind.sentences, northwind.not_about) == (0, 1)
+    assert northwind.negative_share is None
+    assert northwind.neutral_share is None
+    assert northwind.positive_share is None
+
+
 def test_two_spellings_of_one_rival_count_a_sentence_once(overview: VisibilityOverview) -> None:
     rival = next(row for row in overview.sentiment if row.brand == "Rival")
     assert (rival.positive, rival.neutral, rival.negative) == (1, 0, 0)
