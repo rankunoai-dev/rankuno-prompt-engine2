@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import io
 
+import pytest
 from pypdf import PdfReader
+from reportlab.lib import colors
 
 from src.core.branding import Brand, contrasting_ink
 from src.core.config import Settings
 from src.modules.reporting.facts import build_fact_sheet
 from src.modules.reporting.narrative import compose, model_payload, template_narrative
-from src.modules.reporting.pdf import cover_title, render
+from src.modules.reporting.pdf import _table, cover_title, render
 
 
 def _text(data: bytes) -> str:
@@ -186,3 +188,12 @@ def test_a_platform_with_no_answer_is_not_called_invisible(
     assert silent.label not in said
     assert (platform["verdict"], platform["cited_pct"]) == ("not measured", None)
     assert "not measured" in _text(data)
+
+
+@pytest.mark.parametrize(("primary", "ink"), [("#1f3a5f", "#ffffff"), ("#ffe066", "#000000")])
+def test_table_headings_read_on_the_brand_colour(primary, ink):
+    table = _table([["Platform"], ["body"]], [100.0], colors.HexColor(primary))
+
+    drawn = table._cellvalues[0][0].style.textColor
+    assert drawn == colors.HexColor(contrasting_ink(primary))
+    assert (drawn.red > 0.5) == (colors.HexColor(ink).red > 0.5)

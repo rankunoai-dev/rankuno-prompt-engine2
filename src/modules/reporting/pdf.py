@@ -41,7 +41,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from src.core.branding import Brand
+from src.core.branding import Brand, contrasting_ink
 from src.integrations.schemas import Engine
 from src.modules.reporting import pdf_charts as charts
 from src.modules.reporting.facts import ENGINE_LABELS, window_label
@@ -288,14 +288,24 @@ def _side_by_side(figures: list[list[Flowable]]) -> Flowable:
 
 
 def _table(data: list[list[Any]], widths: list[float], primary: colors.Color) -> Table:
-    """A header-banded table in the house style."""
-    table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    """A header-banded table in the house style. Row 0 is plain heading text.
+
+    The headings are set here, in black or white, whichever reads on the brand
+    colour behind them: a paragraph keeps its own ink whatever `TEXTCOLOR` says.
+    """
+    heading = ParagraphStyle(
+        "tablehead",
+        fontName="Helvetica-Bold",
+        fontSize=8.5,
+        leading=11,
+        textColor=colors.HexColor(contrasting_ink(f"#{primary.hexval()[2:]}")),
+    )
+    head = [Paragraph(_escape(text), heading) for text in data[0]]
+    table = Table([head, *data[1:]], colWidths=widths, repeatRows=1, hAlign="LEFT")
     table.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), primary),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("FONTSIZE", (0, 0), (-1, -1), 8.5),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
@@ -501,7 +511,7 @@ def _platform_story(
     if not facts.engines:
         return []
     header = ["Platform", "Verdict", "Cited", "95% CI", "Mentioned", "Change", "Answers"]
-    rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
+    rows: list[list[Any]] = [list(header)]
     for engine in facts.engines:
         verdict = engine.verdict + (f" to {engine.losing_to}" if engine.losing_to else "")
         if not engine.samples:  # no answer came back: there is no rate and no verdict
@@ -629,7 +639,7 @@ def _changes_story(
     if not facts.changes:
         return story
     header = ["Prompt", "Platform", "Was", "Now", "What happened"]
-    rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
+    rows: list[list[Any]] = [list(header)]
     for change in facts.changes:
         rows.append(
             [
@@ -655,7 +665,7 @@ def _sentiment_story(
     if not facts.sentiment:
         return []
     header = ["Platform", "Negative share", "95% CI", "Sentences", "Themes"]
-    rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
+    rows: list[list[Any]] = [list(header)]
     for entry in facts.sentiment:
         rows.append(
             [
@@ -734,7 +744,7 @@ def _pages_story(
         if not pages:
             continue
         header = ["URL", "Citations", "Platforms"]
-        rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
+        rows: list[list[Any]] = [list(header)]
         for page in pages:
             engines = ", ".join(_label(e) for e in page.engines)
             rows.append(

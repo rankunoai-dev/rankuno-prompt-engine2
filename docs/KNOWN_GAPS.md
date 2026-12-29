@@ -19,7 +19,6 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
   - `src/modules/reporting/pdf.py`, `facts.py` — the "Share of citations" tile's
     note does not describe what the tile computes. Section headings use the
     brand's colour as given, so a pale brand colour is unreadable on white.
-    Table headings are black on the brand colour, so a dark one hides them.
     The demo's "worst quote" is a favourable sentence.
   - `src/modules/control_plane/app.py` `report_inputs`,
     `WindowFact.previous_consolidation_id` — "the previous window" is
@@ -329,6 +328,9 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0033) The executive PDF's table headings were near-black on the brand
+  colour, unreadable on a dark one. `pdf._table` sets them in black or white,
+  whichever reads (`contrasting_ink`).
 - (cycle 0033) The SCIEX data workbook did not open in Excel (0x800A03EC).
   Two highlighted names with only a space between them left a rich-text run of
   whitespace, which openpyxl writes without `xml:space="preserve"` and Excel
