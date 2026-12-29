@@ -27,9 +27,12 @@ import type { Engine, Project, TrackedPromptUpdate } from "@/api/endpoints";
 import { useAtlas, usePrompts, useResults } from "@/api/queries";
 import { useDeletePrompt, useRunProject, useUpdatePrompt } from "@/api/mutations";
 import { fmtDateTime, num, pct, relative } from "@/app/format";
+import { ENGINE_LABEL } from "@/app/theme";
 import { askNotifyPermission } from "@/app/notify";
+import { ExportButton, ExportPage } from "@/components/export";
 import { EngineCheckboxes } from "@/components/EngineCheckboxes";
 import { EngineDot } from "@/components/EngineTag";
+import { promptBlocks } from "@/lib/exports/prompts";
 import { shortUrl } from "@/lib/pages";
 import { IntervalPicker } from "@/components/IntervalPicker";
 import {
@@ -415,235 +418,268 @@ export function PromptsPage() {
         setFilters((f) => ({ ...f, [key]: (v ?? null) as never }));
 
     return (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            <ImportCard projectId={project.id} />
-            <PromptCharts
-                project={project}
-                rows={rows}
-                onPick={(intent, stage) => setFilters((f) => ({ ...f, intent, stage }))}
-            />
-            <Card
-                title={`Tracked prompts (${rows.length})`}
-                extra={
-                    <Space wrap>
-                        <Input.Search
-                            allowClear
-                            aria-label="Search prompts"
-                            placeholder="Search"
-                            value={filters.q}
-                            onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
-                            style={{ width: 200 }}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Intent"
-                            aria-label="Intent"
-                            style={{ width: 140 }}
-                            value={filters.intent}
-                            onChange={sel("intent")}
-                            options={intents.map((v) => ({ value: v, label: titleCase(v) }))}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Stage"
-                            aria-label="Decision stage"
-                            style={{ width: 150 }}
-                            value={filters.stage}
-                            onChange={sel("stage")}
-                            options={stages.map((v) => ({ value: v, label: titleCase(v) }))}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Platform"
-                            aria-label="Platform"
-                            style={{ width: 160 }}
-                            value={filters.platform}
-                            onChange={sel("platform")}
-                            options={project.engines.map((e) => ({ value: e, label: e }))}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Verdict"
-                            aria-label="Verdict"
-                            style={{ width: 150 }}
-                            value={filters.verdict}
-                            onChange={sel("verdict")}
-                            options={(Object.keys(VERDICT) as PromptVerdict[]).map((v) => ({
-                                value: v,
-                                label: VERDICT[v].label,
-                            }))}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Due"
-                            aria-label="Due"
-                            style={{ width: 120 }}
-                            value={filters.due}
-                            onChange={sel("due")}
-                            options={[
-                                { value: "due", label: "Due now" },
-                                { value: "not_due", label: "Not due" },
-                            ]}
-                        />
-                        <Select
-                            allowClear
-                            placeholder="Enabled"
-                            aria-label="Enabled"
-                            style={{ width: 120 }}
-                            value={filters.enabled}
-                            onChange={sel("enabled")}
-                            options={[
-                                { value: "on", label: "Enabled" },
-                                { value: "off", label: "Disabled" },
-                            ]}
-                        />
-                        <Button
-                            type={filters.starred ? "primary" : "default"}
-                            icon={<StarFilled />}
-                            aria-pressed={filters.starred}
-                            onClick={() => setFilters((f) => ({ ...f, starred: !f.starred }))}
-                        >
-                            Starred
-                        </Button>
-                    </Space>
-                }
-            >
-                {selected.length > 0 && (
-                    <Space wrap style={{ marginBottom: 12 }} data-testid="bulk-bar">
-                        <Typography.Text strong>{selected.length} selected</Typography.Text>
-                        <Popconfirm
-                            title={`Run ${selected.length} prompt(s) now on their platforms?`}
-                            description="Every engine call is charged to the ledger."
-                            okText="Run selected"
-                            onConfirm={async () => {
-                                askNotifyPermission();
-                                try {
-                                    await run.mutateAsync({
-                                        force: true,
-                                        prompt_ids: selected,
-                                        engines: null,
-                                    });
-                                    message.success("Run queued. Follow it on the Runs tab.");
-                                } catch (err) {
-                                    message.error(
-                                        err instanceof Error
-                                            ? err.message
-                                            : "Could not start the run.",
-                                    );
-                                }
-                            }}
-                        >
-                            <Button size="small">Run selected</Button>
-                        </Popconfirm>
-                        <Button
-                            size="small"
-                            onClick={() => bulkPatch({ important: true }, "Starred.")}
-                        >
-                            Star
-                        </Button>
-                        <Button
-                            size="small"
-                            onClick={() => bulkPatch({ important: false }, "Unstarred.")}
-                        >
-                            Unstar
-                        </Button>
-                        <Button size="small" onClick={() => setBulk("interval")}>
-                            Set interval
-                        </Button>
-                        <Button size="small" onClick={() => setBulk("platforms")}>
-                            Set platforms
-                        </Button>
-                        <Popconfirm
-                            title={`Delete ${selected.length} prompt(s)?`}
-                            description="Their history stays in the Atlas."
-                            okText="Delete"
-                            okButtonProps={{ danger: true }}
-                            onConfirm={async () => {
-                                try {
-                                    await Promise.all(
-                                        selected.map((tid) => remove.mutateAsync(tid)),
-                                    );
-                                    setSelection(project.id, []);
-                                    message.success("Prompts removed.");
-                                } catch (err) {
-                                    message.error(
-                                        err instanceof Error
-                                            ? err.message
-                                            : "Could not remove the prompts.",
-                                    );
-                                }
-                            }}
-                        >
-                            <Button size="small" danger>
-                                Delete
+        <ExportPage
+            title="Prompts"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[
+                { label: "Search", value: filters.q.trim() },
+                { label: "Intent", value: filters.intent && titleCase(filters.intent) },
+                { label: "Stage", value: filters.stage && titleCase(filters.stage) },
+                {
+                    label: "Platform",
+                    value: filters.platform && (ENGINE_LABEL[filters.platform] ?? filters.platform),
+                },
+                { label: "Verdict", value: filters.verdict && VERDICT[filters.verdict].label },
+                {
+                    label: "Due",
+                    value: filters.due && (filters.due === "due" ? "Due now" : "Not due"),
+                },
+                {
+                    label: "Enabled",
+                    value: filters.enabled && (filters.enabled === "on" ? "Enabled" : "Disabled"),
+                },
+                { label: "Starred", value: filters.starred ? "Starred only" : null },
+            ]}
+            notes={[
+                shown.length < rows.length &&
+                    "The charts count every tracked prompt; the table keeps to the filters.",
+            ]}
+        >
+            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+                <ImportCard projectId={project.id} />
+                <PromptCharts
+                    project={project}
+                    rows={rows}
+                    onPick={(intent, stage) => setFilters((f) => ({ ...f, intent, stage }))}
+                />
+                <Card
+                    title={`Tracked prompts (${rows.length})`}
+                    extra={
+                        <Space wrap>
+                            <Input.Search
+                                allowClear
+                                aria-label="Search prompts"
+                                placeholder="Search"
+                                value={filters.q}
+                                onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+                                style={{ width: 200 }}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Intent"
+                                aria-label="Intent"
+                                style={{ width: 140 }}
+                                value={filters.intent}
+                                onChange={sel("intent")}
+                                options={intents.map((v) => ({ value: v, label: titleCase(v) }))}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Stage"
+                                aria-label="Decision stage"
+                                style={{ width: 150 }}
+                                value={filters.stage}
+                                onChange={sel("stage")}
+                                options={stages.map((v) => ({ value: v, label: titleCase(v) }))}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Platform"
+                                aria-label="Platform"
+                                style={{ width: 160 }}
+                                value={filters.platform}
+                                onChange={sel("platform")}
+                                options={project.engines.map((e) => ({ value: e, label: e }))}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Verdict"
+                                aria-label="Verdict"
+                                style={{ width: 150 }}
+                                value={filters.verdict}
+                                onChange={sel("verdict")}
+                                options={(Object.keys(VERDICT) as PromptVerdict[]).map((v) => ({
+                                    value: v,
+                                    label: VERDICT[v].label,
+                                }))}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Due"
+                                aria-label="Due"
+                                style={{ width: 120 }}
+                                value={filters.due}
+                                onChange={sel("due")}
+                                options={[
+                                    { value: "due", label: "Due now" },
+                                    { value: "not_due", label: "Not due" },
+                                ]}
+                            />
+                            <Select
+                                allowClear
+                                placeholder="Enabled"
+                                aria-label="Enabled"
+                                style={{ width: 120 }}
+                                value={filters.enabled}
+                                onChange={sel("enabled")}
+                                options={[
+                                    { value: "on", label: "Enabled" },
+                                    { value: "off", label: "Disabled" },
+                                ]}
+                            />
+                            <Button
+                                type={filters.starred ? "primary" : "default"}
+                                icon={<StarFilled />}
+                                aria-pressed={filters.starred}
+                                onClick={() => setFilters((f) => ({ ...f, starred: !f.starred }))}
+                            >
+                                Starred
                             </Button>
-                        </Popconfirm>
-                        <Button
-                            size="small"
-                            type="link"
-                            onClick={() => setSelection(project.id, [])}
-                        >
-                            Clear
-                        </Button>
-                    </Space>
-                )}
-                <Table<PromptRowView>
-                    size="small"
-                    rowKey={(r) => r.prompt.id}
-                    loading={isLoading}
-                    dataSource={shown}
-                    columns={columns}
-                    scroll={{ x: 1700 }}
-                    virtual={shown.length > 200}
-                    rowSelection={{
-                        selectedRowKeys: selected,
-                        onChange: (keys) => setSelection(project.id, keys.map(String)),
-                    }}
-                    pagination={{
-                        pageSize,
-                        pageSizeOptions: [10, 25, 50, 100],
-                        showSizeChanger: true,
-                        onChange: (_, size) => setPageSize(size),
-                        showTotal: (total) => `${total} prompt(s)`,
-                    }}
-                    locale={{
-                        emptyText: prompts?.length
-                            ? "No prompt matches these filters."
-                            : "No prompts yet. Import a file or add one above.",
-                    }}
-                />
-            </Card>
+                            <ExportButton
+                                title="Tracked prompts"
+                                blocks={() => promptBlocks(shown, rows.length, project)}
+                            />
+                        </Space>
+                    }
+                >
+                    {selected.length > 0 && (
+                        <Space wrap style={{ marginBottom: 12 }} data-testid="bulk-bar">
+                            <Typography.Text strong>{selected.length} selected</Typography.Text>
+                            <Popconfirm
+                                title={`Run ${selected.length} prompt(s) now on their platforms?`}
+                                description="Every engine call is charged to the ledger."
+                                okText="Run selected"
+                                onConfirm={async () => {
+                                    askNotifyPermission();
+                                    try {
+                                        await run.mutateAsync({
+                                            force: true,
+                                            prompt_ids: selected,
+                                            engines: null,
+                                        });
+                                        message.success("Run queued. Follow it on the Runs tab.");
+                                    } catch (err) {
+                                        message.error(
+                                            err instanceof Error
+                                                ? err.message
+                                                : "Could not start the run.",
+                                        );
+                                    }
+                                }}
+                            >
+                                <Button size="small">Run selected</Button>
+                            </Popconfirm>
+                            <Button
+                                size="small"
+                                onClick={() => bulkPatch({ important: true }, "Starred.")}
+                            >
+                                Star
+                            </Button>
+                            <Button
+                                size="small"
+                                onClick={() => bulkPatch({ important: false }, "Unstarred.")}
+                            >
+                                Unstar
+                            </Button>
+                            <Button size="small" onClick={() => setBulk("interval")}>
+                                Set interval
+                            </Button>
+                            <Button size="small" onClick={() => setBulk("platforms")}>
+                                Set platforms
+                            </Button>
+                            <Popconfirm
+                                title={`Delete ${selected.length} prompt(s)?`}
+                                description="Their history stays in the Atlas."
+                                okText="Delete"
+                                okButtonProps={{ danger: true }}
+                                onConfirm={async () => {
+                                    try {
+                                        await Promise.all(
+                                            selected.map((tid) => remove.mutateAsync(tid)),
+                                        );
+                                        setSelection(project.id, []);
+                                        message.success("Prompts removed.");
+                                    } catch (err) {
+                                        message.error(
+                                            err instanceof Error
+                                                ? err.message
+                                                : "Could not remove the prompts.",
+                                        );
+                                    }
+                                }}
+                            >
+                                <Button size="small" danger>
+                                    Delete
+                                </Button>
+                            </Popconfirm>
+                            <Button
+                                size="small"
+                                type="link"
+                                onClick={() => setSelection(project.id, [])}
+                            >
+                                Clear
+                            </Button>
+                        </Space>
+                    )}
+                    <Table<PromptRowView>
+                        size="small"
+                        rowKey={(r) => r.prompt.id}
+                        loading={isLoading}
+                        dataSource={shown}
+                        columns={columns}
+                        scroll={{ x: 1700 }}
+                        virtual={shown.length > 200}
+                        rowSelection={{
+                            selectedRowKeys: selected,
+                            onChange: (keys) => setSelection(project.id, keys.map(String)),
+                        }}
+                        pagination={{
+                            pageSize,
+                            pageSizeOptions: [10, 25, 50, 100],
+                            showSizeChanger: true,
+                            onChange: (_, size) => setPageSize(size),
+                            showTotal: (total) => `${total} prompt(s)`,
+                        }}
+                        locale={{
+                            emptyText: prompts?.length
+                                ? "No prompt matches these filters."
+                                : "No prompts yet. Import a file or add one above.",
+                        }}
+                    />
+                </Card>
 
-            <Modal
-                open={bulk === "interval"}
-                title={`Set the interval for ${selected.length} prompt(s)`}
-                onCancel={() => setBulk(null)}
-                onOk={async () => {
-                    await bulkPatch({ interval: bulkInterval }, "Interval set.");
-                    setBulk(null);
-                }}
-            >
-                <IntervalPicker allowInherit value={bulkInterval} onChange={setBulkInterval} />
-            </Modal>
-            <Modal
-                open={bulk === "platforms"}
-                title={`Set the platforms for ${selected.length} prompt(s)`}
-                onCancel={() => setBulk(null)}
-                onOk={async () => {
-                    await bulkPatch(
-                        bulkEngines === null ? { engines: null } : { engines: bulkEngines },
-                        "Platforms set.",
-                    );
-                    setBulk(null);
-                }}
-            >
-                <EngineCheckboxes
-                    allowInherit
-                    inherited={project.engines}
-                    value={bulkEngines}
-                    onChange={setBulkEngines}
-                />
-            </Modal>
-        </Space>
+                <Modal
+                    open={bulk === "interval"}
+                    title={`Set the interval for ${selected.length} prompt(s)`}
+                    onCancel={() => setBulk(null)}
+                    onOk={async () => {
+                        await bulkPatch({ interval: bulkInterval }, "Interval set.");
+                        setBulk(null);
+                    }}
+                >
+                    <IntervalPicker allowInherit value={bulkInterval} onChange={setBulkInterval} />
+                </Modal>
+                <Modal
+                    open={bulk === "platforms"}
+                    title={`Set the platforms for ${selected.length} prompt(s)`}
+                    onCancel={() => setBulk(null)}
+                    onOk={async () => {
+                        await bulkPatch(
+                            bulkEngines === null ? { engines: null } : { engines: bulkEngines },
+                            "Platforms set.",
+                        );
+                        setBulk(null);
+                    }}
+                >
+                    <EngineCheckboxes
+                        allowInherit
+                        inherited={project.engines}
+                        value={bulkEngines}
+                        onChange={setBulkEngines}
+                    />
+                </Modal>
+            </Space>
+        </ExportPage>
     );
 }

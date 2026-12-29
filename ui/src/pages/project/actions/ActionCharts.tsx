@@ -70,6 +70,8 @@ function TopActions({ actions, onOpen }: { actions: ActionCard[]; onOpen: (id: s
             label="Open actions ranked by impact score."
             empty="Every action is done."
             note="Select a bar to jump to its card."
+            exportText={{ note: "" }}
+            exportAs={{ shape: "bars", series: ["i"], colours: { i: ROLE.client } }}
             table={{
                 rowKey: (a) => a.id,
                 rows,
@@ -118,6 +120,7 @@ function States({ actions }: { actions: ActionCard[] }) {
             title="What became of the actions"
             basis={`${num(actions.length)} actions. A done action gets its outcome at the next consolidation.`}
             label="Actions split into open, done and awaiting an outcome, and done with each outcome."
+            exportAs={{ shape: "donut", series: ["c"], rowColour: (r) => STATE[r.state].color }}
             table={{
                 rowKey: (r) => r.state,
                 rows,
@@ -153,6 +156,8 @@ function Types({ actions }: { actions: ActionCard[] }) {
             title="Where the actions cluster"
             basis="Tile area is the number of actions of a type; its shade is the share of them still open, on the scale below."
             label="Action types as tiles sized by the number of actions and shaded by the share still open."
+            exportText={{ basis: "Every action by type, and how many of each are still open." }}
+            exportAs={{ shape: "bars", series: ["n", "o"] }}
             table={{
                 rowKey: (r) => r.type,
                 rows,

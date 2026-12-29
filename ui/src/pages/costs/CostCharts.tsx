@@ -70,6 +70,7 @@ function VendorShareChart({ report }: { report: CostReport }) {
             basis={`${money4(total)} actual spend over ${num(report.calls)} calls.`}
             label="Actual spend split by vendor."
             empty="No call in this scope has cost anything yet."
+            exportAs={{ shape: "donut", series: ["a"], rowColour: (r) => vendorColor(r.key) }}
             table={{
                 rowKey: (r) => r.key,
                 rows: total > 0 ? rows : [],
@@ -119,11 +120,24 @@ function DailySpendChart({ report, named }: { report: CostReport; named: string[
             }
             label="Actual spend per day, stacked by vendor."
             empty="No call in this scope has a day to show yet."
+            exportText={{ basis: "Actual spend by UTC day. A day with no call cost nothing." }}
+            exportAs={{
+                shape: "stacked",
+                series: keys,
+                colours: Object.fromEntries(series.map((s) => [s.key, s.color])),
+                limit: 60,
+            }}
             table={{
                 rowKey: (d) => d.day,
                 rows: days,
                 columns: [
-                    { title: "Day", key: "d", render: (d) => fmtDate(d.day) },
+                    {
+                        title: "Day",
+                        key: "d",
+                        render: (d) => fmtDate(d.day),
+                        value: (d) => d.day,
+                        kind: "date",
+                    },
                     { title: "Calls", key: "c", align: "right", render: (d) => num(d.calls) },
                     { title: "Failed", key: "f", align: "right", render: (d) => num(d.failed) },
                     { title: "Actual", key: "a", align: "right", render: (d) => money4(d.actual) },
@@ -167,6 +181,11 @@ function Outcomes({ vendors }: { vendors: VendorCost[] }) {
             title="What became of the calls"
             basis={`${num(failed)} of ${num(calls)} calls failed. A refused call was stopped here, by a breaker or a spend cap, and cost nothing.`}
             label="For each vendor, the share of calls that were answered, that errored, and that were refused before sending."
+            exportAs={{
+                shape: "stacked",
+                series: ["o", "e", "r"],
+                colours: { o: ROLE.other, e: STATUS.critical, r: STATUS.warning },
+            }}
             table={{
                 rowKey: (v) => v.vendor,
                 rows,
@@ -208,6 +227,10 @@ function Rates({ rows }: { rows: CostRecommendation[] }) {
             label="For each cost setting, the observed mean price as a bar, the configured price as a solid tick and the suggested price as a dashed tick."
             empty="No vendor has an answered call to measure a price from."
             note="Each row has its own scale: a per-call price and a per-unit price cannot share one."
+            exportAs="none"
+            exportText={{
+                note: "Each row has its own unit; the prices are not comparable down the column.",
+            }}
             table={{
                 rowKey: (r) => r.setting,
                 rows,
@@ -219,18 +242,27 @@ function Rates({ rows }: { rows: CostRecommendation[] }) {
                         key: "o",
                         align: "right",
                         render: (r) => rate(r.observed_mean),
+                        value: (r) => r.observed_mean,
+                        kind: "usd",
+                        decimals: 7,
                     },
                     {
                         title: "Configured",
                         key: "c",
                         align: "right",
                         render: (r) => rate(r.current),
+                        value: (r) => r.current,
+                        kind: "usd",
+                        decimals: 7,
                     },
                     {
                         title: "Suggested",
                         key: "s",
                         align: "right",
                         render: (r) => rate(r.suggested),
+                        value: (r) => r.suggested,
+                        kind: "usd",
+                        decimals: 7,
                     },
                 ],
             }}

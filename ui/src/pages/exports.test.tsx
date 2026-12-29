@@ -59,11 +59,17 @@ const at = (tab: string) => `/projects/${PROJECT_ID}/${tab}`;
 
 const PAGES: [string, string[]][] = [
     [at("overview"), []],
+    [at("battleground"), []],
+    [at("prompts"), []],
+    [at("runs"), []],
+    [at("actions"), []],
     [
         at("visibility"),
         ["By platform", "Your performing topics", "Your cited pages", "Kinds of page cited"],
     ],
     [at("crawlers"), []],
+    ["/costs", []],
+    ["/trends", []],
     ["/atlas", []],
 ];
 
@@ -114,7 +120,7 @@ describe("page downloads", () => {
                 HttpResponse.json({ detail: "This page is too large." }, { status: 413 }),
             ),
         );
-        renderApp(<App />, { route: at("overview") });
+        renderApp(<App />, { route: "/costs" });
         const page = await screen.findByLabelText(/^Download the .* page$/);
         await choose(page, "Word");
         expect(await within(document.body).findByText("This page is too large.")).toBeVisible();

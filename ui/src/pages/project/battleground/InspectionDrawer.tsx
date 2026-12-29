@@ -32,6 +32,9 @@ import { EngineTag } from "@/components/EngineTag";
 import { highlightMentions } from "@/lib/matrix";
 import { ExactPages, fromHit } from "@/components/ExactPages";
 import { pageHits } from "@/lib/pages";
+import { DownloadMenu } from "@/components/export/DownloadMenu";
+import { documentOf } from "@/components/export/context";
+import { dossierBlocks } from "@/lib/exports/battleground";
 import { CrawlTrend } from "./CrawlTrend";
 
 interface Props {
@@ -130,6 +133,54 @@ export function InspectionDrawer({
             onClose={onClose}
             width={720}
             destroyOnClose
+            extra={
+                result &&
+                engine && (
+                    <DownloadMenu
+                        label="Download this answer"
+                        text="Download"
+                        build={() =>
+                            documentOf(
+                                {
+                                    title: result.prompt.prompt_text,
+                                    subtitle: `${project.name} · ${ENGINE_LABEL[engine] ?? engine}`,
+                                    // The Atlas opens this drawer on data no project may own.
+                                    projectId: project.id === "atlas" ? null : project.id,
+                                    scope: [
+                                        {
+                                            label: "Platform",
+                                            value: ENGINE_LABEL[engine] ?? engine,
+                                        },
+                                        { label: "Topic", value: result.prompt.subtopic },
+                                        {
+                                            label: "Answer of",
+                                            value: fmtDateTime(
+                                                sample?.captured_at ?? latest?.captured_at,
+                                            ),
+                                        },
+                                    ],
+                                },
+                                dossierBlocks({
+                                    project,
+                                    result,
+                                    engine,
+                                    position,
+                                    history,
+                                    pages,
+                                    sample,
+                                    samplesInCrawl: samples?.length ?? 0,
+                                    answer: answerText,
+                                    mentions: mentionContext,
+                                    links,
+                                    consulted,
+                                    queries,
+                                    organic: result.prompt.project_id !== "atlas",
+                                }),
+                            )
+                        }
+                    />
+                )
+            }
             title={
                 result && engine ? (
                     <Space direction="vertical" size={2}>

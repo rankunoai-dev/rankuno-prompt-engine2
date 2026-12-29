@@ -4,15 +4,19 @@ import { Alert, Button, Collapse, Empty, Select, Skeleton, Tag, Tooltip } from "
 import { AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import type { ActionCard, Project } from "@/api/endpoints";
-import { useInsights } from "@/api/queries";
+import { useInsights, usePrompts } from "@/api/queries";
+import { ExportButton, ExportPage } from "@/components/export";
 import { ActionCardView } from "@/components/ActionCardView";
 import { ACTION_TYPE_HELP, ACTION_TYPE_LABEL } from "@/lib/actionTypes";
 import { ENGINE_LABEL } from "@/app/theme";
+import { actionBlocks } from "@/lib/exports/actions";
+import { confidenceNote } from "@/lib/exports/overview";
 import { ActionCharts } from "./actions/ActionCharts";
 
 export function ActionsPage() {
     const { project } = useOutletContext<{ project: Project }>();
     const { data: insights, isLoading, error } = useInsights(project.id);
+    const { data: prompts } = usePrompts(project.id);
     const location = useLocation();
     const navigate = useNavigate();
     const [platform, setPlatform] = useState<string | null>(null);
@@ -93,145 +97,165 @@ export function ActionsPage() {
     });
 
     return (
-        <div style={{ display: "grid", gap: 24 }}>
-            <div className="pe-actions-toolbar">
-                <div className="pe-actions-summary">
-                    <span>
-                        <b className="pe-num">
-                            {actions.filter((a) => a.status === "open").length}
-                        </b>
-                        open
-                    </span>
-                    <span>
-                        <b className="pe-num">
-                            {actions.filter((a) => a.status === "done").length}
-                        </b>
-                        done
-                    </span>
-                    {filtered && (
+        <ExportPage
+            title="Actions"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[
+                { label: "Platform", value: platform && (ENGINE_LABEL[platform] ?? platform) },
+                { label: "Topic", value: subtopic?.trim() },
+                { label: "Status", value: status },
+                { label: "Outcome", value: outcome },
+            ]}
+            notes={[
+                confidenceNote(insights, project),
+                filtered && "The charts count every action; the table keeps to the filters.",
+            ]}
+        >
+            <div style={{ display: "grid", gap: 24 }}>
+                <div className="pe-actions-toolbar">
+                    <div className="pe-actions-summary">
                         <span>
-                            showing {shown.length} of {actions.length}
+                            <b className="pe-num">
+                                {actions.filter((a) => a.status === "open").length}
+                            </b>
+                            open
                         </span>
-                    )}
-                    {insights?.basis.low_confidence && (
-                        <Tooltip title="These cards are computed from fewer crawls than the consolidation window asks for. Treat them as early signals.">
-                            <Tag color="warning" bordered={false}>
-                                Low confidence basis
-                            </Tag>
-                        </Tooltip>
-                    )}
+                        <span>
+                            <b className="pe-num">
+                                {actions.filter((a) => a.status === "done").length}
+                            </b>
+                            done
+                        </span>
+                        {filtered && (
+                            <span>
+                                showing {shown.length} of {actions.length}
+                            </span>
+                        )}
+                        {insights?.basis.low_confidence && (
+                            <Tooltip title="These cards are computed from fewer crawls than the consolidation window asks for. Treat them as early signals.">
+                                <Tag color="warning" bordered={false}>
+                                    Low confidence basis
+                                </Tag>
+                            </Tooltip>
+                        )}
+                    </div>
+                    <div
+                        data-testid="actions-filters"
+                        style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                    >
+                        <Select
+                            allowClear
+                            variant="filled"
+                            placeholder="Platform"
+                            aria-label="Platform"
+                            style={{ width: 180 }}
+                            value={platform}
+                            onChange={(v) => setPlatform(v ?? null)}
+                            options={project.engines.map((e) => ({
+                                value: e,
+                                label: ENGINE_LABEL[e] ?? e,
+                            }))}
+                        />
+                        <Select
+                            allowClear
+                            variant="filled"
+                            placeholder="Subtopic"
+                            aria-label="Subtopic"
+                            style={{ width: 200 }}
+                            value={subtopic}
+                            onChange={(v) => setSubtopic(v ?? null)}
+                            options={subtopics.map((s) => ({ value: s, label: s.trim() }))}
+                        />
+                        <Select
+                            allowClear
+                            variant="filled"
+                            placeholder="Status"
+                            aria-label="Status"
+                            style={{ width: 120 }}
+                            value={status}
+                            onChange={(v) => setStatus(v ?? null)}
+                            options={[
+                                { value: "open", label: "Open" },
+                                { value: "done", label: "Done" },
+                            ]}
+                        />
+                        <Select
+                            allowClear
+                            variant="filled"
+                            placeholder="Outcome"
+                            aria-label="Outcome"
+                            style={{ width: 150 }}
+                            value={outcome}
+                            onChange={(v) => setOutcome(v ?? null)}
+                            options={[
+                                { value: "pending", label: "Pending" },
+                                { value: "improved", label: "Improved" },
+                                { value: "unchanged", label: "No change" },
+                                { value: "regressed", label: "Regressed" },
+                            ]}
+                        />
+                        {filtered && (
+                            <Button type="link" onClick={clear}>
+                                Clear
+                            </Button>
+                        )}
+                        <ExportButton
+                            title="Actions"
+                            blocks={() => actionBlocks(shown, prompts, actions.length)}
+                        />
+                    </div>
                 </div>
-                <div
-                    data-testid="actions-filters"
-                    style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
-                >
-                    <Select
-                        allowClear
-                        variant="filled"
-                        placeholder="Platform"
-                        aria-label="Platform"
-                        style={{ width: 180 }}
-                        value={platform}
-                        onChange={(v) => setPlatform(v ?? null)}
-                        options={project.engines.map((e) => ({
-                            value: e,
-                            label: ENGINE_LABEL[e] ?? e,
-                        }))}
-                    />
-                    <Select
-                        allowClear
-                        variant="filled"
-                        placeholder="Subtopic"
-                        aria-label="Subtopic"
-                        style={{ width: 200 }}
-                        value={subtopic}
-                        onChange={(v) => setSubtopic(v ?? null)}
-                        options={subtopics.map((s) => ({ value: s, label: s.trim() }))}
-                    />
-                    <Select
-                        allowClear
-                        variant="filled"
-                        placeholder="Status"
-                        aria-label="Status"
-                        style={{ width: 120 }}
-                        value={status}
-                        onChange={(v) => setStatus(v ?? null)}
-                        options={[
-                            { value: "open", label: "Open" },
-                            { value: "done", label: "Done" },
-                        ]}
-                    />
-                    <Select
-                        allowClear
-                        variant="filled"
-                        placeholder="Outcome"
-                        aria-label="Outcome"
-                        style={{ width: 150 }}
-                        value={outcome}
-                        onChange={(v) => setOutcome(v ?? null)}
-                        options={[
-                            { value: "pending", label: "Pending" },
-                            { value: "improved", label: "Improved" },
-                            { value: "unchanged", label: "No change" },
-                            { value: "regressed", label: "Regressed" },
-                        ]}
-                    />
-                    {filtered && (
-                        <Button type="link" onClick={clear}>
-                            Clear
-                        </Button>
-                    )}
-                </div>
-            </div>
 
-            <ActionCharts
-                actions={actions}
-                onOpen={(id) => navigate({ hash: `#${id}` }, { replace: true })}
-            />
+                <ActionCharts
+                    actions={actions}
+                    onOpen={(id) => navigate({ hash: `#${id}` }, { replace: true })}
+                />
 
-            {!shown.length && <Empty description="No action matches these filters." />}
+                {!shown.length && <Empty description="No action matches these filters." />}
 
-            {[...openByType.entries()].map(([type, list]) => {
-                const linked =
-                    type === linkedType || list.some((a) => location.hash === `#${a.id}`);
-                return (
+                {[...openByType.entries()].map(([type, list]) => {
+                    const linked =
+                        type === linkedType || list.some((a) => location.hash === `#${a.id}`);
+                    return (
+                        <Collapse
+                            // The key changes when a link points into the group, which
+                            // remounts it open: a card chosen from the chart is shown.
+                            key={linked ? `${type}:linked` : type}
+                            ghost
+                            className="pe-actions-group"
+                            data-group={type}
+                            // Closed by default: the group headers are the summary. A deep link
+                            // to a card, or to the group, opens only that group.
+                            defaultActiveKey={linked ? [type] : []}
+                            items={[
+                                group(
+                                    type,
+                                    `${ACTION_TYPE_LABEL[type] ?? type} (${list.length})`,
+                                    ACTION_TYPE_HELP[type],
+                                    list,
+                                ),
+                            ]}
+                        />
+                    );
+                })}
+
+                {(status === null || status === "done") && done.length > 0 && (
                     <Collapse
-                        // The key changes when a link points into the group, which
-                        // remounts it open: a card chosen from the chart is shown.
-                        key={linked ? `${type}:linked` : type}
                         ghost
                         className="pe-actions-group"
-                        data-group={type}
-                        // Closed by default: the group headers are the summary. A deep link
-                        // to a card, or to the group, opens only that group.
-                        defaultActiveKey={linked ? [type] : []}
+                        defaultActiveKey={status === "done" ? ["done"] : []}
                         items={[
                             group(
-                                type,
-                                `${ACTION_TYPE_LABEL[type] ?? type} (${list.length})`,
-                                ACTION_TYPE_HELP[type],
-                                list,
+                                "done",
+                                `Done (${done.length})`,
+                                "Checked off. Each card is scored again after the next consolidation.",
+                                done,
                             ),
                         ]}
                     />
-                );
-            })}
-
-            {(status === null || status === "done") && done.length > 0 && (
-                <Collapse
-                    ghost
-                    className="pe-actions-group"
-                    defaultActiveKey={status === "done" ? ["done"] : []}
-                    items={[
-                        group(
-                            "done",
-                            `Done (${done.length})`,
-                            "Checked off. Each card is scored again after the next consolidation.",
-                            done,
-                        ),
-                    ]}
-                />
-            )}
-        </div>
+                )}
+            </div>
+        </ExportPage>
     );
 }

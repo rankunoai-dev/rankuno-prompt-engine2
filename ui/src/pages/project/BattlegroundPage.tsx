@@ -11,6 +11,8 @@ import { useAtlas, useCrawls, usePositions, useResults } from "@/api/queries";
 import { fmtDateTime } from "@/app/format";
 import { ENGINE_SHORT } from "@/app/theme";
 import { EngineDot } from "@/components/EngineTag";
+import { ExportButton, ExportPage } from "@/components/export";
+import { matrixBlocks } from "@/lib/exports/battleground";
 import { buildMatrix, cellFromPosition, cellFromSnapshot, type CellView } from "@/lib/matrix";
 import { useUiStore } from "@/store/ui";
 import { CellBadge } from "./battleground/CellBadge";
@@ -155,241 +157,268 @@ export function BattlegroundPage() {
 
     let rowCounter = -1;
     return (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            <Card
-                styles={{ body: { padding: "12px 16px" } }}
-                title={
-                    <Space wrap>
-                        <Segmented
-                            aria-label="View mode"
-                            value={mode}
-                            onChange={(v) => setMode(v as "consolidated" | "point")}
-                            options={[
-                                {
-                                    value: "consolidated",
-                                    label: `Consolidated (last ${project.consolidation_runs} crawls)`,
-                                },
-                                { value: "point", label: "Point-in-time" },
-                            ]}
-                        />
-                        {mode === "point" && (
-                            <Select
-                                aria-label="Crawl date"
-                                allowClear
-                                placeholder="Latest crawl"
-                                style={{ minWidth: 220 }}
-                                value={crawlId ?? undefined}
-                                onChange={(v) => setCrawlId(v ?? null)}
-                                options={(crawls ?? []).map((c) => ({
-                                    value: c.id,
-                                    label: `${fmtDateTime(c.started_at)}${c.full ? "" : " (partial)"}`,
-                                }))}
+        <ExportPage
+            title="Battleground"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[{ label: "Based on", value: basis }]}
+            notes={[
+                mode === "consolidated" &&
+                    !positions?.consolidation &&
+                    `Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls done, so cells show the latest single crawl.`,
+            ]}
+        >
+            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+                <Card
+                    styles={{ body: { padding: "12px 16px" } }}
+                    title={
+                        <Space wrap>
+                            <Segmented
+                                aria-label="View mode"
+                                value={mode}
+                                onChange={(v) => setMode(v as "consolidated" | "point")}
+                                options={[
+                                    {
+                                        value: "consolidated",
+                                        label: `Consolidated (last ${project.consolidation_runs} crawls)`,
+                                    },
+                                    { value: "point", label: "Point-in-time" },
+                                ]}
                             />
-                        )}
+                            {mode === "point" && (
+                                <Select
+                                    aria-label="Crawl date"
+                                    allowClear
+                                    placeholder="Latest crawl"
+                                    style={{ minWidth: 220 }}
+                                    value={crawlId ?? undefined}
+                                    onChange={(v) => setCrawlId(v ?? null)}
+                                    options={(crawls ?? []).map((c) => ({
+                                        value: c.id,
+                                        label: `${fmtDateTime(c.started_at)}${c.full ? "" : " (partial)"}`,
+                                    }))}
+                                />
+                            )}
+                        </Space>
+                    }
+                    extra={
+                        <Space size={4}>
+                            <Typography.Text type="secondary">{basis}</Typography.Text>
+                            <ExportButton
+                                title="Prompt matrix"
+                                blocks={() => matrixBlocks(groups, engines, basis)}
+                            />
+                        </Space>
+                    }
+                >
+                    <Space size={[12, 4]} wrap style={{ fontSize: 12 }}>
+                        <Legend kind="linked" text="Linked (with rank)" />
+                        <Legend kind="mentioned" text="Mentioned only" />
+                        <Legend kind="competitor" text="Competitor wins" />
+                        <Legend kind="absent" text="Absent" />
+                        <span>
+                            <span
+                                style={{
+                                    display: "inline-block",
+                                    width: 6,
+                                    height: 6,
+                                    borderRadius: "50%",
+                                    background: "var(--ant-color-warning)",
+                                    marginRight: 4,
+                                }}
+                            />
+                            due for a sample
+                        </span>
                     </Space>
-                }
-                extra={<Typography.Text type="secondary">{basis}</Typography.Text>}
-            >
-                <Space size={[12, 4]} wrap style={{ fontSize: 12 }}>
-                    <Legend kind="linked" text="Linked (with rank)" />
-                    <Legend kind="mentioned" text="Mentioned only" />
-                    <Legend kind="competitor" text="Competitor wins" />
-                    <Legend kind="absent" text="Absent" />
-                    <span>
-                        <span
-                            style={{
-                                display: "inline-block",
-                                width: 6,
-                                height: 6,
-                                borderRadius: "50%",
-                                background: "var(--ant-color-warning)",
-                                marginRight: 4,
-                            }}
-                        />
-                        due for a sample
-                    </span>
-                </Space>
-            </Card>
-
-            {mode === "consolidated" && !positions?.consolidation && (
-                <Alert
-                    type="warning"
-                    showIcon
-                    message={`Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls`}
-                    description="Cells show the latest single crawl until the first consolidation."
-                />
-            )}
-
-            {!isLoading && (
-                <MatrixCharts
-                    project={project}
-                    engines={engines}
-                    groups={groups}
-                    results={results}
-                    positions={positions}
-                    consolidated={mode === "consolidated"}
-                    basis={basis}
-                />
-            )}
-
-            {isLoading ? (
-                <Card loading />
-            ) : !groups.length ? (
-                <Card>
-                    <Typography.Text type="secondary">
-                        No prompts yet. Add some on the Prompts tab.
-                    </Typography.Text>
                 </Card>
-            ) : (
-                <Collapse
-                    defaultActiveKey={groups.map((g) => g.subtopic)}
-                    items={groups.map((g) => ({
-                        key: g.subtopic,
-                        label: (
-                            <Space>
-                                <Typography.Text strong>{g.subtopic}</Typography.Text>
-                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                    {g.rows.length} prompts · linked on {g.linked} of {g.sampled}{" "}
-                                    sampled cells
-                                </Typography.Text>
-                            </Space>
-                        ),
-                        children: (
-                            <div style={{ overflowX: "auto" }}>
-                                <table
-                                    role="grid"
-                                    aria-label={`${g.subtopic} matrix`}
-                                    style={{
-                                        width: "100%",
-                                        borderCollapse: "separate",
-                                        borderSpacing: "0 4px",
-                                    }}
-                                >
-                                    <thead>
-                                        <tr>
-                                            <th
-                                                style={{
-                                                    textAlign: "left",
-                                                    fontWeight: 500,
-                                                    fontSize: 12,
-                                                    color: "var(--ant-color-text-tertiary)",
-                                                    padding: "0 8px",
-                                                    minWidth: 280,
-                                                }}
-                                            >
-                                                Prompt
-                                            </th>
-                                            {engines.map((e) => (
+
+                {mode === "consolidated" && !positions?.consolidation && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={`Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls`}
+                        description="Cells show the latest single crawl until the first consolidation."
+                    />
+                )}
+
+                {!isLoading && (
+                    <MatrixCharts
+                        project={project}
+                        engines={engines}
+                        groups={groups}
+                        results={results}
+                        positions={positions}
+                        consolidated={mode === "consolidated"}
+                        basis={basis}
+                    />
+                )}
+
+                {isLoading ? (
+                    <Card loading />
+                ) : !groups.length ? (
+                    <Card>
+                        <Typography.Text type="secondary">
+                            No prompts yet. Add some on the Prompts tab.
+                        </Typography.Text>
+                    </Card>
+                ) : (
+                    <Collapse
+                        defaultActiveKey={groups.map((g) => g.subtopic)}
+                        items={groups.map((g) => ({
+                            key: g.subtopic,
+                            label: (
+                                <Space>
+                                    <Typography.Text strong>{g.subtopic}</Typography.Text>
+                                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                        {g.rows.length} prompts · linked on {g.linked} of{" "}
+                                        {g.sampled} sampled cells
+                                    </Typography.Text>
+                                </Space>
+                            ),
+                            children: (
+                                <div style={{ overflowX: "auto" }}>
+                                    <table
+                                        role="grid"
+                                        aria-label={`${g.subtopic} matrix`}
+                                        style={{
+                                            width: "100%",
+                                            borderCollapse: "separate",
+                                            borderSpacing: "0 4px",
+                                        }}
+                                    >
+                                        <thead>
+                                            <tr>
                                                 <th
-                                                    key={e}
                                                     style={{
                                                         textAlign: "left",
                                                         fontWeight: 500,
                                                         fontSize: 12,
                                                         color: "var(--ant-color-text-tertiary)",
-                                                        padding: "0 6px",
+                                                        padding: "0 8px",
+                                                        minWidth: 280,
                                                     }}
                                                 >
-                                                    <EngineDot engine={e} /> {ENGINE_SHORT[e] ?? e}
+                                                    Prompt
                                                 </th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {g.rows.map((row) => {
-                                            rowCounter += 1;
-                                            const rowIdx = rowCounter;
-                                            return (
-                                                <tr key={row.result.prompt.id}>
-                                                    <td
+                                                {engines.map((e) => (
+                                                    <th
+                                                        key={e}
                                                         style={{
-                                                            padding: "0 8px",
-                                                            fontSize: 13,
-                                                            maxWidth: 420,
+                                                            textAlign: "left",
+                                                            fontWeight: 500,
+                                                            fontSize: 12,
+                                                            color: "var(--ant-color-text-tertiary)",
+                                                            padding: "0 6px",
                                                         }}
                                                     >
-                                                        {row.result.prompt.important && (
-                                                            <span className="pe-star-on">★ </span>
-                                                        )}
-                                                        {row.result.prompt.prompt_text}
-                                                        {!row.result.prompt.enabled && (
-                                                            <Typography.Text type="secondary">
-                                                                {" "}
-                                                                · paused
-                                                            </Typography.Text>
-                                                        )}
-                                                    </td>
-                                                    {engines.map((e, colIdx) => {
-                                                        const key = `${row.result.prompt.prompt_id}|${e}`;
-                                                        const cell = row.cells[e]!;
-                                                        return (
-                                                            <td
-                                                                key={e}
-                                                                style={{ padding: "0 6px" }}
-                                                                onKeyDown={(ev) =>
-                                                                    onKeyDown(ev, rowIdx, colIdx)
-                                                                }
-                                                            >
-                                                                <CellBadge
-                                                                    cell={cell}
-                                                                    label={`${row.result.prompt.prompt_text} on ${ENGINE_SHORT[e] ?? e}: ${cell.kind}${cell.rank ? ` rank ${cell.rank}` : ""}`}
-                                                                    tabIndex={
-                                                                        focused
-                                                                            ? focused === key
-                                                                                ? 0
-                                                                                : -1
-                                                                            : rowIdx === 0 &&
-                                                                                colIdx === 0
-                                                                              ? 0
-                                                                              : -1
-                                                                    }
-                                                                    focusRef={(el) => {
-                                                                        if (el)
-                                                                            cellRefs.current.set(
-                                                                                key,
-                                                                                el,
-                                                                            );
-                                                                        else
-                                                                            cellRefs.current.delete(
-                                                                                key,
-                                                                            );
-                                                                    }}
-                                                                    onOpen={() =>
-                                                                        openCell(
-                                                                            row.result.prompt
-                                                                                .prompt_id,
-                                                                            e,
+                                                        <EngineDot engine={e} />{" "}
+                                                        {ENGINE_SHORT[e] ?? e}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {g.rows.map((row) => {
+                                                rowCounter += 1;
+                                                const rowIdx = rowCounter;
+                                                return (
+                                                    <tr key={row.result.prompt.id}>
+                                                        <td
+                                                            style={{
+                                                                padding: "0 8px",
+                                                                fontSize: 13,
+                                                                maxWidth: 420,
+                                                            }}
+                                                        >
+                                                            {row.result.prompt.important && (
+                                                                <span className="pe-star-on">
+                                                                    ★{" "}
+                                                                </span>
+                                                            )}
+                                                            {row.result.prompt.prompt_text}
+                                                            {!row.result.prompt.enabled && (
+                                                                <Typography.Text type="secondary">
+                                                                    {" "}
+                                                                    · paused
+                                                                </Typography.Text>
+                                                            )}
+                                                        </td>
+                                                        {engines.map((e, colIdx) => {
+                                                            const key = `${row.result.prompt.prompt_id}|${e}`;
+                                                            const cell = row.cells[e]!;
+                                                            return (
+                                                                <td
+                                                                    key={e}
+                                                                    style={{ padding: "0 6px" }}
+                                                                    onKeyDown={(ev) =>
+                                                                        onKeyDown(
+                                                                            ev,
+                                                                            rowIdx,
+                                                                            colIdx,
                                                                         )
                                                                     }
-                                                                />
-                                                            </td>
-                                                        );
-                                                    })}
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ),
-                    }))}
-                />
-            )}
+                                                                >
+                                                                    <CellBadge
+                                                                        cell={cell}
+                                                                        label={`${row.result.prompt.prompt_text} on ${ENGINE_SHORT[e] ?? e}: ${cell.kind}${cell.rank ? ` rank ${cell.rank}` : ""}`}
+                                                                        tabIndex={
+                                                                            focused
+                                                                                ? focused === key
+                                                                                    ? 0
+                                                                                    : -1
+                                                                                : rowIdx === 0 &&
+                                                                                    colIdx === 0
+                                                                                  ? 0
+                                                                                  : -1
+                                                                        }
+                                                                        focusRef={(el) => {
+                                                                            if (el)
+                                                                                cellRefs.current.set(
+                                                                                    key,
+                                                                                    el,
+                                                                                );
+                                                                            else
+                                                                                cellRefs.current.delete(
+                                                                                    key,
+                                                                                );
+                                                                        }}
+                                                                        onOpen={() =>
+                                                                            openCell(
+                                                                                row.result.prompt
+                                                                                    .prompt_id,
+                                                                                e,
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                </td>
+                                                            );
+                                                        })}
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ),
+                        }))}
+                    />
+                )}
 
-            <InspectionDrawer
-                project={project}
-                result={openResult}
-                engine={openEngine}
-                position={
-                    openResult && openEngine
-                        ? positionByKey.get(`${openResult.prompt.prompt_id}|${openEngine}`)
-                        : undefined
-                }
-                runId={runParam}
-                onRunChange={setRun}
-                onClose={closeDrawer}
-            />
-        </Space>
+                <InspectionDrawer
+                    project={project}
+                    result={openResult}
+                    engine={openEngine}
+                    position={
+                        openResult && openEngine
+                            ? positionByKey.get(`${openResult.prompt.prompt_id}|${openEngine}`)
+                            : undefined
+                    }
+                    runId={runParam}
+                    onRunChange={setRun}
+                    onClose={closeDrawer}
+                />
+            </Space>
+        </ExportPage>
     );
 }
 

@@ -60,6 +60,24 @@ function legendOf(engines: Engine[], changes: ModelChange[]): LegendItem[] {
 const MODEL_NOTE =
     "A dashed line marks a run where a platform answered with a different model; the points either side of it are not like for like.";
 
+/** Which run each model changed on: a file has no dashed line to hover. */
+const modelNotes = (frame: TrendFrame) =>
+    frame.changes.length
+        ? `Points either side of a model change are not like for like. ${frame.changes
+              .map(
+                  (c) =>
+                      `${frame.labels[c.index]}: ${engineShort(c.engine)} changed from ${c.from} to ${c.to}.`,
+              )
+              .join(" ")}`
+        : "";
+
+const lines = (engines: Engine[]) => ({
+    shape: "line" as const,
+    series: engines as string[],
+    colours: Object.fromEntries(engines.map((e) => [e, engineColor(e)])),
+    limit: 60,
+});
+
 interface XRow {
     index: number;
     label: string;
@@ -119,6 +137,8 @@ function Breadth({
             label={`Share of answered prompts each platform cited, per ${unit}.`}
             empty={`No ${unit} has an answer for these prompts yet.`}
             note={frame.changes.length ? MODEL_NOTE : undefined}
+            exportText={{ note: modelNotes(frame) }}
+            exportAs={lines(engines)}
             table={{
                 rowKey: (r) => String(r.index),
                 rows: xRows(frame.labels),
@@ -208,6 +228,12 @@ function BestPosition({
             ]
                 .filter(Boolean)
                 .join(" ")}
+            exportText={{
+                // The screen turns this axis over; a file's axis starts at zero.
+                basis: `The highest link of each cited prompt, per ${unit} and platform; the middle value where there are several. 1 is the first link, so lower is better.`,
+                note: `A dash means the platform did not cite the brand there. ${modelNotes(frame)}`.trim(),
+            }}
+            exportAs={lines(engines)}
             table={{
                 rowKey: (r) => String(r.index),
                 rows: any ? xRows(frame.labels) : [],
@@ -285,6 +311,12 @@ function LikelyRange({
                       ? "The shaded band is the 95% range: with few answers it is wide, and a change inside it is not yet a change."
                       : "Choose one platform above to see its 95% range as a band; the table view lists every range."
             }
+            exportText={{
+                note: ranged
+                    ? "With few answers the 95% range is wide, and a change inside it is not yet a change."
+                    : "These windows were consolidated before the 95% range was kept.",
+            }}
+            exportAs={lines(engines)}
             table={{
                 rowKey: (r) => String(r.index),
                 rows: xRows(labels),

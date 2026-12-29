@@ -58,7 +58,8 @@ export function inReadingOrder(items: Exportable[]): ExportBlock[] {
     return items
         .map((item) => ({ item, el: item.element() }))
         .sort((a, b) => {
-            if (!a.el || !b.el) return 0;
+            // A part that is not on the page goes last, so the order never depends on it.
+            if (!a.el || !b.el) return Number(!a.el) - Number(!b.el);
             return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
         })
         .flatMap(({ item }) => item.blocks());
