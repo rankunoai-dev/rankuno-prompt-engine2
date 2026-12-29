@@ -45,6 +45,7 @@ export function AtlasPage() {
     );
     const lobParam = params.get("lob");
     const lob = lobParam ?? activeProject?.client.lob ?? null;
+    // With no project left, showing every stored answer is deliberate: history outlives projects.
     const { data, isPending, error } = useAtlas(lob, !!lob || !projectsLoading);
     const [filters, setFilters] = useState<AtlasFilters>(EMPTY_ATLAS_FILTERS);
     const [asOfState, setAsOf] = useState<string | null>(null);

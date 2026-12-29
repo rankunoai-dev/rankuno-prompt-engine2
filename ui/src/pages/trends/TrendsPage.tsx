@@ -39,7 +39,7 @@ export function TrendsPage() {
         data: atlas,
         isLoading: atlasLoading,
         error: atlasError,
-    } = useAtlas(project?.client.lob ?? null, !projectsLoading);
+    } = useAtlas(project?.client.lob ?? null, !!project);
     const { data: positions } = usePositions(project?.id);
     const history = positions?.history ?? [];
     const consolidationQueries = useQueries({
