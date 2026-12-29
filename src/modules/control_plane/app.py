@@ -60,7 +60,7 @@ from src.modules.prompt_tracking.costing import CostReport, build_cost_report
 from src.modules.prompt_tracking.inputs import parse_prompt_lines
 from src.modules.prompt_tracking.schemas import AnswerSample
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB
-from src.modules.reporting.schemas import WorkbookRequest
+from src.modules.reporting.schemas import MAX_TREND_WINDOWS, WorkbookRequest
 from src.modules.reporting.store import ReportStore
 from src.modules.reporting.workbook import WorkbookOptions
 from src.modules.reporting.worker import ReportInputs, ReportWorker, WorkbookInputs
@@ -190,8 +190,13 @@ def create_app(
     @app.get("/reports/prompt-atlas-data.json", include_in_schema=False)
     @app.get("/docs/prompt-atlas-data.json", include_in_schema=False)
     async def atlas_data(lob: str | None = None) -> JSONResponse:
-        """Prompt Atlas dataset built live from the tracker store (never stale)."""
-        projects = store.list_projects()
+        """Prompt Atlas dataset built live from the tracker store (never stale).
+
+        With `lob` given, only the projects on that line of business say which
+        domains are the brand's and which are rivals. Taking them from every
+        project labelled another client's site as the brand's own.
+        """
+        projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
         domains = sorted({d for p in projects for d in p.client.domains})
         competitors = sorted({d for p in projects for d in p.client.competitor_domains})
         try:
@@ -542,6 +547,15 @@ def create_app(
         history = positions.history
         if len(history) > 1:
             previous = runner.positions(project_id, history[1].id).positions
+        # The trend line: the windows consolidated before the one reported,
+        # newest first in `history`. One read per window, capped by the sheet.
+        earlier: list[PositionsView] = []
+        head = positions.consolidation
+        if head is not None:
+            older = [
+                c for c in history if c.id != head.id and c.consolidated_at <= head.consolidated_at
+            ]
+            earlier = [runner.positions(project_id, c.id) for c in older[: MAX_TREND_WINDOWS - 1]]
         spend: float | None = None
         if project.brand.show_spend:
             run_ids = [str(row["run_id"]) for row in db.runs_for(project.client.lob, limit=1000)]
@@ -555,6 +569,7 @@ def create_app(
             positions=positions,
             previous_positions=previous,
             spend_usd=spend,
+            earlier_windows=tuple(earlier),
         )
 
     def workbook_inputs(project_id: str, request: WorkbookRequest) -> WorkbookInputs:
@@ -573,7 +588,9 @@ def create_app(
             options=WorkbookOptions(
                 project_id=project_id,
                 market=request.market or client.lob,
-                brand_terms=tuple(client.brand_terms()),
+                # The workbook prints the first term as the brand. The longest
+                # alias came first, so a file was headed "GEP SMART" for GEP.
+                brand_terms=tuple(dict.fromkeys([client.brand_name, *client.brand_terms()])),
                 client_domains=tuple(d.lower().lstrip(".") for d in client.domains),
                 competitor_names=tuple(client.competitor_names),
                 competitor_domains=tuple(d.lower().lstrip(".") for d in client.competitor_domains),

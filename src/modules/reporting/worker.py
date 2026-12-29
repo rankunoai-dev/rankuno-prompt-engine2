@@ -83,6 +83,8 @@ class ReportInputs:
     positions: PositionsView
     previous_positions: list[ConsolidatedPosition]
     spend_usd: float | None = None
+    earlier_windows: tuple[PositionsView, ...] = ()
+    """Whole earlier consolidations, for the trend line; empty draws none."""
 
 
 @dataclass(frozen=True)
@@ -297,6 +299,7 @@ class ReportWorker:
             inputs.positions,
             brand=record.brand,
             previous_positions=inputs.previous_positions,
+            earlier_windows=inputs.earlier_windows,
             spend_usd=inputs.spend_usd,
             include_actions=record.request.include_actions,
             include_sentiment=record.request.include_sentiment,

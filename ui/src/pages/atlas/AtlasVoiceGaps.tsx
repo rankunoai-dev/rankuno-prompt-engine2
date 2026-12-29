@@ -3,6 +3,7 @@ import { num, pct } from "@/app/format";
 import { ENGINE_SHORT } from "@/app/theme";
 import { EngineDot } from "@/components/EngineTag";
 import { contentGaps, regDomain, shareOfVoice } from "@/lib/atlas";
+import { GapMap } from "./AtlasCharts";
 import { useAtlasState } from "./AtlasContext";
 
 const ROLE_LABEL = { client: "Client", comp: "Competitor", other: "Other" } as const;
@@ -156,6 +157,7 @@ export function AtlasGaps() {
                     </Col>
                 ))}
             </Row>
+            {gaps.length > 1 && <GapMap />}
             <Row gutter={[12, 12]}>
                 {gaps.map((g) => (
                     <Col xs={24} lg={12} key={g.subtopic}>

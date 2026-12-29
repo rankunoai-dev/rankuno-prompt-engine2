@@ -1,0 +1,551 @@
+/* Chart kit (ADR 0036). Roles, not raw hex, so both modes swap in one place. */
+
+.pe-viz {
+    --viz-ink: var(--ant-color-text);
+    --viz-ink-2: var(--ant-color-text-secondary);
+    --viz-ink-3: var(--ant-color-text-tertiary);
+    --viz-surface: var(--ant-color-bg-container);
+    --viz-grid: var(--ant-color-border-secondary);
+    --viz-axis: var(--ant-color-border);
+    --viz-track: var(--ant-color-fill-tertiary);
+    --viz-client: var(--ant-color-primary);
+    --viz-competitor: #5b6474;
+    --viz-other: #b8bfca;
+    --viz-s1: #257de0;
+    --viz-s2: #f47230;
+    --viz-s3: #00b894;
+    --viz-s4: #f2a600;
+    --viz-s5: #ee7fac;
+    --viz-s6: #008a17;
+    --viz-s7: #6a4ce2;
+    --viz-s8: #ec4647;
+    color: var(--viz-ink);
+    font-size: 12px;
+    line-height: 1.35;
+    min-width: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .pe-viz {
+        --viz-competitor: #8f99ab;
+        --viz-other: #4d5566;
+        --viz-s1: #338ced;
+        --viz-s2: #e76624;
+        --viz-s3: #00a888;
+        --viz-s4: #d28e05;
+        --viz-s5: #e24d8b;
+        --viz-s6: #0aac23;
+        --viz-s7: #9887ef;
+        --viz-s8: #eb6263;
+    }
+}
+
+:root[data-theme="dark"] .pe-viz {
+    --viz-competitor: #8f99ab;
+    --viz-other: #4d5566;
+    --viz-s1: #338ced;
+    --viz-s2: #e76624;
+    --viz-s3: #00a888;
+    --viz-s4: #d28e05;
+    --viz-s5: #e24d8b;
+    --viz-s6: #0aac23;
+    --viz-s7: #9887ef;
+    --viz-s8: #eb6263;
+}
+
+/* Cards that share a row share its height. */
+.pe-viz-card {
+    height: 100%;
+}
+
+.pe-viz-card .ant-card-head {
+    min-height: 0;
+}
+
+.pe-viz-basis {
+    color: var(--viz-ink-2);
+    font-size: 12px;
+    margin: -2px 0 10px;
+}
+
+.pe-viz-note {
+    color: var(--viz-ink-3);
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.pe-viz-foot {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.pe-viz-empty {
+    color: var(--viz-ink-3);
+    padding: 18px 0;
+    text-align: center;
+}
+
+/* Legend: a swatch beside text in the text colour, never coloured text. */
+.pe-viz-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    color: var(--viz-ink-2);
+    margin-bottom: 10px;
+}
+
+.pe-viz-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.pe-viz-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex: none;
+}
+
+.pe-viz-swatch-line {
+    width: 14px;
+    height: 0;
+    border-top: 2px solid currentColor;
+    flex: none;
+}
+
+.pe-viz-swatch-dash {
+    border-top-style: dashed;
+}
+
+.pe-viz-num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Rows of horizontal bars: label, track, value. */
+.pe-viz-rows {
+    display: grid;
+    grid-template-columns: minmax(72px, max-content) minmax(0, 1fr) max-content;
+    column-gap: 10px;
+    row-gap: 8px;
+    align-items: center;
+}
+
+.pe-viz-rows-wide {
+    grid-template-columns: minmax(72px, 40%) minmax(0, 1fr) max-content;
+}
+
+.pe-viz-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 220px;
+    color: var(--viz-ink);
+}
+
+.pe-viz-rows-wide .pe-viz-label {
+    max-width: none;
+}
+
+.pe-viz-label > .pe-viz-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pe-viz-value {
+    color: var(--viz-ink);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.pe-viz-value small {
+    color: var(--viz-ink-3);
+    font-size: 11px;
+    margin-left: 4px;
+}
+
+.pe-viz-track {
+    position: relative;
+    height: 14px;
+    min-width: 0;
+}
+
+.pe-viz-track-bg {
+    background: var(--viz-track);
+    border-radius: 0 4px 4px 0;
+}
+
+.pe-viz-bar {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    border-radius: 0 4px 4px 0;
+    transform-origin: left center;
+    animation: pe-viz-grow 0.45s ease-out both;
+}
+
+.pe-viz-bar-thin {
+    height: 8px;
+}
+
+.pe-viz-pair {
+    display: grid;
+    row-gap: 3px;
+}
+
+.pe-viz-pair .pe-viz-track {
+    height: 10px;
+}
+
+/* The 95% range: a line with end caps, drawn over the bar. */
+.pe-viz-whisker {
+    position: absolute;
+    top: 50%;
+    height: 0;
+    border-top: 1.5px solid var(--viz-ink);
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+.pe-viz-whisker::before,
+.pe-viz-whisker::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    height: 8.5px;
+    border-left: 1.5px solid var(--viz-ink);
+}
+
+.pe-viz-whisker::before {
+    left: 0;
+}
+
+.pe-viz-whisker::after {
+    right: 0;
+}
+
+.pe-viz-hit {
+    position: absolute;
+    inset: -4px 0;
+    cursor: default;
+}
+
+.pe-viz-hit:focus-visible,
+.pe-viz-focus:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Segmented bars: a 2px surface gap separates the parts, never a border. */
+.pe-viz-stack {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+    min-width: 0;
+}
+
+.pe-viz-stack-tall {
+    height: 28px;
+}
+
+.pe-viz-seg {
+    min-width: 2px;
+    display: flex;
+    align-items: center;
+    padding-inline: 6px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: visible;
+    animation: pe-viz-fade 0.45s ease-out both;
+}
+
+.pe-viz-seg:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.pe-viz-seg:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.pe-viz-seg:only-child {
+    border-radius: 4px;
+}
+
+.pe-viz-stack:not(.pe-viz-stack-tall) .pe-viz-seg {
+    padding-inline: 0;
+}
+
+/* Diverging bars, centred on the neutral part. */
+.pe-viz-diverge {
+    position: relative;
+    height: 14px;
+    min-width: 0;
+}
+
+.pe-viz-diverge > i {
+    position: absolute;
+    inset-block: 0;
+    border-radius: 2px;
+    animation: pe-viz-fade 0.45s ease-out both;
+}
+
+.pe-viz-centre {
+    position: absolute;
+    inset-block: -3px;
+    left: 50%;
+    border-left: 1px solid var(--viz-axis);
+}
+
+/* Range plot: a band with its centre dot against a reference line. */
+.pe-viz-range {
+    position: relative;
+    height: 14px;
+    min-width: 0;
+}
+
+.pe-viz-range > i {
+    position: absolute;
+    top: 5px;
+    height: 4px;
+    border-radius: 2px;
+}
+
+.pe-viz-range > b {
+    position: absolute;
+    top: 2px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--viz-surface);
+}
+
+.pe-viz-refline {
+    position: absolute;
+    inset-block: -4px;
+    border-left: 1.5px dashed var(--viz-ink-2);
+    pointer-events: none;
+}
+
+.pe-viz-axis-row {
+    position: relative;
+    height: 16px;
+    color: var(--viz-ink-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pe-viz-axis-row > span {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.pe-viz-axis-row > span:first-child {
+    transform: none;
+}
+
+.pe-viz-axis-row > span:last-child {
+    transform: translateX(-100%);
+}
+
+/* Heat grid. */
+.pe-viz-grid {
+    border-collapse: separate;
+    border-spacing: 2px;
+    width: 100%;
+    table-layout: fixed;
+}
+
+.pe-viz-grid th {
+    color: var(--viz-ink-2);
+    font-weight: 400;
+    font-size: 11px;
+    text-align: center;
+    padding: 2px 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pe-viz-grid th[scope="row"] {
+    color: var(--viz-ink);
+    font-size: 12px;
+    text-align: left;
+    width: 34%;
+}
+
+.pe-viz-grid td {
+    height: 30px;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    padding: 0;
+}
+
+.pe-viz-grid td > button {
+    all: unset;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.pe-viz-grid td > button:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 1px;
+}
+
+.pe-viz-scale {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--viz-ink-2);
+    font-size: 11px;
+    margin-top: 8px;
+}
+
+.pe-viz-scale > i {
+    width: 120px;
+    height: 8px;
+    border-radius: 4px;
+}
+
+/* Combination rows: which sets, then how many. */
+.pe-viz-combo {
+    display: grid;
+    column-gap: 10px;
+    row-gap: 6px;
+    align-items: center;
+}
+
+.pe-viz-combo-head {
+    color: var(--viz-ink-2);
+    font-size: 11px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.pe-viz-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.pe-viz-dot-off {
+    border: 1.5px solid var(--viz-grid);
+}
+
+/* Treemap tiles are positioned by the layout; the gap is the surface. */
+.pe-viz-treemap {
+    position: relative;
+    width: 100%;
+}
+
+.pe-viz-tile {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--viz-surface);
+    border-radius: 4px;
+    padding: 6px 8px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.3;
+    cursor: default;
+    animation: pe-viz-fade 0.45s ease-out both;
+}
+
+.pe-viz-tile b {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* SVG charts. */
+.pe-viz svg {
+    display: block;
+    overflow: visible;
+}
+
+.pe-viz svg text {
+    fill: var(--viz-ink-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pe-viz svg text.pe-viz-strong {
+    fill: var(--viz-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pe-viz svg .pe-viz-gridline {
+    stroke: var(--viz-grid);
+    stroke-width: 1;
+}
+
+.pe-viz svg .pe-viz-axisline {
+    stroke: var(--viz-axis);
+    stroke-width: 1;
+}
+
+.pe-viz svg [tabindex]:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+}
+
+.pe-viz-hero {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--viz-ink);
+}
+
+@keyframes pe-viz-grow {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes pe-viz-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pe-viz-bar,
+    .pe-viz-seg,
+    .pe-viz-tile,
+    .pe-viz-diverge > i {
+        animation: none;
+    }
+}
+
+@media print {
+    .pe-viz-foot {
+        display: none;
+    }
+}

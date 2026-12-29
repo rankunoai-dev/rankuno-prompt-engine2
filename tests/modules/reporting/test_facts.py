@@ -120,3 +120,31 @@ def test_raw_platform_ids_never_reach_a_client_report(project, insights, positio
     assert sheet.actions[0].title == "ChatGPT Search describes the brand negatively"
     assert sheet.actions[0].prescription == "Fix the page Perplexity cites."
     assert sheet.changes[0].text == "Google AI Overview no longer cites you"
+
+
+def test_no_consolidated_window_is_unmeasured_not_zero(project, insights, positions):
+    bare = positions.model_copy(
+        update={"positions": [], "consolidation": None, "history": []}, deep=True
+    )
+
+    sheet = build_fact_sheet(project, insights, bare, brand=project.brand)
+
+    assert sheet.headline_rate is None
+    assert {kpi.key: kpi.value for kpi in sheet.kpis} == {
+        "citation_rate": None,
+        "mention_rate": None,
+        "share_of_voice": None,
+        "prompts": None,
+    }
+    assert all(kpi.delta is None for kpi in sheet.kpis)
+
+
+def test_answers_that_never_cite_the_brand_are_a_measured_zero(project, insights, positions):
+    zero = positions.model_copy(
+        update={
+            "positions": [p.model_copy(update={"cited_samples": 0}) for p in positions.positions]
+        },
+        deep=True,
+    )
+
+    assert build_fact_sheet(project, insights, zero, brand=project.brand).headline_rate == 0.0

@@ -154,6 +154,30 @@ def test_report_aggregates_per_vendor_run_and_source(tmp_path, settings):
     assert runs["r2"].by_vendor == {"perplexity": 0.0098, "semrush": 0.002, "serpapi": 0.02}
 
 
+def test_report_groups_the_same_calls_by_utc_day(tmp_path, settings):
+    ledger = UsageLedger(tmp_path / "u.sqlite")
+    _seed(ledger)
+    report = build_cost_report(ledger, settings)
+
+    assert [d.day.isoformat() for d in report.daily] == ["2026-09-07", "2026-09-17"]
+    old, today = report.daily
+    assert (old.calls, old.failed, old.actual_usd, old.by_vendor) == (1, 0, 0.02, {"openai": 0.02})
+    # one error and one refusal on the day; neither adds to the actual spend
+    assert (today.calls, today.failed) == (8, 2)
+    assert today.by_vendor == {
+        "gemini": 0.0,
+        "openai": 0.02,
+        "perplexity": 0.0098,
+        "semrush": 0.002,
+        "serpapi": 0.02,
+    }
+    # the days add up to the headline, so the chart and the tiles cannot disagree
+    assert sum(d.calls for d in report.daily) == report.calls
+    assert round(sum(d.actual_usd for d in report.daily), 4) == report.total_actual_usd
+    assert round(sum(d.estimated_usd for d in report.daily), 4) == report.total_estimated_usd
+    assert build_cost_report(UsageLedger(tmp_path / "e.sqlite"), settings).daily == []
+
+
 def test_recommendations_use_observed_means_with_margin(tmp_path, settings):
     ledger = UsageLedger(tmp_path / "u.sqlite")
     _seed(ledger)

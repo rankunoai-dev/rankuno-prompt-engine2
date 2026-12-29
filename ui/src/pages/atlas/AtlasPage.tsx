@@ -67,7 +67,11 @@ export function AtlasPage() {
     const { data: positions } = usePositions(project?.id);
     const asOf =
         asOfState ?? (index?.runs.length ? index.runs[index.runs.length - 1]!.run_id : null);
-    const engines = filters.engines;
+    // The platforms in play: the ones this dataset holds, less any switched off.
+    const engines = useMemo(
+        () => (index ? index.engines.filter((e) => filters.engines.includes(e)) : filters.engines),
+        [index, filters.engines],
+    );
     const prompts = useMemo(
         () => (index ? filterAtlasPrompts(index, filters, asOf) : []),
         [index, filters, asOf],
@@ -97,7 +101,7 @@ export function AtlasPage() {
         if (!p) return null;
         return syntheticResult(p, index, asOf);
     }, [index, openPromptId, asOf]);
-    const drawerProject: Project = project ?? syntheticProject(data);
+    const drawerProject: Project = project ?? syntheticProject(data, index?.engines ?? []);
 
     if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
     if (error)
@@ -112,7 +116,7 @@ export function AtlasPage() {
     if (!index || !data) return null;
 
     const dirty =
-        filters.engines.length < 4 ||
+        engines.length < index.engines.length ||
         filters.promptType ||
         filters.stage ||
         filters.intent ||
@@ -177,7 +181,7 @@ export function AtlasPage() {
 
                 <Card size="small" styles={{ body: { padding: "10px 14px" } }}>
                     <Space wrap size={[8, 8]}>
-                        {ATLAS_ENGINES.map((e) => {
+                        {index.engines.map((e) => {
                             const on = filters.engines.includes(e);
                             return (
                                 <Button
@@ -189,7 +193,7 @@ export function AtlasPage() {
                                         const next = on
                                             ? filters.engines.filter((x) => x !== e)
                                             : [...filters.engines, e];
-                                        if (next.length)
+                                        if (next.some((x) => index.engines.includes(x)))
                                             setFilters({
                                                 ...filters,
                                                 engines: ATLAS_ENGINES.filter((x) =>
@@ -347,7 +351,7 @@ export function AtlasPage() {
 function syntheticResult(p: AtlasPrompt, index: AtlasIndex, asOf: string | null): PromptResult {
     const now = p.created_at;
     const snapshots: PromptResult["snapshots"] = {};
-    for (const e of ATLAS_ENGINES) {
+    for (const e of index.engines) {
         const s = index.latest(p.prompt_id, e, asOf);
         snapshots[e] = s
             ? {
@@ -376,7 +380,7 @@ function syntheticResult(p: AtlasPrompt, index: AtlasIndex, asOf: string | null)
             updated_at: p.last_seen,
         },
         effective_interval: "—",
-        effective_engines: ATLAS_ENGINES,
+        effective_engines: index.engines,
         snapshots,
         organic_prompt: null,
         organic_keyword: null,
@@ -384,7 +388,7 @@ function syntheticResult(p: AtlasPrompt, index: AtlasIndex, asOf: string | null)
     };
 }
 
-function syntheticProject(data: ReturnType<typeof useAtlas>["data"]): Project {
+function syntheticProject(data: ReturnType<typeof useAtlas>["data"], engines: Engine[]): Project {
     const meta = data?.meta;
     return {
         id: "atlas",
@@ -400,7 +404,7 @@ function syntheticProject(data: ReturnType<typeof useAtlas>["data"]): Project {
             subtopics: [],
             landing_pages: [],
         },
-        engines: ATLAS_ENGINES,
+        engines,
         engine_models: {},
         interval: "daily",
         enabled: true,

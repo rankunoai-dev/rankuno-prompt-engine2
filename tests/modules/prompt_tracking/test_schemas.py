@@ -108,6 +108,16 @@ class TestClientProfile:
         assert len(terms) == 3
         assert [len(t) for t in terms] == sorted((len(t) for t in terms), reverse=True)
 
+    def test_brand_terms_of_one_length_come_back_in_one_order(self) -> None:
+        profile = ClientProfile(
+            brand_name="GEP",
+            aliases=["GEP SMART", "GEP NEXXE", "GEP QUANT"],
+            domains=["gep.com"],
+            lob="X",
+            seed_keywords=["k"],
+        )
+        assert profile.brand_terms() == ["GEP NEXXE", "GEP QUANT", "GEP SMART", "GEP"]
+
 
 class TestMasterPromptRecord:
     def test_latest_returns_newest_snapshot_for_engine(self):

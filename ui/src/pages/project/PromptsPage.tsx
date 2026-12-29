@@ -42,6 +42,7 @@ import {
 } from "@/lib/promptView";
 import { useUiStore } from "@/store/ui";
 import { ImportCard } from "./prompts/ImportCard";
+import { PromptCharts } from "./prompts/PromptCharts";
 import { OverridesEditor } from "./prompts/OverridesEditor";
 
 const VERDICT: Record<PromptVerdict, { label: string; color: string }> = {
@@ -416,6 +417,11 @@ export function PromptsPage() {
     return (
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
             <ImportCard projectId={project.id} />
+            <PromptCharts
+                project={project}
+                rows={rows}
+                onPick={(intent, stage) => setFilters((f) => ({ ...f, intent, stage }))}
+            />
             <Card
                 title={`Tracked prompts (${rows.length})`}
                 extra={

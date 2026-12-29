@@ -8,7 +8,8 @@ that a section exists instead of comparing pixels.
 
 Everything drawn here comes from a `FactSheet` and a `Narrative`. This module
 computes no metric of its own — if a number is not in the fact sheet it does
-not appear on the page.
+not appear on the page. The charts live in `pdf_charts.py` under the same
+rule; a chart with nothing to draw is skipped along with its heading.
 """
 
 from __future__ import annotations
@@ -18,8 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-from reportlab.graphics.charts.barcharts import HorizontalBarChart
-from reportlab.graphics.shapes import Drawing, String
+from reportlab.graphics.shapes import Drawing
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -43,6 +43,7 @@ from reportlab.platypus import (
 
 from src.core.branding import Brand
 from src.integrations.schemas import Engine
+from src.modules.reporting import pdf_charts as charts
 from src.modules.reporting.facts import ENGINE_LABELS, window_label
 from src.modules.reporting.schemas import FactSheet, Kpi, Narrative, NarrativeSource
 
@@ -55,6 +56,8 @@ _MUTED: Final = colors.HexColor("#5b6472")
 _RULE: Final = colors.HexColor("#d7dce3")
 _BG: Final = colors.HexColor("#f4f6f9")
 _MAX_LOGO_H: Final = 18 * mm
+_GUTTER: Final = 6 * mm
+_HALF_WIDTH: Final = _CONTENT_WIDTH / 2 - _GUTTER
 
 
 def _styles(primary: colors.Color) -> dict[str, ParagraphStyle]:
@@ -197,8 +200,12 @@ def _draw_tiles(
             x + (4 * mm if not on_dark else 0), y0 + height - 6 * mm, kpi.label.upper()
         )
         canvas.setFillColor(value_ink)
-        canvas.setFont("Helvetica-Bold", 18)
-        value = _pct(kpi.value) if kpi.unit == "percent" else f"{int(kpi.value)}"
+        if kpi.value is None:
+            canvas.setFont("Helvetica-Bold", 11)
+            value = "Not measured"
+        else:
+            canvas.setFont("Helvetica-Bold", 18)
+            value = _pct(kpi.value) if kpi.unit == "percent" else f"{int(kpi.value)}"
         canvas.drawString(x + (4 * mm if not on_dark else 0), y0 + height - 14 * mm, value)
         canvas.setFillColor(label_ink)
         canvas.setFont("Helvetica", 7)
@@ -247,55 +254,37 @@ class _KpiTiles(Flowable):
         )
 
 
-def _bar_chart(
-    rows: list[tuple[str, float]], primary: colors.Color, *, highlight: set[str] | None = None
-) -> Drawing:
-    """A horizontal bar chart of rates, labelled with its own values.
+def _figure(
+    title: str, drawing: Drawing, caption: str, style: dict[str, ParagraphStyle]
+) -> list[Flowable]:
+    """A chart with its title above and what it counts beneath."""
+    return [
+        Paragraph(_escape(title), style["cellbold"]),
+        Spacer(1, 2 * mm),
+        drawing,
+        Spacer(1, 1.5 * mm),
+        Paragraph(_escape(caption), style["small"]),
+    ]
 
-    Horizontal because the categories are platform and domain names, which do
-    not fit under vertical bars at this width.
-    """
-    height = max(30, 16 * len(rows) + 22)
-    drawing = Drawing(_CONTENT_WIDTH, height)
-    chart = HorizontalBarChart()
-    # ReportLab stacks the first category at the BOTTOM of the axis. The caller
-    # passes rows in reading order (biggest first), so they are reversed here
-    # and every later index — colours and value labels — uses the same order.
-    ordered = list(reversed(rows))
-    chart.x = 92
-    chart.y = 12
-    chart.height = height - 24
-    chart.width = _CONTENT_WIDTH - 150
-    chart.data = [[round(value * 100, 1) for _, value in ordered]]
-    chart.categoryAxis.categoryNames = [label[:28] for label, _ in ordered]
-    chart.categoryAxis.labels.fontName = "Helvetica"
-    chart.categoryAxis.labels.fontSize = 8
-    chart.categoryAxis.labels.dx = -4
-    chart.valueAxis.valueMin = 0
-    chart.valueAxis.valueMax = max([round(v * 100) for _, v in rows] + [10]) * 1.15
-    chart.valueAxis.visible = False
-    chart.barSpacing = 3
-    chart.barWidth = 9
-    chart.bars.strokeWidth = 0
-    dim = colors.HexColor("#b9c2cf")
-    for index, (label, _) in enumerate(ordered):
-        chart.bars[(0, index)].fillColor = (
-            primary if highlight is None or label in highlight else dim
+
+def _side_by_side(figures: list[list[Flowable]]) -> Flowable:
+    """One figure at full reading width, or two sharing the row."""
+    if len(figures) == 1:
+        return KeepTogether(figures[0])
+    grid = Table([figures], colWidths=[_CONTENT_WIDTH / 2] * 2, hAlign="LEFT")
+    grid.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (0, -1), _GUTTER),
+                ("RIGHTPADDING", (-1, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]
         )
-    drawing.add(chart)
-    for index, (_, value) in enumerate(ordered):
-        y = chart.y + (index + 0.5) * (chart.height / max(len(ordered), 1)) - 3
-        drawing.add(
-            String(
-                _CONTENT_WIDTH - 52,
-                y,
-                f"{round(value * 100)}%",
-                fontName="Helvetica-Bold",
-                fontSize=8.5,
-                fillColor=colors.HexColor("#2b3340"),
-            )
-        )
-    return drawing
+    )
+    return grid
 
 
 def _table(data: list[list[Any]], widths: list[float], primary: colors.Color) -> Table:
@@ -437,7 +426,10 @@ def _cover(canvas: Canvas, facts: FactSheet, brand: Brand, title: str, logo: Pat
         canvas.drawString(
             _MARGIN,
             _MARGIN + 12 * mm,
-            "Early window: fewer crawls than the consolidation asks for. Treat as early signals.",
+            "No window has been consolidated yet, so no rate is measured."
+            if facts.window.consolidation_id is None and facts.headline_rate is None
+            else "Early window: fewer crawls than the consolidation asks for. "
+            "Treat as early signals.",
         )
     if brand.footer_note:
         canvas.setFillColor(_MUTED)
@@ -512,6 +504,17 @@ def _platform_story(
     rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
     for engine in facts.engines:
         verdict = engine.verdict + (f" to {engine.losing_to}" if engine.losing_to else "")
+        if not engine.samples:  # no answer came back: there is no rate and no verdict
+            blank = [Paragraph("—", style["cell"]) for _ in range(4)]
+            rows.append(
+                [
+                    Paragraph(_escape(engine.label), style["cell"]),
+                    Paragraph("not measured", style["cell"]),
+                    *blank,
+                    Paragraph("0", style["cell"]),
+                ]
+            )
+            continue
         rows.append(
             [
                 Paragraph(_escape(engine.label), style["cell"]),
@@ -537,30 +540,94 @@ def _platform_story(
             style["small"],
         ),
     ]
-    story.append(Spacer(1, 4 * mm))
-    story.append(_bar_chart([(e.label, e.cited_rate) for e in facts.engines], primary))
-    if facts.competitors:
-        story.append(Paragraph("Who the answers cite", style["h2"]))
-        client = {c.domain for c in facts.competitors if c.is_client}
+    rates = charts.rates_chart(facts.engines, _CONTENT_WIDTH)
+    if rates is not None:
+        story.append(Spacer(1, 4 * mm))
+        story.append(rates)
+    figures = _presence_figures(facts, style, primary)
+    if figures:
+        story.append(Spacer(1, 5 * mm))
+        story.append(_side_by_side(figures))
+    sources = charts.sources_chart(facts.competitors, _CONTENT_WIDTH, primary)
+    if sources is not None:
         story.append(
-            _bar_chart([(c.domain, c.share) for c in facts.competitors], primary, highlight=client)
-        )
-        story.append(
-            Paragraph(
-                "Share of every source these answers cited. The brand's own domains are "
-                "highlighted.",
-                style["small"],
+            KeepTogether(
+                [
+                    Paragraph("Who the answers cite", style["h2"]),
+                    sources,
+                    Spacer(1, 1.5 * mm),
+                    Paragraph(
+                        "Each bar is the share of answers that cite the domain, averaged over "
+                        "prompts and platforms. One answer can cite several domains, so the bars "
+                        "overlap and do not add up to 100%.",
+                        style["small"],
+                    ),
+                ]
             )
         )
     return story
 
 
+def _presence_figures(
+    facts: FactSheet, style: dict[str, ParagraphStyle], primary: colors.Color
+) -> list[list[Flowable]]:
+    """The overlap between platforms and the state of every pair, where known."""
+    figures: list[list[Flowable]] = []
+    overlap = facts.citation_overlap
+    drawing = charts.overlap_chart(overlap, _HALF_WIDTH)
+    if overlap is not None and drawing is not None:
+        caption = (
+            f"{overlap.prompts} prompt(s), {overlap.none} of them cited on no platform. A prompt "
+            "counts for a platform when at least half its answers there link the brand."
+        )
+        if len(overlap.engines) <= 3:
+            caption += " Circle sizes are not to scale; read the numbers."
+        elif len(overlap.combos) > charts.MAX_COMBINATIONS:
+            caption += (
+                f" The {charts.MAX_COMBINATIONS} most common of {len(overlap.combos)} "
+                "combinations are shown."
+            )
+        figures.append(_figure("Which platforms cite you", drawing, caption, style))
+    states = facts.pair_states
+    donut = charts.pair_states_chart(states, _HALF_WIDTH, primary)
+    if states is not None and donut is not None:
+        figures.append(
+            _figure(
+                "Where each prompt stands",
+                donut,
+                f"{states.total} prompt and platform pair(s) with an answer, each in one state. "
+                "Cited and named are the majority of a pair's answers; a rival counts when one "
+                "of its domains is linked in any answer of the window.",
+                style,
+            )
+        )
+    return figures
+
+
 def _changes_story(
     facts: FactSheet, style: dict[str, ParagraphStyle], primary: colors.Color
 ) -> list[Flowable]:
-    """What moved since the previous window."""
+    """What moved: the line across windows, then the moves since the last one."""
+    story: list[Flowable] = []
+    trend = charts.trend_chart(facts.trend, _CONTENT_WIDTH)
+    if trend is not None:
+        story.append(
+            KeepTogether(
+                [
+                    Paragraph("What changed", style["h2"]),
+                    *_figure(
+                        "Cited rate, window by window",
+                        trend,
+                        f"One point per consolidation, {len(facts.trend)} in all; each pools the "
+                        "answers of its own window. A break in a line is a window in which that "
+                        "platform gave no answer.",
+                        style,
+                    ),
+                ]
+            )
+        )
     if not facts.changes:
-        return []
+        return story
     header = ["Prompt", "Platform", "Was", "Now", "What happened"]
     rows: list[list[Any]] = [[Paragraph(h, style["cellbold"]) for h in header]]
     for change in facts.changes:
@@ -573,10 +640,12 @@ def _changes_story(
                 Paragraph(_escape(change.text), style["cell"]),
             ]
         )
-    return [
-        Paragraph("What changed", style["h2"]),
-        _table(rows, [58 * mm, 26 * mm, 16 * mm, 16 * mm, 52 * mm], primary),
-    ]
+    if story:
+        story.append(Spacer(1, 4 * mm))
+    else:
+        story.append(Paragraph("What changed", style["h2"]))
+    story.append(_table(rows, [58 * mm, 26 * mm, 16 * mm, 16 * mm, 52 * mm], primary))
+    return story
 
 
 def _sentiment_story(
@@ -603,6 +672,21 @@ def _sentiment_story(
         Paragraph("How the engines describe you", style["h2"]),
         _table(rows, [32 * mm, 26 * mm, 28 * mm, 22 * mm, 60 * mm], primary),
     ]
+    split = charts.sentiment_chart(facts.sentiment, _CONTENT_WIDTH)
+    if split is not None:
+        story.append(Spacer(1, 4 * mm))
+        story.append(
+            KeepTogether(
+                _figure(
+                    "The split behind those shares",
+                    split,
+                    "Each bar is one platform's sentences about the brand, centred on the "
+                    "neutral ones: negative to the left, positive to the right. Sentences that "
+                    "turned out not to be about the brand are left out.",
+                    style,
+                )
+            )
+        )
     worst = next((s for s in facts.sentiment if s.worst_quote), None)
     if worst and worst.worst_quote:
         story.append(Spacer(1, 3 * mm))

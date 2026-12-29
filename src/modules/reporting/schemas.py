@@ -42,11 +42,16 @@ __all__ = [
     "Kpi",
     "Narrative",
     "NarrativeSource",
+    "OverlapCombo",
+    "OverlapFact",
     "PageFact",
+    "PairState",
+    "PairStatesFact",
     "ReportRecord",
     "ReportRequest",
     "ReportState",
     "SentimentFact",
+    "TrendWindow",
     "WindowFact",
     "WorkbookRequest",
 ]
@@ -55,6 +60,8 @@ MAX_ACTIONS: Final = 8
 MAX_CHANGES: Final = 12
 MAX_PAGES: Final = 8
 MAX_COMPETITORS: Final = 8
+#: A trend line past a year of windows stops being readable at page width.
+MAX_TREND_WINDOWS: Final = 12
 
 #: A workbook pooling more runs than this is almost always a mis-click, and the
 #: sheet stops being readable long before the query stops being cheap.
@@ -199,7 +206,7 @@ class Kpi(StrictModel):
 
     key: str = Field(description="Stable identifier, e.g. 'citation_rate'.")
     label: str
-    value: float
+    value: float | None = Field(description="None when nothing was measured; never drawn as zero.")
     unit: str = Field(default="percent", description="percent | count | rank")
     low: float | None = Field(default=None, description="Lower bound of the 95% band.")
     high: float | None = None
@@ -219,6 +226,10 @@ class EngineFact(StrictModel):
     cited_rate_low: float | None = None
     cited_rate_high: float | None = None
     mention_rate: float = Field(ge=0.0, le=1.0)
+    mention_rate_low: float | None = Field(
+        default=None, description="Stored 95% band on the mention rate, as for the cited rate."
+    )
+    mention_rate_high: float | None = None
     best_rank: int | None = None
     delta_cited_rate: float | None = None
     volatility: float = Field(ge=0.0, le=1.0)
@@ -260,6 +271,7 @@ class CompetitorFact(StrictModel):
     domain: str
     share: float = Field(ge=0.0, le=1.0)
     is_client: bool = False
+    is_rival: bool = Field(default=False, description="One of the rival domains the project names.")
 
 
 class PageFact(StrictModel):
@@ -282,6 +294,11 @@ class SentimentFact(StrictModel):
     negative_share: float = Field(ge=0.0, le=1.0)
     negative_share_low: float | None = None
     negative_share_high: float | None = None
+    positive: int = Field(default=0, ge=0, description="Sentences judged positive.")
+    neutral: int = Field(default=0, ge=0)
+    negative: int = Field(
+        default=0, ge=0, description="`negative_share` is this over the three counts together."
+    )
     attributes: list[str] = Field(default_factory=list, max_length=3)
     worst_quote: str | None = None
     worst_url: str | None = None
@@ -299,6 +316,61 @@ class WindowFact(StrictModel):
     samples: int = Field(ge=0)
     low_confidence: bool = False
     previous_consolidation_id: str | None = None
+
+
+class OverlapCombo(StrictModel):
+    """Prompts cited by exactly this set of platforms and no other."""
+
+    engines: list[Engine] = Field(min_length=1)
+    prompts: int = Field(ge=1)
+
+
+class OverlapFact(StrictModel):
+    """Which platforms cite the brand for the same prompt.
+
+    A prompt counts for a platform on that platform's consolidated verdict,
+    which is a majority of its answers. Counts, never rates: the chart prints
+    each one, so no reader has to judge an area.
+    """
+
+    engines: list[Engine] = Field(description="Platforms compared, in the report's order.")
+    prompts: int = Field(ge=0, description="Prompts answered on at least one of them.")
+    none: int = Field(ge=0, description="Of those, cited on no platform.")
+    per_engine: dict[Engine, int] = Field(
+        default_factory=dict, description="Prompts each platform cites, overlaps included."
+    )
+    combos: list[OverlapCombo] = Field(
+        default_factory=list, description="Every non-empty exact combination, largest first."
+    )
+
+
+class PairState(StrictModel):
+    """How many prompt x platform pairs are in one state."""
+
+    key: str = Field(description="cited | named | rival | absent")
+    label: str
+    pairs: int = Field(ge=0)
+    share: float = Field(ge=0.0, le=1.0, description="Of every answered pair.")
+
+
+class PairStatesFact(StrictModel):
+    """Every answered prompt x platform pair, in exactly one of four states."""
+
+    total: int = Field(ge=0, description="Answered pairs; the states add up to it.")
+    states: list[PairState] = Field(default_factory=list)
+
+
+class TrendWindow(StrictModel):
+    """One consolidation on the trend line: pooled answers, never a mean of rates."""
+
+    consolidation_id: str
+    consolidated_at: datetime
+    answers: int = Field(ge=0, description="Answered samples behind the window, all platforms.")
+    cited_rate: dict[Engine, float] = Field(
+        default_factory=dict,
+        description="Cited answers over answered ones per platform. A platform with no "
+        "answer in the window is absent: a gap on the line, never a zero.",
+    )
 
 
 class FactSheet(StrictModel):
@@ -325,17 +397,26 @@ class FactSheet(StrictModel):
     winning_pages: list[PageFact] = Field(default_factory=list, max_length=MAX_PAGES)
     sentiment: list[SentimentFact] = Field(default_factory=list)
     sentiment_configured: bool = False
+    citation_overlap: OverlapFact | None = Field(
+        default=None, description="Set when two or more platforms answered."
+    )
+    pair_states: PairStatesFact | None = None
+    trend: list[TrendWindow] = Field(
+        default_factory=list,
+        max_length=MAX_TREND_WINDOWS,
+        description="This window and those before it, oldest first.",
+    )
     spend_usd: float | None = Field(
         default=None, description="Vendor spend for the window; only when the brand opts in."
     )
 
     @property
-    def headline_rate(self) -> float:
-        """Citation rate across the window, the number the cover leads with."""
+    def headline_rate(self) -> float | None:
+        """Citation rate across the window; None when no answer was measured."""
         for kpi in self.kpis:
             if kpi.key == "citation_rate":
                 return kpi.value
-        return 0.0
+        return None
 
 
 class Narrative(StrictModel):

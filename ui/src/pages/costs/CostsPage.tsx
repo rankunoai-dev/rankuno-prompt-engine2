@@ -24,6 +24,7 @@ import { CopyOutlined } from "@ant-design/icons";
 import type { CostRecommendation, RunCost, VendorCost } from "@/api/endpoints";
 import { useCosts, useProjects } from "@/api/queries";
 import { money, num } from "@/app/format";
+import { CostCharts } from "./CostCharts";
 
 const money4 = (x: number | null | undefined) => money(x, 4);
 
@@ -154,6 +155,8 @@ export function CostsPage() {
                             </Card>
                         </Col>
                     </Row>
+
+                    <CostCharts report={report} />
 
                     <Card title="Per vendor" size="small">
                         <Table<VendorCost>

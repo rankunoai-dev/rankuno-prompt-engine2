@@ -32,6 +32,7 @@ import { EngineTag } from "@/components/EngineTag";
 import { highlightMentions } from "@/lib/matrix";
 import { ExactPages, fromHit } from "@/components/ExactPages";
 import { pageHits } from "@/lib/pages";
+import { CrawlTrend } from "./CrawlTrend";
 
 interface Props {
     project: Project;
@@ -254,6 +255,7 @@ export function InspectionDrawer({
                                 }))}
                             />
                         </Space>
+                        <CrawlTrend history={history} />
                         {history.length ? (
                             <table
                                 style={{

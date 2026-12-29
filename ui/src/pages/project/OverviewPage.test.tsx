@@ -89,12 +89,39 @@ describe("overview and actions", () => {
         // `fetched_not_cited` carries an empty prompt_ids (ADR 0022): a fetch is
         // per page, not per prompt, and the Actions page must not hide it.
         renderApp(<App />, { route: `/projects/${PROJECT_ID}/actions` });
-        // The group header carries its count, so match on the label itself.
-        expect(await screen.findByText(/Fetched but never cited/)).toBeInTheDocument();
+        // The group header carries its count, so match on the label itself. The
+        // label is also a tile of the chart above the groups (ADR 0036).
+        const labels = await screen.findAllByText(/Fetched but never cited/);
+        expect(labels.some((el) => el.closest(".ant-collapse-header"))).toBe(true);
         await openAllGroups();
         expect(
             screen.getByText(/A search or live-fetch crawler read this page repeatedly/),
         ).toBeInTheDocument();
         expect(screen.getByText(/OAI-SearchBot fetched/)).toBeInTheDocument();
+    });
+
+    it("draws the dashboard and says why a chart has nothing to show yet", async () => {
+        renderApp(<App />, { route: `/projects/${PROJECT_ID}/overview` });
+
+        const charts = await screen.findByTestId("overview-charts");
+        for (const title of [
+            "Cited and named, by platform",
+            "Which platforms cite you",
+            "What each platform cites",
+            "How the answers describe you",
+            "Cited rate over time",
+            "Moves since the last window",
+        ]) {
+            expect(within(charts).getByText(title)).toBeInTheDocument();
+        }
+        // one consolidation is not a trend, and the chart says so instead of drawing a dot
+        expect(within(charts).getByText(/A trend needs three consolidations/)).toBeInTheDocument();
+        // every drawn rate names its 95% range
+        expect(
+            within(charts).getAllByLabelText(/, cited \d+% · likely \d+–\d+%$/).length,
+        ).toBeGreaterThan(0);
+        // the overlap chart can be switched from cited to named
+        fireEvent.click(within(charts).getByText("Named"));
+        expect(await within(charts).findByText("Which platforms name you")).toBeInTheDocument();
     });
 });

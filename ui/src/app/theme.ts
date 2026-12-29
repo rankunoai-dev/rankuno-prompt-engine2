@@ -9,7 +9,13 @@ export const BRAND = {
     star: "#e0a400",
 } as const;
 
-/** Fixed colour per platform so a series never changes hue when filtered. */
+/**
+ * Fixed colour per platform so a series never changes hue when filtered.
+ * Copilot is a yellow, not a grey: a grey series reads as "other" in a chart
+ * and sat 1.4 away from AI Mode's pink for a red-green colour-blind reader
+ * (ADR 0036). Six fixed hues cannot all clear the colour-blind floor against
+ * each other, so a chart always names the platform beside its mark.
+ */
 export const ENGINE_COLOR: Record<string, string> = {
     GOOGLE_AI_OVERVIEW: "#2a78d6",
     CHATGPT_SEARCH: "#eb6834",

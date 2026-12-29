@@ -5,6 +5,43 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `ui/src/components/viz/`, the page dashboards (cycle 0033, ADR 0036) — the
+  three older Atlas charts are still `@ant-design/plots` canvases, so the Atlas
+  carries two chart systems and those three are not drawn in tests. Reports &
+  alerts has no chart: no alert is stored to draw. Copilot's and ChatGPT's
+  colours are closer than the target for a colour-blind reader (ΔE 6.0); the
+  printed name and the table view carry the identity. A single prompt's rate
+  on Trends has a 95% range only for windows consolidated since ranges were
+  kept; older windows draw a bare point and say so. Battleground movement
+  compares the window on screen with the one before it and nothing older. The
+  Dashboard sheets in the workbooks show counts of prompts, not answer rates.
+- Faults the charts surfaced and cycle 0033 did not fix:
+  - `src/modules/reporting/pdf.py`, `facts.py` — the "Share of citations" tile's
+    note does not describe what the tile computes. Section headings use the
+    brand's colour as given, so a pale brand colour is unreadable on white.
+    Table headings are black on the brand colour, so a dark one hides them.
+    The demo's "worst quote" is a favourable sentence.
+  - `src/modules/control_plane/app.py` `report_inputs`,
+    `WindowFact.previous_consolidation_id` — "the previous window" is
+    `history[1]`, the second newest, whichever window is being reported. A
+    report on an older consolidation compares it with the wrong one.
+  - `src/modules/reporting/workbook.py` Summary — a rival whose name starts
+    with `=` is written to a header cell as a formula.
+  - `src/modules/crawler_logs/funnel.py` — every day returned is marked
+    `covered: true`; a day inside the range that no log covers is simply
+    absent, and the page infers the gap from the missing date.
+  - `ui/src/pages/atlas/AtlasOverview.tsx` — the platform cards read a CSS
+    variable `--pe-engine` nothing sets, so every card has the same grey top
+    border. The Atlas "verdict" filter never matches a row.
+  - `ui/src/components/ActionCardView.tsx` — the impact tooltip names a
+    "platform weight" the score's formula does not contain.
+  - Alert text title-cases platform names ("Google_Ai_Overview").
+  - `scripts/export_robots_audit.py` (untracked, another session's script;
+    cycle 0033 added its Summary sheet) — fails `ruff check` on its original
+    lines (unused imports, missing annotations, a hard-coded path over the
+    line limit), so `scripts\verify.ps1` is red while the file sits in the
+    tree. It fills "Unverified" and "Blocked by WAF" rows red like a block,
+    and loads no earned or paid mappings from its input.
 - `src/modules/reporting/visibility.py`, `src/modules/enrichment/` (cycle 0031,
   ADR 0034) — the overview is scoped by line of business, so two projects on
   one line of business show the same figures, including platforms one of them
@@ -277,9 +314,8 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 - `src/modules/reporting/facts.py` — `show_spend` prints the project's whole
   tracked vendor spend, not the spend of the crawls in the reported window: the
   usage ledger is not keyed by consolidation.
-- `src/modules/reporting/pdf.py` — the document carries one window and the
-  previous window's totals, so there is no trend chart across consolidations,
-  and the report is English only whatever the project's locale says.
+- `src/modules/reporting/pdf.py` — the report is English only whatever the
+  project's locale says. (The missing trend chart was closed in cycle 0033.)
 - `src/modules/alerting/triggers.py` — the citation-drop rule deliberately
   misses real drops in small windows: it needs ten answered samples a side and
   non-overlapping 95% intervals. Quiet by design (ADR 0024).
@@ -293,6 +329,38 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0033) The SCIEX data workbook did not open in Excel (0x800A03EC).
+  Two highlighted names with only a space between them left a rich-text run of
+  whitespace, which openpyxl writes without `xml:space="preserve"` and Excel
+  refuses. `workbook.highlight` joins it to the highlighted run beside it. The
+  SCIEX and Flynn's data workbooks were rebuilt and opened in Excel.
+- (cycle 0033) With no consolidated window the executive PDF printed 0% in its
+  tiles, headline and platform table. `Kpi.value` is None when nothing was
+  measured and prints as "Not measured"; a platform with no answer has no
+  verdict; no model is paid to write about an unmeasured window.
+- (cycle 0033) The executive PDF had no trend across consolidations. It now
+  draws the cited rate window by window, from up to twelve consolidations
+  (`FactSheet.trend`, `pdf_charts.trend_chart`), and five more charts from the
+  fact sheet (ADR 0036).
+- (cycle 0033) The Atlas for one line of business labelled other clients'
+  sites as the brand's own ("flynns.com (you)" on SCIEX): `atlas_data` took
+  brand and rival domains from every project. It now reads only the projects
+  on that line of business.
+- (cycle 0033) The Atlas listed four platforms whatever its dataset held, so
+  AI Mode and Copilot answers were never shown. It lists the platforms
+  present (`AtlasIndex.engines`).
+- (cycle 0033) The data workbook's labels used the longest brand term, a
+  product name for a client with aliases ("GEP SMART cited"), and which term
+  won could differ between two builds. The brand's own name leads now and
+  `ClientProfile.brand_terms()` orders equal-length terms.
+- (cycle 0033) The Crawler logs page linked to `/actions?type=…`, which the
+  Actions page ignored. The Actions page now opens the group the link names.
+- (cycle 0033) Platform order and colour were written out three times on the
+  Python side (fact sheet, PDF charts, workbook charts). One table now:
+  `src/core/platform_style.py`, held to the app's by a test.
+- (cycle 0033) The UI had charts on the Atlas only (ADR 0015). Every report
+  page now opens on a dashboard built from the payload it already loads
+  (ADR 0036).
 - (cycle 0032) The research workbook read `prompts.search_volume` and summed a
   shared keyword once per prompt, so it could not show a figure kept in
   `keyword_volumes`. `scripts/research.py` now resolves each prompt through

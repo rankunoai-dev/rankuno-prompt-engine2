@@ -217,6 +217,25 @@ def test_atlas_data_is_served_live_from_the_store(client):
     assert client.get("/reports/prompt-atlas-data.json?lob=other").json()["prompts"] == []
 
 
+def test_atlas_data_for_one_lob_names_only_that_clients_domains(client):
+    ours = {**CLIENT, "lob": "Procurement", "domains": ["gep.com"]}
+    theirs = {
+        **CLIENT,
+        "lob": "Copiers",
+        "domains": ["flynns.com"],
+        "competitor_domains": ["xerox.com"],
+    }
+    client.post("/api/projects", json={"name": "GEP", "client": ours})
+    client.post("/api/projects", json={"name": "Flynn's", "client": theirs})
+    everything = client.get("/reports/prompt-atlas-data.json").json()["meta"]
+    assert everything["domains"] == ["flynns.com", "gep.com"]
+    one = client.get("/reports/prompt-atlas-data.json?lob=Copiers").json()["meta"]
+    assert one["domains"] == ["flynns.com"]
+    assert one["competitor_domains"] == ["xerox.com"]
+    unknown = client.get("/reports/prompt-atlas-data.json?lob=other").json()["meta"]
+    assert unknown["domains"] == [] and unknown["competitor_domains"] == []
+
+
 def test_create_app_builds_its_own_job_manager(store, db, settings):
     runner = ProjectRunner(store, db, settings=settings, pipeline=FakePipeline(db=db))
     with TestClient(create_app(store, db, runner)) as tc:

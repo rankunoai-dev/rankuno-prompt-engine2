@@ -13,9 +13,12 @@ import { qk, useAtlas, usePositions, useProjects, usePrompts } from "@/api/queri
 import { ENGINE_LABEL } from "@/app/theme";
 import { TrendLine } from "@/components/charts/Charts";
 import { EngineDot } from "@/components/EngineTag";
+import { orderEngines } from "@/components/viz";
 import { AtlasIndex } from "@/lib/atlas";
+import { promptBand, runFrame, windowFrame } from "@/lib/trendCharts";
 import { consolidatedSeries, perRunSeries, type TrendMetric, type TrendSeries } from "@/lib/trends";
 import { useUiStore } from "@/store/ui";
+import { TrendCharts } from "./TrendCharts";
 
 type Basis = "run" | "consolidated";
 type MetricChoice = TrendMetric | "both";
@@ -58,17 +61,36 @@ export function TrendsPage() {
         return tracked.size ? tracked : null;
     }, [prompts, promptId]);
 
+    const index = useMemo(() => (atlas ? new AtlasIndex(atlas) : null), [atlas]);
     const series = useMemo<TrendSeries | null>(() => {
         if (!project) return null;
         if (basis === "run") {
-            if (!atlas) return null;
-            return perRunSeries(new AtlasIndex(atlas), promptIds, engines);
+            if (!index) return null;
+            return perRunSeries(index, promptIds, engines);
         }
         const views = consolidationQueries
             .map((q) => q.data)
             .filter((v): v is PositionsView => !!v);
         return consolidatedSeries(views, promptIds, engines);
-    }, [project, basis, atlas, promptIds, engines, consolidationQueries]);
+    }, [project, basis, index, promptIds, engines, consolidationQueries]);
+    // The dashboard below the rate charts, on the same x axis and prompts.
+    const charts = useMemo(() => {
+        if (!project) return null;
+        const ordered = orderEngines(engines);
+        const bandMetric: TrendMetric = metric === "mention" ? "mention" : "citation";
+        if (basis === "run") {
+            if (!index) return null;
+            return { engines: ordered, frame: runFrame(index, promptIds, ordered), band: null };
+        }
+        const views = consolidationQueries
+            .map((q) => q.data)
+            .filter((v): v is PositionsView => !!v);
+        return {
+            engines: ordered,
+            frame: windowFrame(views, promptIds, ordered),
+            band: promptId === "all" ? null : promptBand(views, promptId, ordered, bandMetric),
+        };
+    }, [project, basis, index, promptIds, promptId, metric, engines, consolidationQueries]);
 
     const consolidatedLoading =
         basis === "consolidated" && consolidationQueries.some((q) => q.isLoading);
@@ -218,6 +240,18 @@ export function TrendsPage() {
                                         .join(" · ")}
                                 </Typography.Text>
                             </Col>
+                            {charts && (
+                                <Col span={24}>
+                                    <TrendCharts
+                                        basis={basis}
+                                        engines={charts.engines}
+                                        frame={charts.frame}
+                                        band={charts.band}
+                                        single={promptId !== "all"}
+                                        metric={metric === "mention" ? "mention" : "citation"}
+                                    />
+                                </Col>
+                            )}
                         </Row>
                     )}
                     {basis === "run" && points === 0 && (

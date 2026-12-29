@@ -1,5 +1,9 @@
 # ADR 0015 — React analyst front end in `ui/`, served by the control plane
 
+**Superseded in part**: the chart rule in decision 1 ("`@ant-design/plots`
+for the Atlas charts only") by ADR 0036 (2026-12-28), which puts a dashboard
+on every report page, drawn with the kit in `ui/src/components/viz/`.
+
 **Status**: Accepted (2026-09-17). Operator request: the analyst UI specified in
 `docs/UI_BUILD_BRIEF.md` and `docs/UI_SESSION_PROMPT.md`, replacing the two
 hand-written pages (`control_plane/static/index.html`, `docs/prompt-atlas.html`).

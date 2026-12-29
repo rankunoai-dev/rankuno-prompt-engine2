@@ -1,5 +1,7 @@
 /**
- * Layer 1: where do we stand, what changed, what do we do now. Nothing else.
+ * Layer 1: where do we stand, what changed, what do we do now. The dashboard
+ * row draws the same payloads as charts (ADR 0036); nothing here is a second
+ * source of numbers.
  */
 import {
     Alert,
@@ -28,6 +30,7 @@ import { ExactPages, fromInventory } from "@/components/ExactPages";
 import { SentimentStrip } from "@/components/SentimentStrip";
 import { pagesForEngine } from "@/lib/pages";
 import { useLenis } from "@/lib/useLenis";
+import { OverviewCharts } from "./overview/OverviewCharts";
 
 const CHANGE_LABEL: Record<string, string> = {
     flip_up: "Now cited",
@@ -87,6 +90,8 @@ export function OverviewPage() {
                     )}
                 </Row>
             </section>
+
+            <OverviewCharts project={project} insights={insights} positions={positions} />
 
             {insights.health.length > 0 && <SentimentStrip insights={insights} />}
 

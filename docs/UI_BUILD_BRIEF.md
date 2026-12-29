@@ -1,5 +1,11 @@
 # RankUno Prompt Engine — Analyst UI build brief
 
+> **Amended 2026-12-28 (ADR 0036).** The chart rule in this brief ("not a
+> chart wall", "the few charts allowed", "Charts allowed here only", "three
+> charts only") no longer holds. Every report page now opens on a dashboard
+> drawn with the kit in `ui/src/components/viz/`; the rules a chart must keep
+> are in ADR 0036. The rest of the brief stands.
+
 Written for: the Claude Code session that will build the React front end, and
 the backend session that will add the insight endpoints it depends on. Read
 this whole file before writing code. It states what exists, what is decided,

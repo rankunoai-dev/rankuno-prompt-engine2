@@ -364,6 +364,16 @@ def test_a_workbook_is_generated_and_every_format_downloads(client, captured):
     assert excel.status_code == 200
     assert excel.content[:2] == b"PK", "an .xlsx is a ZIP"
     assert "spreadsheetml" in excel.headers["content-type"]
+    # The file is headed with the brand's own name, not with its longest alias
+    # (this project's alias, "GEP SMART", is longer than "Manulife").
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    summary = load_workbook(BytesIO(excel.content))["Summary"]
+    printed = " ".join(str(c.value) for row in summary.iter_rows() for c in row if c.value)
+    assert "Manulife cited" in printed
+    assert "GEP SMART" not in printed
 
     sheet = client.get(base, params={"format": "csv"})
     assert sheet.status_code == 200

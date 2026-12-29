@@ -85,6 +85,11 @@ export type PositionsView = Complete<Schemas["PositionsView"]>;
 export type CostReport = Complete<Schemas["CostReport"]>;
 export type VendorCost = Complete<Schemas["VendorCost"]>;
 export type RunCost = Complete<Schemas["RunCost"]>;
+export type DayCost = Complete<Schemas["DayCost"]>;
+export type SamplingView = Complete<Schemas["SamplingView"]>;
+export type SamplingDecision = Complete<Schemas["SamplingDecision"]>;
+export type SamplingSummary = Complete<Schemas["SamplingSummary"]>;
+export type SamplingPolicy = "fixed" | "save" | "reallocate";
 export type CostRecommendation = Complete<Schemas["CostRecommendation"]>;
 export type Engine = Schemas["Engine"];
 export type JobState = Schemas["JobState"];
@@ -244,6 +249,12 @@ export const endpoints = {
         http.del(`${p(id)}/prompts/${encodeURIComponent(tid)}`),
 
     results: (id: string, o?: RequestOptions) => http.get<PromptResult[]>(`${p(id)}/results`, o),
+    /** `policy` simulates another sampling policy; omitted, the project's own applies. */
+    sampling: (id: string, policy?: SamplingPolicy | null, o?: RequestOptions) =>
+        http.get<SamplingView>(`${p(id)}/sampling`, {
+            ...o,
+            query: { policy: policy ?? undefined },
+        }),
     run: (id: string, body: RunRequest) => http.post<RunJob>(`${p(id)}/run`, body),
     projectJobs: (id: string, o?: RequestOptions) => http.get<RunJob[]>(`${p(id)}/jobs`, o),
     jobs: (active: boolean, o?: RequestOptions) =>

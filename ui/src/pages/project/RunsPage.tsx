@@ -18,6 +18,7 @@ import { describeRequest, useWatchedJob } from "@/lib/jobs";
 import { useUiStore } from "@/store/ui";
 import { JobProgressCard } from "./runs/JobProgressCard";
 import { ConsolidationPanel } from "./runs/ConsolidationPanel";
+import { RunCharts } from "./runs/RunCharts";
 
 const STATE_COLOR: Record<string, string> = {
     queued: "default",
@@ -223,6 +224,8 @@ export function RunsPage() {
                     ]}
                 />
             </Card>
+
+            <RunCharts runs={runs} />
 
             <Card title="Crawl history">
                 <Table<ProjectRunRecord>

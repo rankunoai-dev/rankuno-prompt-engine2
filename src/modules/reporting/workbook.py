@@ -50,12 +50,26 @@ from typing import Any, Final
 from openpyxl import Workbook
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
+from openpyxl.chart import Reference
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from src.core.domains import registrable_domain, unwrap_redirect
 from src.core.logger import get_logger
 from src.core.stats import wilson_interval
+from src.core.xlsx_charts import (
+    CLIENT,
+    CLIENT_LIGHT,
+    NEUTRAL,
+    RIVAL,
+    THIRD,
+    bar_chart,
+    doughnut_chart,
+    engine_color,
+    engine_rank,
+    whole_percent,
+)
+from src.modules.prompt_tracking.mentions import term_regex
 
 __all__ = [
     "load_judgements",
@@ -459,7 +473,12 @@ def _owned(domain: str, domains: tuple[str, ...]) -> bool:
 def highlight(
     text: str, brand: re.Pattern[str] | None, rival: re.Pattern[str] | None
 ) -> CellRichText | str:
-    """`text` with the brand red and competitors blue, as Excel rich text."""
+    """`text` with the brand red and competitors blue, as Excel rich text.
+
+    A run of whitespace alone joins the highlighted run beside it. openpyxl
+    writes such a run without `xml:space="preserve"`, and Excel then refuses to
+    open the whole file: two names with one space between them were enough.
+    """
     if not text:
         return ""
     clipped = text[:CELL_LIMIT]
@@ -476,12 +495,18 @@ def highlight(
     for start, end, ink in spans:
         if start < cursor:  # overlapping match; the first wins
             continue
-        if start > cursor:
-            rich.append(clipped[cursor:start])
-        rich.append(TextBlock(ink, clipped[start:end]))
+        lead = clipped[cursor:start]
+        if lead.strip():
+            rich.append(lead)
+            lead = ""
+        rich.append(TextBlock(ink, lead + clipped[start:end]))
         cursor = end
-    if cursor < len(clipped):
-        rich.append(clipped[cursor:])
+    tail = clipped[cursor:]
+    if tail.strip():
+        rich.append(tail)
+    elif tail:
+        last = rich.pop()
+        rich.append(TextBlock(last.font, last.text + tail))
     return rich
 
 
@@ -1940,6 +1965,376 @@ def _write_gap_sheet(
     )
 
 
+# -- the dashboard --------------------------------------------------------
+
+DASHBOARD_SHEET: Final = "Dashboard"
+
+#: Rivals a comparison chart draws beside the client. Past this the bars are
+#: too thin to read; the table under the chart still lists every rival.
+DASHBOARD_RIVALS: Final = 8
+
+#: Cited domains the dashboard ranks: the same fifteen the Summary sheet lists.
+TOP_DOMAINS: Final = 15
+
+#: The first row a chart may start on, under the title and the two note lines.
+_DASHBOARD_TOP: Final = 5
+#: Rows one band of charts takes at the default row height, gap included.
+_CHART_BAND: Final = 19
+#: The column the right-hand chart of a band starts in.
+_RIGHT_CHART: Final = "E"
+#: Characters of a wrapped table header that fit on one line of a narrow column.
+_HEADER_LINE: Final = 12
+
+_GAP_COLOR: Final = {
+    GAP_COMPETITORS_WIN: RIVAL,
+    GAP_BOTH: CLIENT_LIGHT,
+    GAP_CLIENT_WINS: CLIENT,
+    GAP_NEITHER: NEUTRAL,
+}
+
+
+def _inert(value: Any) -> Any:
+    """A cell value a spreadsheet will show, never run.
+
+    The dashboard writes names that came out of an answer engine's citations
+    next to charts a client opens first, so a leading `=` is neutralised here.
+    """
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value[:CELL_LIMIT]
+    return value[:CELL_LIMIT] if isinstance(value, str) else value
+
+
+def _reached(rows: list[dict[str, Any]], key: Callable[[dict[str, Any]], bool]) -> tuple[int, int]:
+    """Prompts reached and prompts asked: the count the Summary sheet prints."""
+    prompts = {r["prompt_id"] or r["prompt"] for r in rows}
+    hit = {r["prompt_id"] or r["prompt"] for r in rows if key(r)}
+    return len(hit), len(prompts)
+
+
+def _domain_owner(domain: str, options: WorkbookOptions, brand: str) -> str:
+    """Whose site a cited domain is, in the Summary sheet's own words."""
+    if _owned(domain, options.client_domains):
+        return f"Client ({brand})"
+    if options.competitor_domains and _owned(domain, options.competitor_domains):
+        return "Tracked competitor"
+    if domain in options.media:
+        return "Media / comparison site"
+    return "Third party"
+
+
+def _top_domains(facts: list[dict[str, Any]]) -> list[tuple[str, int]]:
+    """The most cited domains and the answers citing each, as the Summary ranks them."""
+    totals: Counter[str] = Counter()
+    for fact in facts:
+        for domain, count in fact["domains"].items():
+            totals[domain] += count
+    return totals.most_common(TOP_DOMAINS)
+
+
+def _write_dashboard_sheet(  # noqa: PLR0915 - one sheet, top to bottom, like the Summary
+    workbook: Workbook,
+    facts: list[dict[str, Any]],
+    options: WorkbookOptions,
+    buckets: dict[str, int],
+    *,
+    answers: int,
+) -> None:
+    """The Summary sheet, drawn (ADR 0036). It is the first sheet a reader sees.
+
+    Every chart reads cells of this sheet, and every one of those cells holds a
+    figure the Summary sheet prints: prompts reached per platform, the four gap
+    buckets, the most cited domains. Nothing is measured here that is not
+    measured there, so the two sheets cannot disagree, and a percentage is
+    rounded by the same rule before it is written rather than by Excel.
+
+    A figure the project is not configured to count is left blank. Excel draws
+    a blank as no bar; a zero would read as a brand that was looked for and
+    never found. The existing sheets are not touched (ADR 0029): the layout
+    already in client hands stays as it is, with this sheet in front of it.
+    """
+    sheet = workbook.create_sheet(title=DASHBOARD_SHEET, index=0)
+    sheet.sheet_view.showGridLines = False
+    brand = options.brand_terms[0] if options.brand_terms else "Client"
+    rivals = list(options.competitor_names)
+    counts_citations = bool(options.client_domains)
+    counts_mentions = bool(options.brand_terms)
+    counts_rival_citations = bool(options.competitor_domains)
+
+    by_engine: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for fact in facts:
+        by_engine[str(fact["engine"])].append(fact)
+    engines = sorted(by_engine, key=lambda e: (engine_rank(e), e))
+    label = {e: str(by_engine[e][0]["engine_label"]) for e in engines}
+    top = _top_domains(facts)
+
+    bands = 1 + int(bool(rivals)) + int(bool(top))
+    at = _DASHBOARD_TOP + bands * _CHART_BAND + 1
+
+    header_fill = PatternFill("solid", fgColor="1F4E79")
+    head_font = Font(bold=True, color="FFFFFF")
+    section_font = Font(bold=True, size=11, color="1F4E79")
+    note_font = Font(color="595959")
+
+    asked = len({f["prompt_id"] or f["prompt"] for f in facts})
+    sheet.cell(row=1, column=1, value=f"{brand} {options.market} — dashboard").font = Font(
+        bold=True, size=14, color="1F4E79"
+    )
+    sheet.cell(
+        row=2,
+        column=1,
+        value=f"{asked} prompts on {len(engines)} platforms: {len(facts)} prompt x platform "
+        f"pairs, {answers} answers. A prompt counts for a platform when any answer in scope "
+        "cited or mentioned the brand, the count the Summary sheet prints.",
+    ).font = note_font
+    notes = [f"The figures behind each chart are in the tables from row {at}."]
+    if not counts_citations:
+        notes.append("No client domain is configured, so citations of the brand are not counted.")
+    if not counts_mentions:
+        notes.append("No brand term is configured, so mentions of the brand are not counted.")
+    if rivals and not counts_rival_citations:
+        notes.append("No competitor domain is configured, so rival citations are not counted.")
+    sheet.cell(row=3, column=1, value=" ".join(notes)).font = note_font
+
+    def _table(
+        title: str, headers: list[str], rows: list[list[Any]], *, percent: frozenset[int]
+    ) -> tuple[int, int]:
+        """Write one table at `at`; return its header row and its last row."""
+        nonlocal at
+        sheet.cell(row=at, column=1, value=title).font = section_font
+        head = at + 1
+        for index, name in enumerate(headers, start=1):
+            cell = sheet.cell(row=head, column=index, value=_inert(name))
+            cell.font = head_font
+            cell.fill = header_fill
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+        # Tall enough for the longest header, which names a brand and a unit.
+        lines = max(-(-len(str(name)) // _HEADER_LINE) for name in headers[1:])
+        sheet.row_dimensions[head].height = 15 * min(max(lines, 2), 5)
+        for offset, row in enumerate(rows, start=head + 1):
+            for index, value in enumerate(row, start=1):
+                cell = sheet.cell(row=offset, column=index, value=_inert(value))
+                if index in percent:
+                    cell.number_format = "0%"
+        last = head + len(rows)
+        at = last + 2
+        return head, last
+
+    def _column(column: int, head: int, last: int) -> Reference:
+        """A series: its name in the header row, then its values."""
+        return Reference(sheet, min_col=column, min_row=head, max_row=last)
+
+    def _names(head: int, last: int) -> Reference:
+        return Reference(sheet, min_col=1, min_row=head + 1, max_row=last)
+
+    def _place(chart: Any, band: int, *, right: bool = False) -> None:
+        row = _DASHBOARD_TOP + band * _CHART_BAND
+        sheet.add_chart(chart, f"{_RIGHT_CHART if right else 'A'}{row}")
+
+    def _share(
+        rows: list[dict[str, Any]], key: Callable[[dict[str, Any]], bool], *, counted: bool
+    ) -> float | None:
+        return whole_percent(*_reached(rows, key)) if counted else None
+
+    def _cited(r: dict[str, Any]) -> bool:
+        return bool(r["client_cited"] > 0)
+
+    def _named(r: dict[str, Any]) -> bool:
+        return bool(r["client_named"] > 0)
+
+    # -- prompts reached by platform -------------------------------------
+    def _platform_row(name: str, rows: list[dict[str, Any]]) -> list[Any]:
+        cited, prompts = _reached(rows, _cited)
+        named, _ = _reached(rows, _named)
+        return [
+            name,
+            prompts,
+            cited if counts_citations else None,
+            _share(rows, _cited, counted=counts_citations),
+            named if counts_mentions else None,
+            _share(rows, _named, counted=counts_mentions),
+        ]
+
+    head, last = _table(
+        "Prompts reached, by platform",
+        [
+            "Platform",
+            "Prompts",
+            f"{brand} cited (prompts)",
+            f"{brand} cited (% of prompts)",
+            f"{brand} mentioned (prompts)",
+            f"{brand} mentioned (% of prompts)",
+        ],
+        [
+            *[_platform_row(label[e], by_engine[e]) for e in engines],
+            _platform_row(f"Overall (all {len(engines)} platforms)", facts),
+        ],
+        percent=frozenset({4, 6}),
+    )
+    platforms_end = last - 1  # the Overall row is in the table and not in the chart
+    reach = []
+    if counts_citations:
+        reach.append((_column(4, head, platforms_end), CLIENT))
+    if counts_mentions:
+        reach.append((_column(6, head, platforms_end), CLIENT_LIGHT))
+    if reach:
+        _place(
+            bar_chart(
+                title=f"Prompts where {brand} is cited or mentioned, by platform",
+                categories=_names(head, platforms_end),
+                series=reach,
+                percent=True,
+                labels=True,
+            ),
+            0,
+        )
+
+    # -- the four gap buckets --------------------------------------------
+    head, last = _table(
+        f"Gap breakdown ({len(facts)} prompt x platform pairs)",
+        ["Gap category", "Pairs", "Share of pairs"],
+        [
+            [name, buckets.get(name, 0), whole_percent(buckets.get(name, 0), len(facts))]
+            for name in GAP_ORDER
+        ],
+        percent=frozenset({3}),
+    )
+    # Every pair is in exactly one bucket, so the four parts are one whole.
+    _place(
+        doughnut_chart(
+            title=f"Who appears in each prompt x platform pair ({len(facts)} pairs)",
+            categories=_names(head, last),
+            values=_column(2, head, last),
+            colors=[_GAP_COLOR[name] for name in GAP_ORDER],
+        ),
+        0,
+        right=True,
+    )
+
+    # -- the brand against each rival ------------------------------------
+    band = 1
+    if rivals:
+
+        def _rival_named(rival: str) -> Callable[[dict[str, Any]], bool]:
+            return lambda r: rival in r["rivals_named"]
+
+        def _rival_cited(rival: str) -> Callable[[dict[str, Any]], bool]:
+            return lambda r: rival in r["rivals_cited"]
+
+        # Most mentioned first, so the chart's cut keeps the rivals that matter.
+        ranked = sorted(rivals, key=lambda n: -_reached(facts, _rival_named(n))[0])
+        shown = min(len(ranked), DASHBOARD_RIVALS)
+        cut = (
+            f": {brand} and the {shown} rivals mentioned most"
+            if len(ranked) > DASHBOARD_RIVALS
+            else ""
+        )
+
+        def _brand_rows(
+            client: Callable[[dict[str, Any]], bool],
+            rival: Callable[[str], Callable[[dict[str, Any]], bool]],
+            *,
+            client_counted: bool,
+        ) -> list[list[Any]]:
+            def _across(key: Callable[[dict[str, Any]], bool], *, counted: bool) -> list[Any]:
+                return [
+                    *[_share(by_engine[e], key, counted=counted) for e in engines],
+                    _share(facts, key, counted=counted),
+                ]
+
+            return [
+                [brand, *_across(client, counted=client_counted)],
+                *[[name, *_across(rival(name), counted=True)] for name in ranked],
+            ]
+
+        brand_headers = ["Brand", *[label[e] for e in engines], "Overall"]
+        shares = frozenset(range(2, len(engines) + 3))
+        comparisons = [
+            (
+                "mentioned",
+                _brand_rows(_named, _rival_named, client_counted=counts_mentions),
+                True,
+            ),
+            (
+                "cited",
+                _brand_rows(_cited, _rival_cited, client_counted=counts_citations),
+                counts_rival_citations,
+            ),
+        ]
+        slot = 0
+        for verb, rows, counted in comparisons:
+            if not counted:
+                continue
+            head, last = _table(
+                f"Prompts where each brand is {verb}, by platform (% of prompts)",
+                brand_headers,
+                rows,
+                percent=shares,
+            )
+            drawn_to = head + 1 + shown
+            _place(
+                bar_chart(
+                    title=f"Prompts where each brand is {verb}, by platform{cut}",
+                    categories=_names(head, drawn_to),
+                    series=[
+                        (_column(2 + i, head, drawn_to), engine_color(e))
+                        for i, e in enumerate(engines)
+                    ],
+                    percent=True,
+                ),
+                band,
+                right=slot == 1,
+            )
+            slot += 1
+        band += 1
+
+    # -- the most cited domains ------------------------------------------
+    if top:
+        owners = [
+            (f"Client ({brand})", CLIENT),
+            ("Tracked competitor", RIVAL),
+            ("Media / comparison site", THIRD),
+            ("Third party", NEUTRAL),
+        ]
+        owned = [(domain, count, _domain_owner(domain, options, brand)) for domain, count in top]
+        present = [(name, color) for name, color in owners if any(o == name for _, _, o in owned)]
+        head, last = _table(
+            f"Top cited domains (across {answers} answers)",
+            ["Domain", "Answers citing", "Owner", *[name for name, _ in present]],
+            [
+                [domain, count, owner, *[count if owner == name else None for name, _ in present]]
+                for domain, count, owner in owned
+            ],
+            percent=frozenset(),
+        )
+        _place(
+            bar_chart(
+                title=f"Most cited domains: answers citing each, of {answers} answers",
+                categories=_names(head, last),
+                series=[
+                    (_column(4 + i, head, last), color) for i, (_, color) in enumerate(present)
+                ],
+                horizontal=True,
+                one_bar_per_category=True,
+                labels=True,
+                largest=max(count for _, count in top),
+                width=24.0,
+                height=9.5,
+            ),
+            band,
+        )
+
+    sheet.column_dimensions["A"].width = 36
+    # Wide enough for the widest table and for both charts of a band.
+    for index in range(2, max(len(engines) + 2, 12) + 1):
+        sheet.column_dimensions[get_column_letter(index)].width = 14
+    # The owner of a cited domain is a phrase, not a figure.
+    sheet.column_dimensions["C"].width = 24
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+
+
 def build_workbook(
     conn: sqlite3.Connection,
     lob: str,
@@ -1995,6 +2390,8 @@ def build_workbook(
     if options.include_summary:
         _step(40, "Building the summary")
         buckets = _write_summary_sheet(workbook, facts, options, answers=answers)
+        _step(45, "Drawing the dashboard")
+        _write_dashboard_sheet(workbook, facts, options, buckets, answers=answers)
     if options.include_gap_analysis:
         _step(55, "Building the gap analysis")
         _write_gap_sheet(

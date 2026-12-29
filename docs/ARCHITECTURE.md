@@ -36,6 +36,8 @@ that imports everything.
 | `url_safety.py` | `UrlSafetyPolicy.validate()` → `SafeUrl` with resolved IPs (SSRF guard) |
 | `robots.py` | `RobotsRules` over stdlib `RobotFileParser`; fail-closed when unavailable |
 | `domains.py` | `normalize_domain`, `registrable_domain`, `domain_matches` |
+| `platform_style.py` | The one table of platform order and colour for everything Python draws; held to the app's `ENGINE_ORDER` and `ENGINE_COLOR` by a test (ADR 0036) |
+| `xlsx_charts.py` | Native Excel charts for the workbooks (openpyxl): `bar_chart`, `doughnut_chart`, role colours |
 
 ### integrations (all subclass `BaseAPIClient`)
 
@@ -485,6 +487,24 @@ scripts/enrich.py volumes|traffic --approve-spend ─▶ enrichment.service ─�
 **No figure is invented.** A volume nobody fetched is a dash, one the vendor
 does not have is "no data", and neither is drawn as zero. AI-adjusted volume
 and audience are labelled as models on the page, with the source of the ratios.
+
+### Charts and dashboards (ADR 0036)
+
+One rule set, three media. A chart never shows an unmeasured value as zero,
+draws a rate with the 95% range stored beside it and never works one out,
+keeps one axis, and uses a donut only for a handful of parts that add up to a
+whole. A platform has one colour and one place in the order everywhere.
+
+| Where | What draws | Reads |
+| :-- | :-- | :-- |
+| The app | `ui/src/components/viz/` (HTML and SVG React components, each in a `ChartCard` with a table view); a `…Charts.tsx` section per page, its counting in `ui/src/lib/*Charts.ts` | The payload the page already loads |
+| Executive PDF | `reporting/pdf_charts.py` (ReportLab shapes), six charts | `FactSheet` only: `citation_overlap`, `pair_states`, `trend` and the per-platform facts |
+| Workbooks | `core/xlsx_charts.py` (Excel's own charts); a "Dashboard" first sheet in the data and research workbooks | Cells on the Dashboard sheet, copied from the figures the other sheets print |
+
+The kit's colours are CSS variables scoped to the class `pe-viz`, which
+`ChartCard` sets. A chart used outside a card needs that class on a parent.
+The three older Atlas charts (`ui/src/components/charts/`) are still
+`@ant-design/plots` canvases.
 
 ### Prompt file import (ADR 0031) — `src/modules/control_plane/prompt_files.py`
 

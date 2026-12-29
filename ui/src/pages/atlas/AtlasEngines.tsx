@@ -5,7 +5,7 @@ import { pct } from "@/app/format";
 import { ENGINE_LABEL, ENGINE_SHORT } from "@/app/theme";
 import { DomainBars, RateHistogram } from "@/components/charts/Charts";
 import { EngineDot } from "@/components/EngineTag";
-import { engineScoreboard, rateBands, shareOfVoice, ATLAS_ENGINES } from "@/lib/atlas";
+import { engineScoreboard, rateBands, shareOfVoice } from "@/lib/atlas";
 import { useAtlasState } from "./AtlasContext";
 import { Sparkline } from "./AtlasOverview";
 
@@ -17,11 +17,20 @@ const CALLED: Record<string, string> = {
     PERPLEXITY:
         "Perplexity Agent API, perplexity/sonar, web_search forced · triggered when sources are returned",
     GEMINI: "Gemini generateContent with google_search grounding · triggered when webSearchQueries is non-empty",
+    GOOGLE_AI_MODE:
+        "SerpApi google_ai_mode, its own billed search · triggered when an answer or its sources came back",
+    COPILOT:
+        "Microsoft Copilot Search through api.sh · triggered when an answer or its sources came back",
 };
 
 export function AtlasEngines({ initial }: { initial?: Engine }) {
     const { index, prompts, asOf, openPrompt } = useAtlasState();
-    const [engine, setEngine] = useState<Engine>(initial ?? "PERPLEXITY");
+    const [engine, setEngine] = useState<Engine>(
+        initial ??
+            (index.engines.includes("PERPLEXITY")
+                ? "PERPLEXITY"
+                : (index.engines[0] ?? "PERPLEXITY")),
+    );
     const score = engineScoreboard(index, prompts, [engine], asOf)[0]!;
     const bins = rateBands(index, prompts, engine, asOf);
     const sov = shareOfVoice(index, prompts, [engine], asOf);
@@ -40,7 +49,7 @@ export function AtlasEngines({ initial }: { initial?: Engine }) {
                 aria-label="Engine"
                 value={engine}
                 onChange={(v) => setEngine(v as Engine)}
-                options={ATLAS_ENGINES.map((e) => ({
+                options={index.engines.map((e) => ({
                     value: e,
                     label: (
                         <span>
@@ -50,7 +59,8 @@ export function AtlasEngines({ initial }: { initial?: Engine }) {
                 }))}
             />
             <Typography.Text type="secondary">
-                {ENGINE_LABEL[engine]}: {CALLED[engine]}
+                {ENGINE_LABEL[engine]}
+                {CALLED[engine] ? `: ${CALLED[engine]}` : ""}
             </Typography.Text>
             <Row gutter={[12, 12]}>
                 {[

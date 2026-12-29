@@ -7,8 +7,9 @@ import io
 from pypdf import PdfReader
 
 from src.core.branding import Brand, contrasting_ink
+from src.core.config import Settings
 from src.modules.reporting.facts import build_fact_sheet
-from src.modules.reporting.narrative import template_narrative
+from src.modules.reporting.narrative import compose, model_payload, template_narrative
 from src.modules.reporting.pdf import cover_title, render
 
 
@@ -135,3 +136,53 @@ def test_engine_text_cannot_inject_layout_markup(project, insights, positions, p
     insights.sentiment[0].worst[0].text = "<para><b>injected</b> & unbalanced"
     data, _ = _render(project, insights, positions, previous_positions)
     assert "injected" in _text(data)  # rendered as text, not interpreted
+
+
+def test_an_unmeasured_report_never_prints_a_zero_rate(project, insights, positions):
+    bare_positions = positions.model_copy(
+        update={"positions": [], "consolidation": None, "history": []}, deep=True
+    )
+    bare_insights = insights.model_copy(
+        update={
+            "health": [],
+            "basis": insights.basis.model_copy(
+                update={"consolidation_id": None, "computed_from": "none"}
+            ),
+        },
+        deep=True,
+    )
+    facts = build_fact_sheet(project, bare_insights, bare_positions, brand=project.brand)
+
+    class NeverCalled:
+        def classify(self, **_: object) -> None:
+            raise AssertionError("paid for a narrative with nothing measured")
+
+    settings = Settings(_env_file=None, anthropic_api_key="k", report_max_spend_usd=1.0)
+    narrative = compose(facts, client=NeverCalled(), settings=settings)
+    data, _ = render(facts, narrative, project.brand, title="t")
+    text = " ".join(_text(data).split())
+
+    assert "Not measured" in text
+    assert "citation rate not measured yet" in text
+    assert "in 0% of" not in text
+
+
+def test_a_platform_with_no_answer_is_not_called_invisible(
+    project, insights, positions, previous_positions
+):
+    facts = build_fact_sheet(
+        project, insights, positions, brand=project.brand, previous_positions=previous_positions
+    )
+    silent = facts.engines[0].model_copy(
+        update={"samples": 0, "cited_rate": 0.0, "mention_rate": 0.0, "verdict": "invisible"}
+    )
+    facts = facts.model_copy(update={"engines": [silent, *facts.engines[1:]]})
+
+    narrative = template_narrative(facts)
+    said = " ".join([narrative.summary, *narrative.wins, *narrative.risks])
+    platform = model_payload(facts)["platforms"][0]
+    data, _ = render(facts, narrative, project.brand, title="t")
+
+    assert silent.label not in said
+    assert (platform["verdict"], platform["cited_pct"]) == ("not measured", None)
+    assert "not measured" in _text(data)

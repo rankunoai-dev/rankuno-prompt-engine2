@@ -109,7 +109,9 @@ def model_payload(facts: FactSheet) -> dict[str, Any]:
             {
                 "name": kpi.label,
                 "value_pct": _pct(kpi.value) if kpi.unit == "percent" else None,
-                "value_count": int(kpi.value) if kpi.unit == "count" else None,
+                "value_count": (
+                    int(kpi.value) if kpi.unit == "count" and kpi.value is not None else None
+                ),
                 "previous_pct": _pct(kpi.previous) if kpi.unit == "percent" else None,
                 "change_points": (
                     None if kpi.delta is None or kpi.unit != "percent" else round(kpi.delta * 100)
@@ -120,9 +122,9 @@ def model_payload(facts: FactSheet) -> dict[str, Any]:
         "platforms": [
             {
                 "name": engine.label,
-                "verdict": engine.verdict,
-                "cited_pct": _pct(engine.cited_rate),
-                "mentioned_pct": _pct(engine.mention_rate),
+                "verdict": engine.verdict if engine.samples else "not measured",
+                "cited_pct": _pct(engine.cited_rate) if engine.samples else None,
+                "mentioned_pct": _pct(engine.mention_rate) if engine.samples else None,
                 "change_points": (
                     None
                     if engine.delta_cited_rate is None
@@ -242,10 +244,38 @@ def _percent(value: float) -> str:
     return f"{round(value * 100)}%"
 
 
+def _unmeasured_narrative(facts: FactSheet) -> Narrative:
+    """What to say when the window holds no answer to take a rate from."""
+    if facts.window.consolidation_id is None:
+        summary = (
+            f"No results have been consolidated yet for {facts.client_brand} in "
+            f"{facts.locale_label}, so its citation and mention rates are not measured. "
+            "That is different from a rate of zero."
+        )
+        steps = ["Consolidate the crawls, then generate this report again."]
+    else:
+        summary = (
+            f"No platform returned a usable answer in this window for {facts.client_brand}, so "
+            "its citation and mention rates are not measured. That is different from a rate of "
+            "zero."
+        )
+        steps = ["Run a new crawl and consolidate it, then generate this report again."]
+    if any(engine.samples for engine in facts.engines):
+        summary += " Platform figures in this report come from the latest crawl alone."
+    return Narrative(
+        headline=f"{facts.client_brand[:80]}: citation rate not measured yet",
+        summary=summary,
+        next_steps=steps,
+        source=NarrativeSource.TEMPLATE,
+    )
+
+
 def template_narrative(facts: FactSheet) -> Narrative:
     """Deterministic prose from the same facts. Never wrong, never lyrical."""
+    if facts.headline_rate is None:
+        return _unmeasured_narrative(facts)
     cited = next((k for k in facts.kpis if k.key == "citation_rate"), None)
-    rate = _percent(cited.value) if cited else "0%"
+    rate = _percent(facts.headline_rate)
     direction = ""
     if cited and cited.delta is not None:
         points = round(abs(cited.delta) * 100)
@@ -254,8 +284,10 @@ def template_narrative(facts: FactSheet) -> Narrative:
         else:
             way = "up" if cited.delta > 0 else "down"
             direction = f", {way} {points} points on the previous window"
-    strongest = max(facts.engines, key=lambda e: e.cited_rate, default=None)
-    weakest = min(facts.engines, key=lambda e: e.cited_rate, default=None)
+    # A platform that returned no answer is neither the weakest nor invisible.
+    measured = [engine for engine in facts.engines if engine.samples]
+    strongest = max(measured, key=lambda e: e.cited_rate, default=None)
+    weakest = min(measured, key=lambda e: e.cited_rate, default=None)
     summary = (
         f"Across {facts.window.prompts} tracked prompt(s) and {facts.window.samples} sampled "
         f"answer(s), {facts.client_brand} was cited in {rate} of answers{direction}. "
@@ -273,7 +305,7 @@ def template_narrative(facts: FactSheet) -> Narrative:
         )
     wins = [
         f"{engine.label}: cited in {_percent(engine.cited_rate)} of answers."
-        for engine in sorted(facts.engines, key=lambda e: e.cited_rate, reverse=True)[:3]
+        for engine in sorted(measured, key=lambda e: e.cited_rate, reverse=True)[:3]
         if engine.cited_rate > 0
     ]
     risks = [
@@ -282,7 +314,7 @@ def template_narrative(facts: FactSheet) -> Narrative:
             + (f", losing to {engine.losing_to}" if engine.losing_to else "")
             + "."
         )
-        for engine in facts.engines
+        for engine in measured
         if engine.verdict in {"invisible", "losing"}
     ][:3]
     if not risks and facts.changes:
@@ -312,6 +344,8 @@ def compose(
     active = settings or get_settings()
     fallback = template_narrative(facts)
     if not enabled or active.report_max_spend_usd <= 0:
+        return fallback
+    if facts.headline_rate is None:  # nothing to write about, so nothing to pay for
         return fallback
     # The key decides whether the model is used; an injected client only replaces
     # the real one. Either key serves: Anthropic's directly, or OpenRouter's (ADR 0026).

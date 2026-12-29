@@ -37,6 +37,7 @@ import { useCrawlerLogs, useDeleteCrawlerImport } from "@/api/queries";
 import { ENGINE_LABEL } from "@/app/theme";
 import { fmtDate, fmtDateTime, num, relative } from "@/app/format";
 import { MATCH_TAG, PURPOSE, pagePath, sortFunnel } from "@/lib/crawlerLog";
+import { CrawlerCharts } from "./crawlers/CrawlerCharts";
 import { CrawlerImportCard } from "./crawlers/CrawlerImportCard";
 
 const WINDOWS = [7, 30, 90, 400];
@@ -179,36 +180,6 @@ function ByBot({ rows }: { rows: BotSummary[] }) {
                     },
                 ]}
             />
-        </Card>
-    );
-}
-
-/** Daily volume with uncovered days drawn as gaps, never as zero. */
-function DailyStrip({ days }: { days: CrawlerLogView["daily"] }) {
-    const peak = Math.max(1, ...days.map((d) => d.hits));
-    return (
-        <Card title="Fetches per day" size="small">
-            <div className="pe-crawler-strip" data-testid="daily-strip">
-                {days.map((day) => {
-                    const height = day.covered ? Math.max(3, (day.hits / peak) * 100) : 100;
-                    const title = day.covered
-                        ? `${fmtDate(day.day)}: ${num(day.hits)} fetch(es)`
-                        : `${fmtDate(day.day)}: no log covers this day`;
-                    return (
-                        <Tooltip key={day.day} title={title}>
-                            <div
-                                data-covered={day.covered ? "yes" : "no"}
-                                aria-label={title}
-                                className={day.covered ? "pe-crawler-bar" : "pe-crawler-gap"}
-                                style={{ height: `${height}%` }}
-                            />
-                        </Tooltip>
-                    );
-                })}
-            </div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Hatched columns are days no uploaded log covers — not days without crawlers.
-            </Typography.Text>
         </Card>
     );
 }
@@ -646,8 +617,8 @@ export function CrawlerLogsPage() {
                             description="A crawler that does not identify itself still resolves to its vendor's published addresses. Counted per vendor and per day, never per address."
                         />
                     )}
+                    <CrawlerCharts view={data} />
                     <ByBot rows={data.by_bot} />
-                    <DailyStrip days={data.daily} />
                     <NeverCited rows={data.fetched_not_cited} project={project} />
                     <Funnel view={data} project={project} />
                     <Imports rows={data.imports} projectId={project.id} anchor={setImportsAnchor} />

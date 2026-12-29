@@ -2,27 +2,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Collapse, Empty, Select, Skeleton, Tag, Tooltip } from "antd";
 import { AnimatePresence } from "framer-motion";
-import { useLocation, useOutletContext } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import type { ActionCard, Project } from "@/api/endpoints";
 import { useInsights } from "@/api/queries";
 import { ACTION_TYPE_HELP, ACTION_TYPE_LABEL, ActionCardView } from "@/components/ActionCardView";
 import { ENGINE_LABEL } from "@/app/theme";
+import { ActionCharts } from "./actions/ActionCharts";
 
 export function ActionsPage() {
     const { project } = useOutletContext<{ project: Project }>();
     const { data: insights, isLoading, error } = useInsights(project.id);
     const location = useLocation();
+    const navigate = useNavigate();
     const [platform, setPlatform] = useState<string | null>(null);
     const [subtopic, setSubtopic] = useState<string | null>(null);
     const [status, setStatus] = useState<"open" | "done" | null>(null);
     const [outcome, setOutcome] = useState<string | null>(null);
 
-    // Deep link: /actions#<action id> scrolls to that card once loaded.
+    // Deep links: /actions#<action id> scrolls to that card once loaded, and
+    // /actions?type=<action type> opens that group (the Crawler logs page
+    // links here that way).
+    const linkedType = new URLSearchParams(location.search).get("type");
     useEffect(() => {
-        if (!insights || !location.hash) return;
-        const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-        el?.scrollIntoView({ block: "center" });
-    }, [insights, location.hash]);
+        if (!insights) return;
+        if (location.hash) {
+            const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+            el?.scrollIntoView({ block: "center" });
+        } else if (linkedType) {
+            const group = [...document.querySelectorAll<HTMLElement>("[data-group]")].find(
+                (el) => el.dataset.group === linkedType,
+            );
+            group?.scrollIntoView({ block: "start" });
+        }
+        // location.key: choosing the same card twice scrolls to it again.
+    }, [insights, location.hash, location.key, linkedType]);
 
     const actions = useMemo(() => insights?.actions ?? [], [insights]);
     const subtopics = useMemo(() => [...new Set(actions.map((a) => a.subtopic))].sort(), [actions]);
@@ -170,26 +183,38 @@ export function ActionsPage() {
                 </div>
             </div>
 
+            <ActionCharts
+                actions={actions}
+                onOpen={(id) => navigate({ hash: `#${id}` }, { replace: true })}
+            />
+
             {!shown.length && <Empty description="No action matches these filters." />}
 
-            {[...openByType.entries()].map(([type, list]) => (
-                <Collapse
-                    key={type}
-                    ghost
-                    className="pe-actions-group"
-                    // Closed by default: the group headers are the summary. A deep link
-                    // to a card opens only the group that holds it.
-                    defaultActiveKey={list.some((a) => location.hash === `#${a.id}`) ? [type] : []}
-                    items={[
-                        group(
-                            type,
-                            `${ACTION_TYPE_LABEL[type] ?? type} (${list.length})`,
-                            ACTION_TYPE_HELP[type],
-                            list,
-                        ),
-                    ]}
-                />
-            ))}
+            {[...openByType.entries()].map(([type, list]) => {
+                const linked =
+                    type === linkedType || list.some((a) => location.hash === `#${a.id}`);
+                return (
+                    <Collapse
+                        // The key changes when a link points into the group, which
+                        // remounts it open: a card chosen from the chart is shown.
+                        key={linked ? `${type}:linked` : type}
+                        ghost
+                        className="pe-actions-group"
+                        data-group={type}
+                        // Closed by default: the group headers are the summary. A deep link
+                        // to a card, or to the group, opens only that group.
+                        defaultActiveKey={linked ? [type] : []}
+                        items={[
+                            group(
+                                type,
+                                `${ACTION_TYPE_LABEL[type] ?? type} (${list.length})`,
+                                ACTION_TYPE_HELP[type],
+                                list,
+                            ),
+                        ]}
+                    />
+                );
+            })}
 
             {(status === null || status === "done") && done.length > 0 && (
                 <Collapse

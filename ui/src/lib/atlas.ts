@@ -8,10 +8,17 @@
  */
 import type { AtlasDataset, AtlasPrompt, AtlasRun, AtlasSnapshot, Engine } from "@/api/endpoints";
 
+/**
+ * Every platform the tracker can crawl, in the order the product lists them.
+ * The Atlas shows the ones a dataset actually holds (`AtlasIndex.engines`); a
+ * fixed list of four used to hide AI Mode and Copilot answers (ADR 0036).
+ */
 export const ATLAS_ENGINES: Engine[] = [
     "GOOGLE_AI_OVERVIEW",
     "CHATGPT_SEARCH",
     "PERPLEXITY",
+    "COPILOT",
+    "GOOGLE_AI_MODE",
     "GEMINI",
 ];
 export const STAGES = ["AWARENESS", "CONSIDERATION", "DECISION", "POST_PURCHASE"];
@@ -64,6 +71,8 @@ export const median = (xs: number[]): number | null => {
 export class AtlasIndex {
     readonly runs: AtlasRun[];
     readonly prompts: AtlasPrompt[];
+    /** The platforms with at least one snapshot in this dataset, in product order. */
+    readonly engines: Engine[];
     private readonly history = new Map<string, AtlasSnapshot[]>();
     readonly promptById = new Map<string, AtlasPrompt>();
     readonly runById = new Map<string, AtlasRun>();
@@ -76,12 +85,19 @@ export class AtlasIndex {
         const snaps = [...data.snapshots].sort((a, b) =>
             a.captured_at.localeCompare(b.captured_at),
         );
+        const seen = new Set<Engine>();
         for (const s of snaps) {
             const k = `${s.prompt_id}|${s.engine}`;
             const list = this.history.get(k) ?? [];
             list.push(s);
             this.history.set(k, list);
+            seen.add(s.engine);
         }
+        const rank = (e: Engine) => {
+            const i = ATLAS_ENGINES.indexOf(e);
+            return i < 0 ? ATLAS_ENGINES.length : i;
+        };
+        this.engines = [...seen].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     }
 
     historyFor(promptId: string, engine: Engine, asOf?: string | null): AtlasSnapshot[] {

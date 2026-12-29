@@ -16,6 +16,7 @@ import { useInsights, usePositions, useResults } from "@/api/queries";
 import { relative } from "@/app/format";
 import { EngineTag } from "@/components/EngineTag";
 import { VerdictTag } from "@/components/VerdictTag";
+import { MiniBars, engineColor, engineName, orderEngines } from "@/components/viz";
 import { summariseDue } from "@/lib/due";
 
 interface Props {
@@ -37,6 +38,10 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
     const health = insights?.health ?? [];
     const winning = health.filter((h) => h.verdict === "winning").length;
     const losing = health.filter((h) => h.verdict === "losing");
+    // One small column per platform that has answers; no answers, no column.
+    const measured = orderEngines(health.filter((h) => h.samples > 0).map((h) => h.engine)).map(
+        (e) => health.find((h) => h.engine === e)!,
+    );
     const overall = !health.length
         ? null
         : winning === health.length
@@ -158,6 +163,24 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
             </div>
 
             <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                {measured.length > 0 && (
+                    <div
+                        data-testid="card-rates"
+                        style={{ display: "flex", alignItems: "flex-end", gap: 8 }}
+                    >
+                        <MiniBars
+                            items={measured.map((h) => ({
+                                key: h.engine,
+                                label: engineName(h.engine),
+                                value: h.cited_rate,
+                                color: engineColor(h.engine),
+                            }))}
+                        />
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                            cited rate by platform
+                        </Typography.Text>
+                    </div>
+                )}
                 {insightsLoading ? (
                     <Skeleton active paragraph={{ rows: 1 }} title={false} />
                 ) : overall ? (

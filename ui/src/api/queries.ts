@@ -19,6 +19,7 @@ import {
     type ReportRequest,
     type WorkbookRequest,
     type RunJob,
+    type SamplingPolicy,
 } from "./endpoints";
 
 export const qk = {
@@ -28,6 +29,8 @@ export const qk = {
     project: (id: string) => ["projects", id] as const,
     prompts: (id: string) => ["projects", id, "prompts"] as const,
     results: (id: string) => ["projects", id, "results"] as const,
+    sampling: (id: string, policy: string | null) =>
+        ["projects", id, "sampling", policy ?? "own"] as const,
     runs: (id: string) => ["projects", id, "runs"] as const,
     crawls: (id: string) => ["projects", id, "crawls"] as const,
     positions: (id: string, cid: string | null) => ["projects", id, "positions", cid] as const,
@@ -114,6 +117,16 @@ export function useResults(id: string | undefined) {
         queryKey: qk.results(id ?? ""),
         queryFn: ({ signal }) => endpoints.results(id!, { signal }),
         enabled: !!id,
+    });
+}
+
+/** Stability of every prompt and platform pair, and the next crawl's call plan. */
+export function useSampling(id: string | undefined, policy: SamplingPolicy | null = null) {
+    return useQuery({
+        queryKey: qk.sampling(id ?? "", policy),
+        queryFn: ({ signal }) => endpoints.sampling(id!, policy, { signal }),
+        enabled: !!id,
+        staleTime: 60_000,
     });
 }
 

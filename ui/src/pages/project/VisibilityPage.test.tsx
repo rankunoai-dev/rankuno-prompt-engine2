@@ -191,4 +191,49 @@ describe("visibility tab", () => {
         ).toBeInTheDocument();
         expect(screen.queryByTestId("tile-Visibility")).not.toBeInTheDocument();
     });
+
+    it("draws the dashboard from the same counts as the tiles", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const charts = await screen.findByTestId("visibility-charts");
+        // 27 named and 15 linked, 3 of them linked without a name, of 60 answers
+        const both = within(charts).getByRole("group", {
+            name: /whether they name the brand in the text, link one of its pages/,
+        });
+        expect(within(both).getByLabelText("Named only: 15 answers (25%)")).toBeInTheDocument();
+        expect(
+            within(both).getByLabelText("Named and Linked: 12 answers (20%)"),
+        ).toBeInTheDocument();
+        expect(within(both).getByLabelText("Linked only: 3 answers (5%)")).toBeInTheDocument();
+        expect(
+            within(charts).getByText(/60 answers\. 30 neither name nor link/),
+        ).toBeInTheDocument();
+        // the three pair states add up to the 18 pairs of the scope line
+        expect(
+            within(charts).getByLabelText("You are present: 10 of 18 pairs (56%)"),
+        ).toBeInTheDocument();
+        expect(
+            within(charts).getByLabelText("A rival is, you are not: 5 of 18 pairs (28%)"),
+        ).toBeInTheDocument();
+        expect(
+            within(charts).getByLabelText("Neither appears: 3 of 18 pairs (17%)"),
+        ).toBeInTheDocument();
+        // a platform's rate carries the band stored with it
+        expect(
+            within(charts).getByLabelText(/^ChatGPT Search, named 63% · likely \d+–\d+%$/),
+        ).toBeInTheDocument();
+        // the same figures are reachable without the drawing
+        const rates = within(charts)
+            .getByText("Named and linked, by platform")
+            .closest(".ant-card") as HTMLElement;
+        fireEvent.click(within(rates).getByRole("button", { name: "Table view" }));
+        expect(rates.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(3);
+    });
+
+    it("draws no dashboard for an empty period", async () => {
+        renderApp(<App />, { route: route(PROJECT_2_ID) });
+
+        await screen.findByText("No stored answer in this period for the platforms chosen.");
+        expect(screen.queryByTestId("visibility-charts")).not.toBeInTheDocument();
+    });
 });

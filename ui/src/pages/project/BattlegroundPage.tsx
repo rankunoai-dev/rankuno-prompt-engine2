@@ -15,6 +15,7 @@ import { buildMatrix, cellFromPosition, cellFromSnapshot, type CellView } from "
 import { useUiStore } from "@/store/ui";
 import { CellBadge } from "./battleground/CellBadge";
 import { InspectionDrawer } from "./battleground/InspectionDrawer";
+import { MatrixCharts } from "./battleground/MatrixCharts";
 
 export function BattlegroundPage() {
     const { project } = useOutletContext<{ project: Project }>();
@@ -216,6 +217,18 @@ export function BattlegroundPage() {
                     showIcon
                     message={`Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls`}
                     description="Cells show the latest single crawl until the first consolidation."
+                />
+            )}
+
+            {!isLoading && (
+                <MatrixCharts
+                    project={project}
+                    engines={engines}
+                    groups={groups}
+                    results={results}
+                    positions={positions}
+                    consolidated={mode === "consolidated"}
+                    basis={basis}
                 />
             )}
 

@@ -37,6 +37,7 @@ import type {
     ProjectUpdate,
     PromptResult,
     RunJob,
+    SamplingPolicy,
     RunRequest,
     RunRow,
     TrackedPrompt,
@@ -44,6 +45,7 @@ import type {
     TrackedPromptUpdate,
 } from "@/api/endpoints";
 import { buildInsights, buildSamples, wilson } from "./insights";
+import { buildSampling } from "./sampling";
 import optionsFixture from "./fixtures/options.json";
 import projectsFixture from "./fixtures/projects.json";
 import promptsFixture from "./fixtures/prompts.json";
@@ -687,6 +689,17 @@ const maskAddress = (address: string): string => {
 };
 
 /** Crawler logs (ADR 0022): the catalogue, the view, an import and a delete. */
+/** Stability per pair and the next crawl's plan; `?policy=` simulates another policy. */
+export const samplingHandlers = [
+    http.get("/api/projects/:id/sampling", ({ params, request }) => {
+        const id = String(params.id);
+        const found = project(id);
+        if (!found) return notFound(id);
+        const policy = new URL(request.url).searchParams.get("policy") as SamplingPolicy | null;
+        return HttpResponse.json(buildSampling(found, mockState.prompts[id] ?? [], policy));
+    }),
+];
+
 /** The overview is stored for the first project; any other answers as one with no run. */
 export const visibilityHandlers = [
     http.get("/api/projects/:id/visibility", ({ params, request }) => {

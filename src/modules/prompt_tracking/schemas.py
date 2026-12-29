@@ -136,9 +136,13 @@ class ClientProfile(StrictModel):
         return [v.strip() for v in values if v and v.strip()]
 
     def brand_terms(self) -> list[str]:
-        """Brand name plus aliases, longest first (greedy matching)."""
+        """Brand name plus aliases, longest first (greedy matching).
+
+        Terms of one length keep alphabetical order: a set alone would hand
+        them back in a different order from one process to the next.
+        """
         terms = {self.brand_name, *self.aliases}
-        return sorted((t for t in terms if t), key=len, reverse=True)
+        return sorted((t for t in terms if t), key=lambda t: (-len(t), t))
 
     def competitor_terms(self) -> dict[str, str]:
         """Mention terms per competitor, keyed by term, valued by the competitor label.

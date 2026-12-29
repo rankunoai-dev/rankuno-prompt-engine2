@@ -1,9 +1,12 @@
 /**
- * The only charts the brief allows, on the Atlas page only: trend line,
- * domain bars, rank histogram (the stage heatmap is an HTML grid). Each has a
- * table twin so no value is reachable only by hover, and `@ant-design/plots`
- * is loaded lazily to keep it out of the main bundle. In tests the table twin
- * renders alone: jsdom has no canvas.
+ * The three original Atlas charts: trend line, domain bars, rank histogram
+ * (the stage heatmap is an HTML grid). Each has a table twin so no value is
+ * reachable only by hover, and `@ant-design/plots` is loaded lazily to keep
+ * it out of the main bundle. In tests the table twin renders alone: jsdom has
+ * no canvas.
+ *
+ * Every other chart in the app is drawn with the kit in `components/viz/`
+ * (ADR 0036), which renders in tests. These three are to be redrawn with it.
  */
 import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Button, Skeleton, Table } from "antd";

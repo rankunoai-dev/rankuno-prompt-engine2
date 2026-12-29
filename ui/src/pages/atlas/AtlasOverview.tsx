@@ -11,6 +11,7 @@ import {
     mean,
     STAGES,
 } from "@/lib/atlas";
+import { AtlasCharts } from "./AtlasCharts";
 import { useAtlasState } from "./AtlasContext";
 import { fmtDate } from "@/app/format";
 
@@ -259,6 +260,8 @@ export function AtlasOverview() {
                     </Card>
                 </Col>
             </Row>
+
+            <AtlasCharts />
 
             <Card
                 size="small"

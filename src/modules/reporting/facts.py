@@ -13,9 +13,11 @@ band computed from the pooled counts would then be a lie.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from src.core import platform_style
 from src.core.branding import Brand
 from src.core.domains import registrable_domain
 from src.core.locale import Locale
@@ -32,18 +34,24 @@ from src.modules.reporting.schemas import (
     MAX_CHANGES,
     MAX_COMPETITORS,
     MAX_PAGES,
+    MAX_TREND_WINDOWS,
     ActionFact,
     ChangeFact,
     CompetitorFact,
     EngineFact,
     FactSheet,
     Kpi,
+    OverlapCombo,
+    OverlapFact,
     PageFact,
+    PairState,
+    PairStatesFact,
     SentimentFact,
+    TrendWindow,
     WindowFact,
 )
 
-__all__ = ["ENGINE_LABELS", "build_fact_sheet", "window_label"]
+__all__ = ["ENGINE_LABELS", "ENGINE_ORDER", "build_fact_sheet", "engine_rank", "window_label"]
 
 ENGINE_LABELS: dict[Engine, str] = {
     Engine.GOOGLE_AI_OVERVIEW: "Google AI Overview",
@@ -54,7 +62,25 @@ ENGINE_LABELS: dict[Engine, str] = {
     Engine.GEMINI: "Gemini",
 }
 
+ENGINE_ORDER: tuple[Engine, ...] = tuple(Engine(name) for name in platform_style.ENGINE_ORDER)
+"""The order every table and chart lists platforms in, the same as the app's
+charts and the workbooks' (`src/core/platform_style.py`), so a reader meets
+one order."""
+
 _MIN_COMPETITOR_SHARE = 0.02
+
+#: The four states of a prompt x platform pair, in the order they are drawn.
+_PAIR_STATES: tuple[tuple[str, str], ...] = (
+    ("cited", "Cited with a link"),
+    ("named", "Named, not linked"),
+    ("rival", "Rival cited instead"),
+    ("absent", "Neither appears"),
+)
+
+
+def engine_rank(engine: Engine) -> int:
+    """Where a platform sits in the report's fixed order; unknown ones go last."""
+    return ENGINE_ORDER.index(engine) if engine in ENGINE_ORDER else len(ENGINE_ORDER)
 
 
 def window_label(window: WindowFact) -> str:
@@ -99,9 +125,12 @@ def _rate_kpi(
     attribute: str,
     note: str = "",
 ) -> Kpi:
-    """A pooled rate with its Wilson band and the same rate a window earlier."""
+    """A pooled rate with its Wilson band and the same rate a window earlier.
+
+    With no answered sample there is no rate: the value is None, not zero.
+    """
     successes, trials = _pooled(positions, attribute)
-    value = successes / trials if trials else 0.0
+    value = successes / trials if trials else None
     band = wilson_interval(successes, trials)
     prior: float | None = None
     if previous:
@@ -115,7 +144,7 @@ def _rate_kpi(
         low=band[0] if band else None,
         high=band[1] if band else None,
         previous=prior,
-        delta=None if prior is None else value - prior,
+        delta=None if prior is None or value is None else value - prior,
         note=note,
     )
 
@@ -132,14 +161,22 @@ def _domain_shares(positions: list[ConsolidatedPosition]) -> dict[str, float]:
 
 
 def _competitors(
-    positions: list[ConsolidatedPosition], client_domains: list[str]
+    positions: list[ConsolidatedPosition],
+    client_domains: list[str],
+    rival_domains: Sequence[str] = (),
 ) -> list[CompetitorFact]:
     """Who holds the citations, client included, biggest share first."""
     client = {registrable_domain(d) or d for d in client_domains}
+    rivals = {registrable_domain(d) or d for d in rival_domains} - client
     shares = _domain_shares(positions)
     ranked = sorted(shares.items(), key=lambda item: item[1], reverse=True)
     out = [
-        CompetitorFact(domain=domain, share=min(share, 1.0), is_client=domain in client)
+        CompetitorFact(
+            domain=domain,
+            share=min(share, 1.0),
+            is_client=domain in client,
+            is_rival=domain in rivals,
+        )
         for domain, share in ranked
         if share >= _MIN_COMPETITOR_SHARE
     ]
@@ -163,7 +200,7 @@ def _engine_facts(
     for position in positions:
         prompts_by_engine[position.engine].add(position.prompt_id)
     out: list[EngineFact] = []
-    for health in insights.health:
+    for health in sorted(insights.health, key=lambda h: engine_rank(h.engine)):
         out.append(
             EngineFact(
                 engine=health.engine,
@@ -174,6 +211,8 @@ def _engine_facts(
                 cited_rate_low=health.cited_rate_low,
                 cited_rate_high=health.cited_rate_high,
                 mention_rate=health.mention_rate,
+                mention_rate_low=health.mention_rate_low,
+                mention_rate_high=health.mention_rate_high,
                 best_rank=health.best_rank,
                 delta_cited_rate=health.delta_cited_rate,
                 volatility=health.volatility,
@@ -205,7 +244,7 @@ def _pages(insights: InsightsView, *, client: bool) -> list[PageFact]:
 def _sentiment(insights: InsightsView, brand: str) -> list[SentimentFact]:
     """The client's own sentiment rows; competitors are not a client-report topic."""
     out: list[SentimentFact] = []
-    for profile in insights.sentiment:
+    for profile in sorted(insights.sentiment, key=lambda p: engine_rank(p.engine)):
         if profile.entity not in {"client", brand}:
             continue
         if profile.judged <= 0:
@@ -219,12 +258,117 @@ def _sentiment(insights: InsightsView, brand: str) -> list[SentimentFact]:
                 negative_share=profile.negative_share,
                 negative_share_low=profile.negative_share_low,
                 negative_share_high=profile.negative_share_high,
+                positive=profile.positive,
+                neutral=profile.neutral,
+                negative=profile.negative,
                 attributes=[a.attribute for a in profile.attributes[:3]],
                 worst_quote=worst.text if worst else None,
                 worst_url=worst.url if worst else None,
             )
         )
     return out
+
+
+def _answered(positions: Sequence[ConsolidatedPosition]) -> list[ConsolidatedPosition]:
+    """Pairs with at least one answer. A pair nobody answered has no verdict."""
+    return [p for p in positions if p.samples - p.failed_samples > 0]
+
+
+def _citation_overlap(positions: Sequence[ConsolidatedPosition]) -> OverlapFact | None:
+    """Prompts grouped by the exact set of platforms that cite the brand.
+
+    Each platform's say is its consolidated verdict (a majority of the pair's
+    answers). With fewer than two platforms there is nothing to overlap.
+    """
+    answered = _answered(positions)
+    engines = sorted({p.engine for p in answered}, key=engine_rank)
+    if len(engines) < 2:
+        return None
+    cited_on: dict[str, set[Engine]] = defaultdict(set)
+    for position in answered:
+        members = cited_on[position.prompt_id]
+        if position.cited:
+            members.add(position.engine)
+    counts = Counter(tuple(e for e in engines if e in members) for members in cited_on.values())
+    none = counts.pop((), 0)
+    ranked = sorted(
+        counts.items(), key=lambda kv: (-kv[1], len(kv[0]), [engine_rank(e) for e in kv[0]])
+    )
+    return OverlapFact(
+        engines=engines,
+        prompts=len(cited_on),
+        none=none,
+        per_engine={e: sum(n for combo, n in counts.items() if e in combo) for e in engines},
+        combos=[OverlapCombo(engines=list(combo), prompts=n) for combo, n in ranked],
+    )
+
+
+def _pair_state(position: ConsolidatedPosition) -> str:
+    """The one state a pair is in, the same reading as the app's Battleground."""
+    if position.cited:
+        return "cited"
+    if position.mentioned:
+        return "named"
+    return "rival" if position.competitor_citations else "absent"
+
+
+def _pair_states(positions: Sequence[ConsolidatedPosition]) -> PairStatesFact | None:
+    """Every answered pair in exactly one state, so the four add up to the total."""
+    answered = _answered(positions)
+    if not answered:
+        return None
+    counts = Counter(_pair_state(p) for p in answered)
+    total = len(answered)
+    return PairStatesFact(
+        total=total,
+        states=[
+            PairState(key=key, label=label, pairs=counts[key], share=counts[key] / total)
+            for key, label in _PAIR_STATES
+        ],
+    )
+
+
+def _trend(current: PositionsView, earlier: Sequence[PositionsView]) -> list[TrendWindow]:
+    """The cited rate per platform for this window and the ones before it.
+
+    Each point pools its window's answers (cited over answered), so it is the
+    same arithmetic as the headline rate and never a mean of per-prompt rates.
+    Windows consolidated after the one being reported are left out: a report on
+    September must not draw October.
+    """
+    head = current.consolidation
+    if head is None:
+        return []
+    views: dict[str, PositionsView] = {}
+    for view in (*earlier, current):
+        consolidation = view.consolidation
+        if consolidation is None or consolidation.consolidated_at > head.consolidated_at:
+            continue
+        views[consolidation.id] = view
+    out: list[TrendWindow] = []
+    for view in views.values():
+        consolidation = view.consolidation
+        if consolidation is None:  # unreachable; narrows the type
+            continue
+        rates: dict[Engine, float] = {}
+        answers = 0
+        for engine in sorted({p.engine for p in view.positions}, key=engine_rank):
+            cited, trials = _pooled(
+                [p for p in view.positions if p.engine is engine], "cited_samples"
+            )
+            answers += trials
+            if trials:
+                rates[engine] = cited / trials
+        out.append(
+            TrendWindow(
+                consolidation_id=consolidation.id,
+                consolidated_at=consolidation.consolidated_at,
+                answers=answers,
+                cited_rate=rates,
+            )
+        )
+    out.sort(key=lambda window: window.consolidated_at)
+    return out[-MAX_TREND_WINDOWS:]
 
 
 def _locale_label(locale: Locale | None) -> str:
@@ -239,6 +383,7 @@ def build_fact_sheet(
     *,
     brand: Brand,
     previous_positions: list[ConsolidatedPosition] | None = None,
+    earlier_windows: Sequence[PositionsView] = (),
     spend_usd: float | None = None,
     include_actions: bool = True,
     include_sentiment: bool = True,
@@ -249,7 +394,9 @@ def build_fact_sheet(
 
     `previous_positions` are the consolidated positions of the window before
     this one; without them the sheet simply carries no deltas rather than
-    inventing a baseline.
+    inventing a baseline. `earlier_windows` are whole earlier consolidations,
+    in any order, for the trend line; without them the trend is this window
+    alone and the report draws no line.
     """
     current = positions.positions
     prior = previous_positions or []
@@ -265,9 +412,11 @@ def build_fact_sheet(
         low_confidence=insights.basis.low_confidence,
         previous_consolidation_id=positions.history[1].id if len(positions.history) > 1 else None,
     )
-    competitors = _competitors(current, project.client.domains)
-    prior_competitors = _competitors(prior, project.client.domains) if prior else []
-    share = _share_of_voice(competitors)
+    rivals = project.client.competitor_domains
+    competitors = _competitors(current, project.client.domains, rivals)
+    prior_competitors = _competitors(prior, project.client.domains, rivals) if prior else []
+    # No source cited at all is no share to take, which is not a share of zero.
+    share = _share_of_voice(competitors) if competitors else None
     prior_share = _share_of_voice(prior_competitors) if prior_competitors else None
     kpis = [
         _rate_kpi(
@@ -292,13 +441,13 @@ def build_fact_sheet(
             value=share,
             unit="percent",
             previous=prior_share,
-            delta=None if prior_share is None else share - prior_share,
+            delta=None if prior_share is None or share is None else share - prior_share,
             note="The brand's slice of every source these answers cited.",
         ),
         Kpi(
             key="prompts",
             label="Prompts tracked",
-            value=float(window.prompts),
+            value=float(window.prompts) if current else None,
             unit="count",
             note=f"Across {len({p.engine for p in current})} platform(s).",
         ),
@@ -353,5 +502,8 @@ def build_fact_sheet(
         winning_pages=_pages(insights, client=False) if include_pages else [],
         sentiment=_sentiment(insights, project.client.brand_name) if include_sentiment else [],
         sentiment_configured=insights.sentiment_coverage.configured,
+        citation_overlap=_citation_overlap(current),
+        pair_states=_pair_states(current),
+        trend=_trend(positions, earlier_windows),
         spend_usd=spend_usd if brand.show_spend else None,
     )

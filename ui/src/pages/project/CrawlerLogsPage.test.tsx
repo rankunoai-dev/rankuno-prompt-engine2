@@ -43,8 +43,8 @@ describe("crawler logs tab", () => {
     it("draws days no log covers as gaps rather than as zero", async () => {
         renderApp(<App />, { route: `/projects/${PROJECT_ID}/crawlers` });
         const strip = await screen.findByTestId("daily-strip");
-        const covered = strip.querySelectorAll('[data-covered="yes"]');
-        const gaps = strip.querySelectorAll('[data-covered="no"]');
+        const covered = strip.querySelectorAll('[data-missing="no"]');
+        const gaps = strip.querySelectorAll('[data-missing="yes"]');
         expect(covered.length).toBe(28);
         expect(gaps.length).toBe(2);
         expect(gaps[0]).toHaveAttribute("aria-label", expect.stringContaining("no log covers"));

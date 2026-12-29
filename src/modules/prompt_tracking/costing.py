@@ -10,7 +10,7 @@ safety margin, so the ledger's reservation stays a slight over-estimate.
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from pydantic import Field
 
@@ -75,6 +75,19 @@ class RunCost(StrictModel):
     by_vendor: dict[str, float] = Field(default_factory=dict)
 
 
+class DayCost(StrictModel):
+    """Spend on one UTC day. A day with no call is absent: it cost nothing."""
+
+    day: date
+    calls: int = Field(ge=0)
+    failed: int = Field(default=0, ge=0, description="Calls that errored or were refused.")
+    estimated_usd: float = Field(ge=0.0)
+    actual_usd: float = Field(ge=0.0)
+    by_vendor: dict[str, float] = Field(
+        default_factory=dict, description="Actual spend per vendor on the day."
+    )
+
+
 class CostRecommendation(StrictModel):
     """A proposed value for one `COST_*` setting."""
 
@@ -99,6 +112,9 @@ class CostReport(StrictModel):
     by_source: dict[str, int] = Field(default_factory=dict)
     vendors: list[VendorCost] = Field(default_factory=list)
     runs: list[RunCost] = Field(default_factory=list)
+    daily: list[DayCost] = Field(
+        default_factory=list, description="The same calls by UTC day, oldest first."
+    )
     recommendations: list[CostRecommendation] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     attribution: str = Field(
@@ -265,6 +281,25 @@ def build_cost_report(
         )
         for run_id, cs in by_run.items()
     ]
+    by_day: dict[date, list[ApiCall]] = {}
+    for call in calls:
+        by_day.setdefault(call.ts.astimezone(UTC).date(), []).append(call)
+    daily = [
+        DayCost(
+            day=day,
+            calls=len(cs),
+            failed=sum(1 for c in cs if c.status != "ok"),
+            estimated_usd=round(sum(c.estimated_cost_usd for c in cs), 4),
+            actual_usd=round(sum(c.actual_cost_usd for c in cs if c.status == "ok"), 4),
+            by_vendor={
+                v: round(
+                    sum(c.actual_cost_usd for c in cs if c.vendor == v and c.status == "ok"), 4
+                )
+                for v in sorted({c.vendor for c in cs})
+            },
+        )
+        for day, cs in sorted(by_day.items())
+    ]
     recommendations = [r for r in (_recommend(v, settings) for v in vendors) if r is not None]
     notes: list[str] = []
     for vendor in vendors:
@@ -296,6 +331,7 @@ def build_cost_report(
         by_source=dict(sorted(by_source.items())),
         vendors=vendors,
         runs=runs,
+        daily=daily,
         recommendations=recommendations,
         notes=notes,
         attribution="direct_engine_calls" if prompt_id is not None else "all",

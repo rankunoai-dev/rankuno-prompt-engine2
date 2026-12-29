@@ -41,6 +41,7 @@ import { useVisibility } from "@/api/queries";
 import { ENGINE_COLOR, ENGINE_LABEL } from "@/app/theme";
 import { fmtDate, num, pct, pctRange } from "@/app/format";
 import { EngineDot, EngineTag } from "@/components/EngineTag";
+import { VisibilityCharts } from "./visibility/VisibilityCharts";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
@@ -1057,6 +1058,7 @@ export function VisibilityPage() {
             ) : (
                 <>
                     <Headline view={view} />
+                    <VisibilityCharts view={view} />
                     <Platforms rows={view.platforms} />
                     <Topics view={view} />
                     <Prompts view={view} />
