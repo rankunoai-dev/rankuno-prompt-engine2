@@ -22,9 +22,12 @@ __all__ = [
     "DomainTraffic",
     "KeywordVolume",
     "LookupOutcome",
+    "PageReadSummary",
+    "PageReading",
     "PassSummary",
     "PromptKeyword",
     "PromptRef",
+    "ReadingStatus",
     "Resolved",
     "VolumeSource",
 ]
@@ -121,3 +124,47 @@ class PassSummary(StrictModel):
     )
     remaining: int = Field(default=0, description="Lookups still wanted after the pass.")
     last_error: str = ""
+
+
+class ReadingStatus(StrEnum):
+    """How one paid reading of a cited page ended (ADR 0037)."""
+
+    OK = "ok"
+    UNDETERMINED = "undetermined"
+    """The reader was asked and could not tell from the address and title."""
+    UNSCORED = "unscored"
+    """The call failed, or the reply left the page out. It will be asked again."""
+    REFUSED = "refused"
+
+
+class PageReading(StrictModel):
+    """What the paid reader said about one cited page."""
+
+    page_key: str = Field(min_length=1, description="Host and path, as the overview keys a page.")
+    page_type: str = Field(default="", description="A `PageType` value when `status` is ok.")
+    status: ReadingStatus
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    title: str = Field(default="", max_length=300, description="The title the reader was shown.")
+    model: str
+    rubric_version: str
+    cost_usd: float = Field(default=0.0, ge=0.0, description="This page's share of its call.")
+    read_at: datetime
+
+
+class PageReadSummary(StrictModel):
+    """What one reading pass did, and what it left."""
+
+    wanted: int = Field(description="Cited pages the rules cannot file.")
+    already_read: int = Field(default=0, description="Of those, settled by an earlier pass.")
+    asked: int = Field(default=0, description="Pages sent to the reader in this pass.")
+    filed: int = 0
+    undetermined: int = 0
+    unscored: int = 0
+    refused: int = 0
+    calls: int = 0
+    spent_usd: float = 0.0
+    budget_usd: float = 0.0
+    held_for_budget: int = Field(default=0, description="Pages left because of the dollar cap.")
+    held_for_cap: int = Field(default=0, description="Pages left because of the page cap.")
+    held_for_outage: int = Field(default=0, description="Pages left after repeated failures.")
+    skipped_reason: str = ""

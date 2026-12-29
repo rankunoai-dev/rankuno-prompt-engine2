@@ -103,6 +103,9 @@ describe("visibility tab", () => {
             "href",
             "https://gep.com/software/gep-smart",
         );
+        // each of the brand's pages says what kind of page it is
+        expect(within(pages).getByText("Product / service page")).toBeInTheDocument();
+        expect(within(pages).getByText("Blog / article")).toBeInTheDocument();
         const brands = screen.getByTestId("discovered-brands");
         expect(within(brands).getByText("Ivalua")).toBeInTheDocument();
         expect(within(brands).getByText("accepted rival")).toBeInTheDocument();
@@ -228,6 +231,86 @@ describe("visibility tab", () => {
             .closest(".ant-card") as HTMLElement;
         fireEvent.click(within(rates).getByRole("button", { name: "Table view" }));
         expect(rates.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(3);
+    });
+
+    it("splits citations by kind of page, for the brand, its rivals and everyone else", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const charts = await screen.findByTestId("visibility-charts");
+        const card = within(charts)
+            .getByText("Kinds of page cited")
+            .closest(".ant-card") as HTMLElement;
+        expect(
+            within(card).getByText(/40 citations of 16 pages in 30 answers/),
+        ).toBeInTheDocument();
+        const grid = within(card).getByTestId("citation-kinds");
+        const headings = [...grid.querySelectorAll("thead th")].map((th) => th.textContent);
+        expect(headings).toEqual([
+            "Kind of page",
+            "All citations",
+            "GEP",
+            "Coupa",
+            "Third parties",
+        ]);
+        // 8 of GEP's 12 citations are its product page; 10 of 22 third-party ones are listicles
+        expect(
+            within(grid).getByLabelText(
+                "Product / service page: 8 of 12 citations of GEP pages (67%) · 1 page · e.g. gep.com/software/gep-smart",
+            ),
+        ).toHaveTextContent("67%");
+        expect(
+            within(grid).getByLabelText(
+                /^Listicle \/ comparison: 10 of 22 citations of third-party pages \(45%\) · 4 pages/,
+            ),
+        ).toBeInTheDocument();
+        expect(
+            within(grid).getByLabelText("Listicle / comparison: none of 12 citations of GEP pages"),
+        ).toHaveTextContent("");
+        // what could not be filed is said, and is its own row, never "Other"
+        expect(
+            within(card).getByText(/3 citations \(2 pages\) are not classified/),
+        ).toBeInTheDocument();
+        expect(
+            within(card).getByText(/1 of 16 pages were filed by the page reader/),
+        ).toBeInTheDocument();
+        const rows = [...grid.querySelectorAll("tbody th")].map((th) => th.textContent);
+        expect(rows[rows.length - 1]).toBe("Not classified");
+        expect(rows).not.toContain("Other");
+        // the same figures as a table, every owner and kind
+        fireEvent.click(within(card).getByRole("button", { name: "Table view" }));
+        await waitFor(() =>
+            expect(card.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(12),
+        );
+        // 14 rows in all: the last two are on a second page, not dropped
+        expect(card.querySelector(".ant-pagination-item-2")).not.toBeNull();
+    });
+
+    it("shows how the answers describe the brand and each rival", async () => {
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const charts = await screen.findByTestId("visibility-charts");
+        const card = within(charts)
+            .getByText("How the answers describe each brand")
+            .closest(".ant-card") as HTMLElement;
+        expect(
+            within(card).getByText(/70 scored sentences, from 24 of 30 answers/),
+        ).toBeInTheDocument();
+        const bars = within(card).getByTestId("brand-sentiment");
+        // 4 of GEP's 40 sentences are negative, 3 of Coupa's 24
+        expect(within(bars).getByLabelText("GEP, negative 10%")).toBeInTheDocument();
+        expect(within(bars).getByLabelText("Coupa, negative 13%")).toBeInTheDocument();
+        expect(within(bars).getByLabelText("JAGGAER, positive 33%")).toBeInTheDocument();
+        // a brand whose only sentences meant something else has no bar
+        expect(within(bars).queryByText("Ariba")).not.toBeInTheDocument();
+        // six sentences is too few to read a bar from, and the card says so
+        expect(within(card).getByText(/fewer than 10 sentences/)).toBeInTheDocument();
+        // the table keeps every brand, the one with nothing scored included
+        fireEvent.click(within(card).getByRole("button", { name: "Table view" }));
+        await waitFor(() =>
+            expect(card.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(4),
+        );
+        const ariba = within(card).getByText("Ariba").closest("tr") as HTMLElement;
+        expect(within(ariba).getByText("—")).toBeInTheDocument();
     });
 
     it("draws no dashboard for an empty period", async () => {

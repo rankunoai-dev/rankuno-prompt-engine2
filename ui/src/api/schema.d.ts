@@ -3741,6 +3741,42 @@ export interface components {
             status: string;
         };
         /**
+         * VisibilityCitationMix
+         * @description What kinds of page one owner's citations point at.
+         */
+        VisibilityCitationMix: {
+            /**
+             * Answers
+             * @description Answers citing at least one of them.
+             */
+            answers: number;
+            /**
+             * Citations
+             * @description Links to this owner's pages, a page once per answer.
+             */
+            citations: number;
+            /**
+             * Name
+             * @description The brand, a rival, or the group's own name.
+             */
+            name: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "all" | "client" | "competitor" | "third_party";
+            /**
+             * Pages
+             * @description Distinct pages cited.
+             */
+            pages: number;
+            /**
+             * Types
+             * @description Most cited kind first; `unclassified` last. Shares add up to 1.
+             */
+            types?: components["schemas"]["VisibilityPageType"][];
+        };
+        /**
          * VisibilityCounters
          * @description True totals behind each table, which may itself be cut at the row limit.
          */
@@ -3804,6 +3840,12 @@ export interface components {
          */
         VisibilityEnrichment: {
             /**
+             * Answers Naming
+             * @description Answers in scope that name the brand or a rival.
+             * @default 0
+             */
+            answers_naming: number;
+            /**
              * Answers Read
              * @description Answers in scope read for brands.
              * @default 0
@@ -3816,11 +3858,41 @@ export interface components {
              */
             answers_readable: number;
             /**
+             * Answers Scored
+             * @description Answers in scope with a sentence scored for sentiment.
+             * @default 0
+             */
+            answers_scored: number;
+            /**
              * Database
              * @description The Semrush regional database both are read from.
              * @default
              */
             database: string;
+            /**
+             * Pages By Reader
+             * @description Pages classified by a stored reading of the paid reader.
+             * @default 0
+             */
+            pages_by_reader: number;
+            /**
+             * Pages By Rule
+             * @description Of those, pages the address and title classify.
+             * @default 0
+             */
+            pages_by_rule: number;
+            /**
+             * Pages Cited
+             * @description Distinct pages cited in scope.
+             * @default 0
+             */
+            pages_cited: number;
+            /**
+             * Pages Unclassified
+             * @description Pages nothing has classified.
+             * @default 0
+             */
+            pages_unclassified: number;
             /**
              * Shared Volume Prompts
              * @description Prompts whose volume is a keyword that another prompt in scope shares.
@@ -3935,6 +4007,11 @@ export interface components {
          * @description Everything the Visibility page shows, from one pass over the stored answers.
          */
         VisibilityOverview: {
+            /**
+             * Citation Mix
+             * @description Kinds of page cited: all citations, the brand's, each rival's, the rest.
+             */
+            citation_mix?: components["schemas"]["VisibilityCitationMix"][];
             /** Cited Pages */
             cited_pages?: components["schemas"]["VisibilityPage"][];
             /** Cited Sources */
@@ -3961,6 +4038,11 @@ export interface components {
             /** Prompt Opportunities */
             prompt_opportunities?: components["schemas"]["VisibilityPrompt"][];
             scope: components["schemas"]["VisibilityScope"];
+            /**
+             * Sentiment
+             * @description Scored sentences per brand: the client first, then rivals by sentences.
+             */
+            sentiment?: components["schemas"]["VisibilitySentiment"][];
             /** Source Opportunities */
             source_opportunities?: components["schemas"]["VisibilitySource"][];
             /** Topic Opportunities */
@@ -3975,6 +4057,12 @@ export interface components {
             answers: number;
             /** Engines */
             engines?: string[];
+            /**
+             * Page Type
+             * @description The kind of page it is, or `unclassified`.
+             * @default unclassified
+             */
+            page_type: string;
             /** Prompts */
             prompts: number;
             /**
@@ -3982,6 +4070,39 @@ export interface components {
              * @description Host and path, with tracking parameters removed.
              */
             url: string;
+        };
+        /**
+         * VisibilityPageType
+         * @description One kind of page among one owner's citations.
+         */
+        VisibilityPageType: {
+            /**
+             * Citations
+             * @description Links to pages of this kind, a page once per answer.
+             */
+            citations: number;
+            /**
+             * Examples
+             * @description Its most cited pages, so the label can be checked.
+             */
+            examples?: string[];
+            /** Label */
+            label: string;
+            /**
+             * Page Type
+             * @description A page type, or `unclassified`.
+             */
+            page_type: string;
+            /**
+             * Pages
+             * @description Distinct pages of this kind.
+             */
+            pages: number;
+            /**
+             * Share
+             * @description `citations` over all of this owner's citations.
+             */
+            share: number;
         };
         /**
          * VisibilityPlatform
@@ -4206,6 +4327,52 @@ export interface components {
              * @default 0
              */
             unanswered_pairs: number;
+        };
+        /**
+         * VisibilitySentiment
+         * @description How the answers describe one brand, from the sentences a judge model has scored.
+         */
+        VisibilitySentiment: {
+            /**
+             * Answers
+             * @description Answers holding at least one such sentence.
+             * @default 0
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /**
+             * Not About
+             * @description Sentences where the name meant something else. They are in no share.
+             * @default 0
+             */
+            not_about: number;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+            /**
+             * Sentences
+             * @description Sentences scored about the brand: the three counts added up.
+             * @default 0
+             */
+            sentences: number;
         };
         /**
          * VisibilitySource

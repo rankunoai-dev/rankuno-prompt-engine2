@@ -463,15 +463,233 @@
   "cited_pages": [
     {
       "url": "gep.com/software/gep-smart",
+      "page_type": "product_service",
       "prompts": 3,
       "answers": 8,
       "engines": ["CHATGPT_SEARCH", "GOOGLE_AI_OVERVIEW"]
     },
     {
       "url": "gep.com/blog/strategy/what-is-source-to-pay",
+      "page_type": "blog_article",
       "prompts": 2,
       "answers": 4,
       "engines": ["GOOGLE_AI_OVERVIEW"]
+    }
+  ],
+  "citation_mix": [
+    {
+      "owner": "all",
+      "name": "All citations",
+      "citations": 40,
+      "pages": 16,
+      "answers": 30,
+      "types": [
+        {
+          "page_type": "product_service",
+          "label": "Product / service page",
+          "citations": 12,
+          "pages": 3,
+          "share": 0.3,
+          "examples": [
+            "gep.com/software/gep-smart",
+            "coupa.com/products/procurement",
+            "coupa.com/products/spend-analysis"
+          ]
+        },
+        {
+          "page_type": "listicle",
+          "label": "Listicle / comparison",
+          "citations": 10,
+          "pages": 4,
+          "share": 0.25,
+          "examples": [
+            "gartner.com/reviews/market/procure-to-pay-suites",
+            "spendmatters.com/best-procurement-software",
+            "forbes.com/advisor/business/best-procurement-software"
+          ]
+        },
+        {
+          "page_type": "blog_article",
+          "label": "Blog / article",
+          "citations": 6,
+          "pages": 3,
+          "share": 0.15,
+          "examples": [
+            "gep.com/blog/strategy/what-is-source-to-pay",
+            "coupa.com/blog/what-is-spend-management",
+            "coupa.com/blog/procurement-kpis"
+          ]
+        },
+        {
+          "page_type": "review_directory",
+          "label": "Review site / directory",
+          "citations": 6,
+          "pages": 3,
+          "share": 0.15,
+          "examples": [
+            "g2.com/categories/procurement",
+            "capterra.com/procurement-software",
+            "trustradius.com/procurement"
+          ]
+        },
+        {
+          "page_type": "academic_government",
+          "label": "Academic / government",
+          "citations": 3,
+          "pages": 1,
+          "share": 0.075,
+          "examples": ["nigp.org/resource/procurement-glossary"]
+        },
+        {
+          "page_type": "unclassified",
+          "label": "Not classified",
+          "citations": 3,
+          "pages": 2,
+          "share": 0.075,
+          "examples": ["procurementmag.example/view/8841", "sourcingjournal.example/p/q3"]
+        }
+      ]
+    },
+    {
+      "owner": "client",
+      "name": "GEP",
+      "citations": 12,
+      "pages": 2,
+      "answers": 10,
+      "types": [
+        {
+          "page_type": "product_service",
+          "label": "Product / service page",
+          "citations": 8,
+          "pages": 1,
+          "share": 0.6667,
+          "examples": ["gep.com/software/gep-smart"]
+        },
+        {
+          "page_type": "blog_article",
+          "label": "Blog / article",
+          "citations": 4,
+          "pages": 1,
+          "share": 0.3333,
+          "examples": ["gep.com/blog/strategy/what-is-source-to-pay"]
+        }
+      ]
+    },
+    {
+      "owner": "competitor",
+      "name": "Coupa",
+      "citations": 6,
+      "pages": 4,
+      "answers": 6,
+      "types": [
+        {
+          "page_type": "product_service",
+          "label": "Product / service page",
+          "citations": 4,
+          "pages": 2,
+          "share": 0.6667,
+          "examples": ["coupa.com/products/procurement", "coupa.com/products/spend-analysis"]
+        },
+        {
+          "page_type": "blog_article",
+          "label": "Blog / article",
+          "citations": 2,
+          "pages": 2,
+          "share": 0.3333,
+          "examples": ["coupa.com/blog/what-is-spend-management", "coupa.com/blog/procurement-kpis"]
+        }
+      ]
+    },
+    {
+      "owner": "third_party",
+      "name": "Third parties",
+      "citations": 22,
+      "pages": 10,
+      "answers": 18,
+      "types": [
+        {
+          "page_type": "listicle",
+          "label": "Listicle / comparison",
+          "citations": 10,
+          "pages": 4,
+          "share": 0.4545,
+          "examples": [
+            "gartner.com/reviews/market/procure-to-pay-suites",
+            "spendmatters.com/best-procurement-software",
+            "forbes.com/advisor/business/best-procurement-software"
+          ]
+        },
+        {
+          "page_type": "review_directory",
+          "label": "Review site / directory",
+          "citations": 6,
+          "pages": 3,
+          "share": 0.2727,
+          "examples": [
+            "g2.com/categories/procurement",
+            "capterra.com/procurement-software",
+            "trustradius.com/procurement"
+          ]
+        },
+        {
+          "page_type": "academic_government",
+          "label": "Academic / government",
+          "citations": 3,
+          "pages": 1,
+          "share": 0.1364,
+          "examples": ["nigp.org/resource/procurement-glossary"]
+        },
+        {
+          "page_type": "unclassified",
+          "label": "Not classified",
+          "citations": 3,
+          "pages": 2,
+          "share": 0.1364,
+          "examples": ["procurementmag.example/view/8841", "sourcingjournal.example/p/q3"]
+        }
+      ]
+    }
+  ],
+  "sentiment": [
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "positive": 14,
+      "neutral": 22,
+      "negative": 4,
+      "not_about": 2,
+      "sentences": 40,
+      "answers": 18
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "positive": 9,
+      "neutral": 12,
+      "negative": 3,
+      "not_about": 0,
+      "sentences": 24,
+      "answers": 12
+    },
+    {
+      "brand": "JAGGAER",
+      "owner": "competitor",
+      "positive": 2,
+      "neutral": 3,
+      "negative": 1,
+      "not_about": 0,
+      "sentences": 6,
+      "answers": 4
+    },
+    {
+      "brand": "Ariba",
+      "owner": "competitor",
+      "positive": 0,
+      "neutral": 0,
+      "negative": 0,
+      "not_about": 3,
+      "sentences": 0,
+      "answers": 0
     }
   ],
   "discovered_brands": [
@@ -522,7 +740,13 @@
     "volume_as_of": "2026-09-16T08:00:00Z",
     "traffic_as_of": "2026-09-16T08:00:00Z",
     "database": "us",
-    "shared_volume_prompts": 2
+    "shared_volume_prompts": 2,
+    "pages_cited": 16,
+    "pages_by_rule": 13,
+    "pages_by_reader": 1,
+    "pages_unclassified": 2,
+    "answers_naming": 30,
+    "answers_scored": 24
   },
   "counters": {
     "performing_topics": 2,

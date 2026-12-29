@@ -92,8 +92,17 @@ def load_enrichment(
     sightings = research.sightings(prompt_ids)
     read = _read_keys(conn, prompt_ids)
     decisions = research.decisions(project_id)
+    # What kind of page an address is does not depend on the market, so the stored
+    # readings are used with or without a Semrush database.
+    page_types = vendor.page_types() if vendor is not None else {}
     if vendor is None or not database:
-        return Enrichment(sightings=sightings, read=read, decisions=decisions, database=database)
+        return Enrichment(
+            sightings=sightings,
+            read=read,
+            decisions=decisions,
+            database=database,
+            page_types=page_types,
+        )
     keyword_map = {pid: r.keyword for pid, r in vendor.keyword_map(prompt_ids).items()}
     phrases = sorted(
         {phrase for ref in refs for phrase, _ in candidates(ref, keyword_map.get(ref.prompt_id))}
@@ -106,6 +115,7 @@ def load_enrichment(
         keyword_map=keyword_map,
         traffic=vendor.traffic(database),
         database=database,
+        page_types=page_types,
     )
 
 

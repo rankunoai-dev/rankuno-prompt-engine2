@@ -42,7 +42,7 @@ import json
 import re
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -2342,11 +2342,17 @@ def build_workbook(
     options: WorkbookOptions,
     *,
     on_progress: Callable[[int, str], None] | None = None,
+    extra_sheets: Sequence[Callable[[Workbook], None]] = (),
 ) -> WorkbookResult:
     """Build one workbook over `runs` and return its bytes with what went in.
 
     `runs` is the already-resolved scope, oldest first, so this never decides
     for itself which captures a client is looking at.
+
+    `extra_sheets` are written after the standard sheets and before Method.
+    Each is handed the open workbook. They exist for sheets whose figures need
+    more than this module is given, such as the project's accepted rivals
+    (ADR 0037's "Citation types").
 
     `on_progress(percent, step)` is called as each stage completes, so the UI
     can show real progress rather than a spinner that says nothing. Drawing
@@ -2425,6 +2431,8 @@ def build_workbook(
             rival=rival_re,
             freeze="C2",
         )
+    for write_extra in extra_sheets:
+        write_extra(workbook)
     _write_method_sheet(workbook, runs, labels, answers=answers, pooled=pooled, options=options)
 
     _step(95, "Saving the file")

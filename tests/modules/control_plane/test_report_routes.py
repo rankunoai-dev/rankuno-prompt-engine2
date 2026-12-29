@@ -370,10 +370,14 @@ def test_a_workbook_is_generated_and_every_format_downloads(client, captured):
 
     from openpyxl import load_workbook
 
-    summary = load_workbook(BytesIO(excel.content))["Summary"]
+    book = load_workbook(BytesIO(excel.content))
+    summary = book["Summary"]
     printed = " ".join(str(c.value) for row in summary.iter_rows() for c in row if c.value)
     assert "Manulife cited" in printed
     assert "GEP SMART" not in printed
+    # The kinds of page cited, by owner, ride along in every workbook (ADR 0037).
+    assert book.sheetnames[-2:] == ["Citation types", "Method"]
+    assert book["Citation types"]["A1"].value == "Kinds of page cited, by who owns the page"
 
     sheet = client.get(base, params={"format": "csv"})
     assert sheet.status_code == 200

@@ -421,7 +421,7 @@ def test_a_pass_writes_only_its_own_tables(tmp_path: Path) -> None:
         tables = {
             row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-    assert tables == {"keyword_volumes", "domain_traffic", "prompt_keywords"}
+    assert tables == {"keyword_volumes", "domain_traffic", "prompt_keywords", "page_readings"}
 
 
 def test_progress_is_reported_after_each_lookup(store: EnrichmentStore) -> None:

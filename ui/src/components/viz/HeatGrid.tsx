@@ -25,6 +25,8 @@ export function HeatGrid<
     corner,
     scale,
     onCell,
+    labelWidth,
+    wrapHeads = false,
 }: {
     rows: R[];
     cols: C[];
@@ -33,14 +35,21 @@ export function HeatGrid<
     /** Labels for the two ends of the scale: ["0%", "100%"]. */
     scale: [string, string];
     onCell?: (row: R, col: C) => void;
+    /**
+     * Width of the row-label column. The grid's columns are otherwise equal, so
+     * with many columns a long row label is cut; give it room here.
+     */
+    labelWidth?: number | string;
+    /** Let a long column heading take a second line instead of being cut. */
+    wrapHeads?: boolean;
 }) {
     const dark = useIsDark();
     return (
         <div>
-            <table className="pe-viz-grid">
+            <table className={wrapHeads ? "pe-viz-grid pe-viz-grid-wrap" : "pe-viz-grid"}>
                 <thead>
                     <tr>
-                        <th scope="col" style={{ textAlign: "left" }}>
+                        <th scope="col" style={{ textAlign: "left", width: labelWidth }}>
                             {corner ?? ""}
                         </th>
                         {cols.map((c) => (

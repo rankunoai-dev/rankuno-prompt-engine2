@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import httpx
 import pytest
 
+from src.core.domains import registrable_domain
 from src.core.errors import UpstreamClientError
 from src.core.locale import Locale
 from src.integrations.schemas import Engine, SerpSnapshot
@@ -204,6 +207,31 @@ class TestNoOverview:
         assert snapshot.ai_overview_references[0].title == "GEP software"
         assert snapshot.ai_overview_references[1].position == 2
         assert "Map data." in snapshot.ai_overview_text
+
+    def test_a_wrapped_inline_link_is_recorded_as_the_page_it_leads_to(self, settings):
+        wrapped = "https://www.google.com/url?sa=t&url=" + quote(GEP, safe="") + "&usg=AOv"
+        opaque = "https://www.google.com/goto?url=CAESY2h0dHBz"
+        overview = {
+            "text_blocks": [
+                {
+                    "type": "paragraph",
+                    "snippet": "GEP is a procurement platform.",
+                    "snippet_links": [
+                        {"text": "GEP", "link": wrapped},
+                        {"text": "GEP again", "link": GEP},
+                        {"text": "Elsewhere", "link": opaque},
+                    ],
+                }
+            ]
+        }
+        client, _ = _client(settings, google=_serp(ai_overview=overview))
+        snapshot = client.search("q")
+        references = snapshot.ai_overview_references
+        # The wrapper and the plain link are one page; the unreadable wrapper is kept as it came.
+        assert [c.url for c in references] == [GEP, opaque]
+        assert [c.domain for c in references] == [registrable_domain(GEP), "google.com"]
+        assert references[0].title == "GEP"
+        assert [c.url for c in snapshot.ai_overview_claims] == [GEP, GEP, opaque]
 
     def test_explicit_references_come_before_inline_links(self, settings):
         overview = {

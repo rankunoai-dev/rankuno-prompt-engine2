@@ -26,11 +26,13 @@ from __future__ import annotations
 import queue
 import sqlite3
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
+
+from openpyxl import Workbook
 
 from src.core.config import Settings, get_settings
 from src.core.errors import IntegrationError
@@ -102,6 +104,14 @@ class WorkbookInputs:
     run_ids: list[str]
     date_from: datetime | None = None
     date_to: datetime | None = None
+    extra_sheets: (
+        Callable[
+            [sqlite3.Connection, Sequence[tuple[str, datetime]]],
+            Sequence[Callable[[Workbook], None]],
+        ]
+        | None
+    ) = None
+    """Sheets whose figures need the project, built once the runs are known (ADR 0037)."""
 
 
 class QueueFull(RuntimeError):
@@ -257,6 +267,7 @@ class ReportWorker:
                 runs,
                 inputs.options,
                 on_progress=lambda percent, step: self._progress(record, percent, step),
+                extra_sheets=inputs.extra_sheets(conn, runs) if inputs.extra_sheets else (),
             )
         finally:
             conn.close()
