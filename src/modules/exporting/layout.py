@@ -161,7 +161,13 @@ def hidden_note(table: TableBlock, paper: PaperTable) -> str:
         )
     if paper.hidden_rows or paper.hidden_columns or paper.quiet_days:
         extra = f" They add: {', '.join(paper.hidden_columns)}." if paper.hidden_columns else ""
-        parts.append(f"The Excel and CSV files hold every row and column.{extra}")
+        partial = table.total_rows is not None and table.total_rows > len(table.rows)
+        held = (
+            f"those {len(table.rows):,} rows and every column"
+            if partial
+            else "every row and column"
+        )
+        parts.append(f"The Excel and CSV files hold {held}.{extra}")
     return " ".join(parts)
 
 
@@ -240,6 +246,9 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
     rows, which is the order the screen ranked them in. Bars per day drop the days
     with nothing on them on `paper`; a spreadsheet's chart reads a run of cells, so
     it draws them all.
+
+    A ring whose parts are not all here becomes bars: its shares would be shares
+    of the parts drawn, not of the whole.
     """
     table = block.table
     rows = table.rows
@@ -251,6 +260,10 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
         limit = len(rows)
     elif dated and not line:
         picked = [i for i in picked if any(number_of(rows[i][s.column]) for s in block.series)]
+    shape = block.shape
+    partial = table.total_rows is not None and table.total_rows > len(rows)
+    if shape is ChartShape.DONUT and (partial or len(picked) > limit):
+        shape = ChartShape.BARS
     picked = picked[-limit:] if line or dated else picked[:limit]
     shown = [rows[i] for i in picked]
     plots = [
@@ -269,7 +282,7 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
         return None
     names = [printed(row[block.category], table.columns[block.category]) for row in shown]
     given = [block.row_colours[i] if i < len(block.row_colours) else None for i in picked]
-    single = block.shape is ChartShape.DONUT
+    single = shape is ChartShape.DONUT
     colours = [
         given[i]
         or _named_colour(name)
@@ -280,7 +293,7 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
     first = table.columns[block.series[0].column]
     unit = "percent" if first.kind.value in {"percent", "rate"} else first.kind.value
     return ChartData(
-        shape=block.shape,
+        shape=shape,
         categories=names,
         plots=plots,
         row_colours=colours,

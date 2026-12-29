@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
+import threading
 
+import httpx
 import pytest
 from pypdf import PdfReader
 
@@ -75,8 +78,40 @@ def test_a_posted_brand_an_unknown_project_and_a_bad_format_are_refused(client):
     assert unknown.status_code == 404
 
 
-def test_size_and_concurrency_are_bounded(client, monkeypatch):  # noqa: F811
+def test_size_is_bounded(client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(export_routes, "MAX_BODY_BYTES", 50)
     assert client.post("/api/export?format=pdf", json=DOC).status_code == 413
     chunked = client.post("/api/export?format=pdf", content=iter([b"{}"]))
     assert chunked.status_code == 411
+
+
+def test_a_third_file_at_once_is_turned_away_and_the_first_two_finish(client, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(export_routes, "_WAIT_SECONDS", 0.05)
+    gate = threading.Event()
+    started: list[int] = []
+
+    def _slow(*_args: object) -> bytes:
+        started.append(1)
+        assert gate.wait(20)
+        return b"file"
+
+    monkeypatch.setattr(export_routes, "render", _slow)
+
+    async def _run() -> tuple[int, list[int], int]:
+        transport = httpx.ASGITransport(app=client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as web:
+
+            async def _post() -> int:
+                return (await web.post("/api/export?format=csv", json=DOC)).status_code
+
+            busy = [asyncio.create_task(_post()) for _ in range(2)]
+            try:
+                async with asyncio.timeout(10):
+                    while len(started) < 2:
+                        await asyncio.sleep(0.01)
+                refused = await _post()
+            finally:
+                gate.set()
+            return refused, list(await asyncio.gather(*busy)), await _post()
+
+    assert asyncio.run(_run()) == (429, [200, 200], 200)

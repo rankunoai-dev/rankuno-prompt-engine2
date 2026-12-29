@@ -11,9 +11,9 @@ from openpyxl import load_workbook
 from pypdf import PdfReader
 
 from src.core.branding import Brand
-from src.modules.exporting.layout import Dress, chart_data, drawing_note
+from src.modules.exporting.layout import Dress, chart_data, drawing_note, hidden_note, paper_table
 from src.modules.exporting.render import render
-from src.modules.exporting.schemas import ChartBlock, ExportDocument, FileFormat
+from src.modules.exporting.schemas import ChartBlock, ChartShape, ExportDocument, FileFormat
 
 DRESS = Dress(brand=Brand(), client="Acme", logo=None, made_at=datetime(2026, 12, 29, tzinfo=UTC))
 
@@ -90,3 +90,36 @@ def test_quiet_days_are_counted_not_printed_but_unmeasured_days_stay() -> None:
     assert (
         sum(isinstance(row[0], datetime) for row in book["Tall"].iter_rows(values_only=True)) == 9
     )
+
+
+@pytest.mark.parametrize(
+    ("rows", "limit", "total", "shape"),
+    [
+        (6, 15, None, ChartShape.DONUT),
+        (20, 15, None, ChartShape.BARS),
+        (6, 15, 40, ChartShape.BARS),
+    ],
+)
+def test_a_ring_is_drawn_only_when_it_holds_every_part(
+    rows: int, limit: int, total: int | None, shape: ChartShape
+) -> None:
+    block = _chart("donut", 1, rows) | {"limit": limit}
+    block["table"]["total_rows"] = total
+    data = chart_data(ChartBlock.model_validate(block))
+    assert data is not None
+    assert data.shape is shape
+    text = "".join(
+        page.extract_text()
+        for page in PdfReader(io.BytesIO(render(_document(block), FileFormat.PDF, DRESS))).pages
+    )
+    # Bars print the figure and no share, so nothing disagrees with the table.
+    assert ("%" in text) is (shape is ChartShape.DONUT)
+
+
+def test_the_note_does_not_promise_rows_the_screen_never_sent() -> None:
+    block = _chart("bars", 1, 6)
+    table = ChartBlock.model_validate(block).table.model_copy(update={"total_rows": 40})
+    table.columns[1].data_only = True
+    note = hidden_note(table, paper_table(table))
+    assert "6 of 40 rows" in note
+    assert "hold those 6 rows and every column" in note

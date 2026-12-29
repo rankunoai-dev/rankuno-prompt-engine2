@@ -14,7 +14,7 @@ Three decisions here are about safety rather than plumbing:
 
 from __future__ import annotations
 
-import threading
+import asyncio
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -42,7 +42,11 @@ _WAIT_SECONDS: Final = 30.0
 
 
 class _CappedRoute(APIRoute):
-    """Refuses an oversized body before FastAPI reads it into memory."""
+    """Bounds the size of a body, and how many are parsed and rendered at once.
+
+    The wait for a turn happens here, on the event loop, so a queue of exports
+    holds none of the worker threads the other routes run in.
+    """
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         """Wrap the normal handler with the size check."""
@@ -57,6 +61,14 @@ class _CappedRoute(APIRoute):
             if int(length) > MAX_BODY_BYTES:
                 detail = "This selection is too large for one file. Narrow the filters and retry."
                 return JSONResponse(status_code=413, content={"detail": detail})
+            slots: asyncio.Semaphore = request.app.state.export_slots
+            # Read first (it is kept on the request), so a slow upload holds no slot.
+            await request.body()
+            try:
+                await asyncio.wait_for(slots.acquire(), timeout=_WAIT_SECONDS)
+            except TimeoutError:
+                detail = "Other files are being made. Try again in a moment."
+                return JSONResponse(status_code=429, content={"detail": detail})
             try:
                 return await inner(request)
             except RequestValidationError as exc:
@@ -64,6 +76,8 @@ class _CappedRoute(APIRoute):
                 # table, or a NaN that cannot be written as JSON.
                 errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
                 return JSONResponse(status_code=422, content={"detail": errors[:20]})
+            finally:
+                slots.release()
 
         return _handler
 
@@ -85,22 +99,17 @@ def _dress(document: ExportDocument, store: ProjectStore, reports: ReportStore) 
 
 def register_export_routes(app: FastAPI, *, store: ProjectStore, reports: ReportStore) -> None:
     """Install the export route."""
+    # On the app, not in the route: FastAPI may build a route's handler per request.
+    app.state.export_slots = asyncio.Semaphore(_AT_ONCE)
     router = APIRouter(route_class=_CappedRoute)
-    slots = threading.BoundedSemaphore(_AT_ONCE)
 
     # A plain `def`: FastAPI runs it in a worker thread, so a long file does
     # not hold up every other request.
     @router.post("/api/export", response_class=Response)
     def export_document(body: ExportDocument, format: FileFormat) -> Response:
         """Render the posted document and return the file."""
-        if not slots.acquire(timeout=_WAIT_SECONDS):
-            detail = "Other files are being made. Try again in a moment."
-            return JSONResponse(status_code=429, content={"detail": detail})
-        try:
-            dress = _dress(body, store, reports)
-            data = render(body, format, dress)
-        finally:
-            slots.release()
+        dress = _dress(body, store, reports)
+        data = render(body, format, dress)
         _logger.info(
             "export_rendered",
             extra={
