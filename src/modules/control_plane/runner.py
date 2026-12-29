@@ -401,8 +401,9 @@ class ProjectRunner:
         if self._settings.sentiment_max_sentences_per_run <= 0:
             return None
         # Anthropic's key when set, else the OpenRouter key (ADR 0026); None means no key.
-        self._judge = judge_client(self._settings)
-        return self._judge
+        judge: SentimentJudge | None = judge_client(self._settings)
+        self._judge = judge
+        return judge
 
     def _judge_mentions(
         self, project: Project, outcome: RunOutcome, tracker: _ProgressTracker
