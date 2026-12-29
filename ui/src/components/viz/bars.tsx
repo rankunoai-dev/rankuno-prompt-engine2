@@ -47,6 +47,8 @@ export interface RateRow {
     labelText: string;
     color: string;
     bars: RateBar[];
+    /** A second, quieter figure after a single rate: "3 prompts". */
+    aside?: string;
 }
 
 /**
@@ -125,6 +127,7 @@ function RateRowView({ row }: { row: RateRow }) {
                         {pct(bar.value)}
                     </span>
                 ))}
+                {single && row.aside && <small>{row.aside}</small>}
             </div>
         </>
     );
