@@ -71,7 +71,9 @@ left. It sends the address and the title only; it does not fetch the page. The
 answer is stored in `page_readings`, keyed by page, with the model and rubric
 version. A page with a settled reading under today's rubric is not asked
 again, and a failed call never replaces a settled reading. "Unknown" is an
-allowed answer and is stored as such.
+allowed answer and is stored as such. There is one reading per page. After a
+rubric change a page goes back on the reader's work list, and its older
+reading keeps filing it until a newer one replaces it.
 
 The rules still decide first on every build. A stored reading fills in only
 where they have no answer, so a rule added later overrides the model.
@@ -129,7 +131,14 @@ again, so a second pass asks nothing.
 `scripts/research.py sentiment --project <id>` is a dry run that prints
 sentences per brand, calls and the worst case. `--approve-spend` runs it under
 `SENTIMENT_BACKFILL_BUDGET_USD` (default 0.25) with the same guards as the
-page reader. A failed call writes a row only where no verdict exists.
+page reader.
+
+A verdict on file is never replaced, by a failure or by another verdict. The
+key of `mention_judgements` is the sentence of one answer and has no rubric in
+it, so a second verdict would erase the first with its model, rubric version
+and date. A sentence already scored for an answer is left alone even after the
+rubric changes. Scoring stored sentences again under a newer rubric needs the
+rubric in the key and is not built.
 
 ### 9. The Visibility page shows the split for every brand
 

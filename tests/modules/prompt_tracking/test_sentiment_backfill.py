@@ -211,23 +211,71 @@ def test_three_failures_in_a_row_stop_the_pass_and_invent_nothing(db, one_at_a_t
 # -- never destructive -----------------------------------------------------------------
 
 
+def _stored(db: TimeSeriesDB, run_id: str = "run1") -> set[tuple[str, str, str, str]]:  # noqa: F811
+    """What makes a verdict history: its polarity, model, rubric and date."""
+    return {
+        (r.polarity, r.model, r.rubric_version, r.judged_at.isoformat())
+        for r in db.judgements_for(run_ids=[run_id])
+    }
+
+
+def test_a_verdict_on_file_is_never_replaced_when_the_rubric_moves_on(db, settings):  # noqa: F811
+    samples = [_sample(MENTIONS[:2])]
+    judge_samples(
+        db, FakeJudge([_label_all("negative")]), samples, CLIENT, settings, now=lambda: NOW
+    )
+    before = _stored(db)
+    assert {rubric for _, _, rubric, _ in before} == {RUBRIC_VERSION}
+    # The rubric moves on. The table's key has no rubric in it, so a second verdict
+    # would erase the first: the pass must ask nothing and write nothing.
+    judge = FakeJudge([_label_all("positive")])
+    with pytest.MonkeyPatch.context() as patch:
+        for module in ("sentiment", "sentiment_backfill"):
+            patch.setattr(f"src.modules.prompt_tracking.{module}.RUBRIC_VERSION", "2099-01-01.1")
+        plan = plan_backfill(db, samples, CLIENT, settings, model=MODEL, max_sentences=100)
+        summary = run(db, judge, samples, settings)
+    assert (plan.settled, plan.to_ask) == (2, 0)
+    assert judge.calls == []
+    assert (summary.settled, summary.asked, summary.spent_usd) == (2, 0, 0.0)
+    assert _stored(db) == before
+
+
+def test_a_copy_never_lands_on_a_verdict_on_file(db, settings):  # noqa: F811
+    old = [_sample(MENTIONS[:1])]
+    judge_samples(db, FakeJudge([_label_all("negative")]), old, CLIENT, settings, now=lambda: NOW)
+    before = _stored(db)
+    later = _sample(MENTIONS[:1], run_id="run2", at=NOW + timedelta(days=1))
+    with pytest.MonkeyPatch.context() as patch:
+        for module in ("sentiment", "sentiment_backfill"):
+            patch.setattr(f"src.modules.prompt_tracking.{module}.RUBRIC_VERSION", "2099-01-01.1")
+        # The same sentence is scored afresh in a newer answer, under the newer rubric...
+        first = run(db, FakeJudge([_label_all("positive")]), [later], settings)
+        # ...and a pass over both answers could copy that verdict onto the older one.
+        second = run(db, FakeJudge([]), [*old, later], settings)
+    assert (first.asked, first.scored) == (1, 1)
+    assert (second.settled, second.asked) == (2, 0)
+    assert _stored(db) == before
+    assert {polarity for polarity, _, _, _ in _stored(db, "run2")} == {"positive"}
+
+
 def test_a_failure_never_replaces_a_verdict_on_file(db, settings):  # noqa: F811
     samples = [_sample(MENTIONS[:2])]
     judge_samples(
         db, FakeJudge([_label_all("negative")]), samples, CLIENT, settings, now=lambda: NOW
     )
-    # The rubric moves on: both sentences are asked again, and this time the judge refuses
-    # one call and returns an unusable reply to the other.
-    with pytest.MonkeyPatch.context() as patch:
-        for module in ("sentiment", "sentiment_backfill"):
-            patch.setattr(f"src.modules.prompt_tracking.{module}.RUBRIC_VERSION", "2099-01-01.1")
-        refused = run(db, FakeJudge([_reply([], stop="refusal")]), samples, settings)
-        garbled = run(
-            db, FakeJudge([_reply([{"id": 1, "polarity": "glowing"}])]), samples, settings
-        )
-    assert (refused.asked, refused.refused, refused.scored) == (2, 2, 0)
-    assert (garbled.asked, garbled.unscored, garbled.scored) == (2, 2, 0)
-    assert set(polarity(db).values()) == {("ok", "negative")}
+    # A third sentence is new; the judge refuses the call it is in, then garbles a reply.
+    extra = _mention("client", "GEP", "Pricing for GEP is on the high side.")
+    wider = [_sample([*MENTIONS[:2], extra])]
+    refused = run(db, FakeJudge([_reply([], stop="refusal")]), wider, settings)
+    garbled = run(db, FakeJudge([_reply([{"id": 1, "polarity": "glowing"}])]), wider, settings)
+    assert (refused.settled, refused.asked, refused.refused) == (2, 1, 1)
+    assert (garbled.settled, garbled.asked, garbled.unscored) == (2, 1, 1)
+    verdicts = polarity(db)
+    assert verdicts[("client", "GEP SMART is praised for supplier risk tools.")] == (
+        "ok",
+        "negative",
+    )
+    assert sum(status == "ok" for status, _ in verdicts.values()) == 2  # noqa: PLR2004
 
 
 def test_a_failure_is_recorded_where_there_is_nothing_to_lose(db, settings):  # noqa: F811

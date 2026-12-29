@@ -76,6 +76,12 @@ Decision record: ADR 0037.
   listening; the snapshot was restored from a fresh dump of the working tree.
   Set `OPENAPI_URL` to an unreachable address to force the snapshot.
 
+- Found by the push gate's data reviewer, after the first commit: once the
+  rubric version changes, the sentiment pass would have asked again about
+  sentences already scored and replaced their verdicts, model and date. The
+  pass now leaves any verdict on file alone. No stored row was affected: the
+  rubric has not changed since the pass was written.
+
 ## Measured
 
 On a copy of the database, every period, nothing spent:

@@ -12,12 +12,16 @@ It differs from the crawl's step where running late changes what is safe:
   being sent, not against a flat per-call estimate.
 - It writes a row only for a sentence the judge was asked about. A sentence
   held back by the cap is counted and left alone, so the next pass picks it up.
-- It never replaces a verdict with a failure. A crawl scores each sentence
-  once; a later pass can fail on a sentence an earlier one scored, and an
-  `unscored` marker must not overwrite that score.
+- It never replaces a verdict on file, with a failure or with another verdict.
+  The table's key is the sentence of one answer and has no rubric in it, so a
+  second verdict would erase the first together with its model, rubric version
+  and date. A sentence scored for an answer under any rubric is therefore left
+  alone, even after the rubric moves on. Scoring it again under a newer rubric
+  needs the rubric in the key, which is not built.
 - It is paid for once: a sentence scored under today's rubric for the same
-  target, by any model, is not asked again, and each call's rows are stored as
-  they arrive, so an interrupted pass keeps what it paid for.
+  target in another answer, by any model, is copied and not asked again, and
+  each call's rows are stored as they arrive, so an interrupted pass keeps
+  what it paid for.
 
 The caller supplies the answers with their mention sentences already found.
 `research.mentions.samples_with_mentions` does that from the stored text with
@@ -129,11 +133,9 @@ class _Work:
             prompt_ids=sorted({c.prompt_id for c in candidates}),
         )
         # A verdict on file for this very sentence of this very answer, under any
-        # rubric: a failure may never be written over it.
+        # rubric. Nothing is written over it: not a failure, not a copy, not a new
+        # verdict. The key holds no rubric, so a second row would erase the first.
         self.scored: set[_Key] = {_key(r) for r in stored if r.status == "ok"}
-        current = {
-            _key(r) for r in stored if r.status == "ok" and r.rubric_version == RUBRIC_VERSION
-        }
         # The same sentence about the same target scored elsewhere, by any model.
         elsewhere = {
             (r.sentence_sha1, r.entity): r
@@ -149,7 +151,7 @@ class _Work:
         self.settled = 0
         pending: list[SentenceCandidate] = []
         for c in candidates:
-            if _key(c) in current:
+            if _key(c) in self.scored:
                 self.settled += 1
                 continue
             hit = cached.get((c.sentence_sha1, c.entity)) or elsewhere.get(
@@ -318,10 +320,9 @@ def backfill_sentiment(  # noqa: PLR0913 - the pass's inputs and its limits, eac
             summary.unscored += unscored
             if reply.stop_reason == "refusal":
                 summary.refused += len(batch)
-            # A failure is recorded only where no verdict is on file to lose.
-            db.record_judgements(
-                [r for r in rows if r.status == "ok" or _key(r) not in work.scored]
-            )
+            # Nothing asked here had a verdict on file; the filter keeps it that way
+            # if the selection above ever changes.
+            db.record_judgements([r for r in rows if _key(r) not in work.scored])
         handled += len(batch)
         if progress is not None:
             progress(handled, total)

@@ -506,11 +506,11 @@ scripts/research.py sentiment --approve-spend  ─▶ research.mentions ─▶ s
 | Piece | Role |
 | :-- | :-- |
 | `enrichment.page_types.classify_page` | Pure rules, in a fixed order: Google's own surfaces, who publishes the site, the file format, the front page, then what the address and title say. Returns nothing when they do not settle it |
-| `enrichment.page_reader.read_pages` | Sends address and title only. One stored reading per page, per rubric version; a failed call never replaces a settled reading. Worst-case cost checked against the cap before every call |
+| `enrichment.page_reader.read_pages` | Sends address and title only. One stored reading per page; a page settled under today's rubric is not asked again, and a failed call never replaces a settled reading. Worst-case cost checked against the cap before every call |
 | `visibility._Profile.rival_owning` | A configured domain first; failing that, the site's first label against each rival's name run together, so an accepted brand owns its own site. The client's sites are never handed over |
 | `visibility.unfiled_pages` | The reader's work list, built from the same scope as the overview, so the reader is never asked about a page the overview does not show |
 | `research.mentions.samples_with_mentions` | Sentences naming the client or a rival, re-derived from stored text with the analyst's rulings applied. Nothing is written back |
-| `prompt_tracking.sentiment_backfill` | The crawl's judge over stored answers: same rubric, table and per-answer limits. A sentence already scored for a brand is copied, not asked again |
+| `prompt_tracking.sentiment_backfill` | The crawl's judge over stored answers: same rubric, table and per-answer limits. A verdict on file is never replaced, even after a rubric change; a sentence scored for a brand in another answer is copied, not asked again |
 | `visibility._sentiment_rows` | Pooled sentence counts per brand. A sentence two spellings matched counts once; a row the judge could not score is not a verdict |
 
 `reporting` reads `enrichment` and `research`; `sentiment_backfill` stays in

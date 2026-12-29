@@ -11,6 +11,10 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
     reader's accuracy is unmeasured (a spot check by eye only), and it reads
     an address and a title, not the page. Other projects have no readings and
     no sentiment for accepted rivals until an owner runs the passes for them.
+  - `src/modules/prompt_tracking/sentiment_backfill.py` — a sentence scored
+    under an older rubric cannot be scored again: the key of
+    `mention_judgements` has no rubric in it, so the pass leaves the stored
+    verdict alone rather than erase it.
   - `scripts/export_excel.py` — the hand-run export has no "Citation types"
     sheet; only the workbook built through the control plane has one.
   - `src/modules/reporting/workbook.py` — the sentiment columns cover the

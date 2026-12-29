@@ -322,7 +322,13 @@ class EnrichmentStore:
         }
 
     def page_types(self) -> dict[str, str]:
-        """Page key -> the kind the reader named, for every page it could name."""
+        """Page key -> the kind the reader named, for every page it could name.
+
+        Whatever rubric the reading was made under: a page is not sent back to
+        "not classified" because the rubric moved on. It stays on the reader's
+        work list (`page_reader.pending_pages`) and the next reading replaces
+        this one; until then the older kind is shown.
+        """
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT page_key, page_type FROM page_readings "
