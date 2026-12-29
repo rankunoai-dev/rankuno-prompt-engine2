@@ -578,7 +578,7 @@ class InsightBasis(StrictModel):
     """What the insights were computed from."""
 
     consolidation_id: str | None
-    computed_from: str = Field(description="consolidation | latest_crawl | none")
+    computed_from: str = Field(description="consolidation | latest_crawl | stored_run | none")
     crawls: int = Field(ge=0)
     samples: int = Field(ge=0)
     low_confidence: bool

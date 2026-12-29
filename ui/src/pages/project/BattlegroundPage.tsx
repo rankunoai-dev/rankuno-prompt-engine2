@@ -165,7 +165,7 @@ export function BattlegroundPage() {
             notes={[
                 mode === "consolidated" &&
                     !positions?.consolidation &&
-                    `Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls done, so cells show the latest single crawl.`,
+                    `Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls done, so cells show the latest stored answers.`,
             ]}
         >
             <Space direction="vertical" size={16} style={{ width: "100%" }}>
@@ -237,7 +237,7 @@ export function BattlegroundPage() {
                         type="warning"
                         showIcon
                         message={`Low confidence: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls`}
-                        description="Cells show the latest single crawl until the first consolidation."
+                        description="Cells show the latest stored answers until the first consolidation."
                     />
                 )}
 

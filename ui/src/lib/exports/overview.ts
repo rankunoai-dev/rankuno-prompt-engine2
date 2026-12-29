@@ -27,6 +27,9 @@ export const CHANGE_LABEL: Record<string, string> = {
 export function confidenceNote(insights: Insights | undefined, project: Project): string | null {
     const basis = insights?.basis;
     if (!basis?.low_confidence) return null;
+    if (basis.computed_from === "stored_run") {
+        return `Low confidence: these figures rest on one stored run (${basis.samples} answers) that was not a full crawl of this project. Treat them as early signals.`;
+    }
     return `Low confidence: these figures rest on ${basis.crawls} of the ${project.consolidation_runs} crawls the project asks for (${basis.samples} answers). Treat them as early signals.`;
 }
 

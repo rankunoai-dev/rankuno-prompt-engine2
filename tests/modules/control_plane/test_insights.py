@@ -352,6 +352,28 @@ def test_insights_with_nothing_recorded(store, db, project, prompts):
     assert view.actions == [] and view.fanout == [] and view.claims == []
 
 
+def test_insights_read_a_stored_run_that_was_never_a_crawl(store, db, project, prompts):
+    """A project created over a one-off run has answers but no crawl of its own."""
+    positions = PositionStore(db.path)
+    for prompt in prompts:
+        db.upsert_prompt(_record(prompt.prompt_id, project.client.lob, None), "GEP")
+    for run, tracked in (("one-off", prompts), ("later-partial", prompts[:1])):
+        at = NOW + timedelta(days=run == "later-partial")
+        for prompt in tracked:
+            snapshot = _snapshot(Engine.PERPLEXITY, at, 2, mention=1.0)
+            db.record_snapshot(prompt.prompt_id, snapshot, run)
+    view = _engine(db, positions).build(project, prompts, now=NOW + timedelta(days=2))
+    # the run covering both prompts wins over the newer one that covers a single prompt
+    assert view.basis.computed_from == "stored_run" and view.basis.samples == 4
+    assert view.basis.crawls == 0 and view.basis.low_confidence
+    health = {h.engine: h for h in view.health}
+    assert health[Engine.PERPLEXITY].cited_rate == 1.0
+    # it stays out of the window: nothing is pending and nothing can be consolidated
+    assert positions.runs_since_last_consolidation(project.id) == 0
+    with pytest.raises(ValueError, match="No completed crawl"):
+        positions.consolidate(project, prompts, window_runs=1, trigger="manual")
+
+
 # -- prompt scope (cycle 0013) ---------------------------------------------------
 
 

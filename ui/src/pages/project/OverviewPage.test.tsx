@@ -1,8 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { renderApp } from "@/test/render";
 import { App } from "@/App";
+import type { Insights } from "@/api/endpoints";
 import { PROJECT_ID, mockState } from "@/mocks/handlers";
+import { buildInsights } from "@/mocks/insights";
+import { server } from "@/mocks/server";
 
 /** Action groups start closed; expand every one so the cards inside can be counted. */
 async function openAllGroups() {
@@ -33,6 +37,31 @@ describe("overview and actions", () => {
         expect(screen.getAllByLabelText(/Mark done:/).length).toBeGreaterThan(0);
         expect(screen.getAllByLabelText(/Mark done:/).length).toBeLessThanOrEqual(3);
         expect(screen.getByText(/No previous consolidation to compare/)).toBeInTheDocument();
+    });
+
+    it("says the figures come from a stored run when the project has no crawl of its own", async () => {
+        const insights = buildInsights(
+            mockState.projects[0]!,
+            mockState.results[PROJECT_ID]!,
+            null,
+            [],
+        );
+        insights.basis = {
+            ...insights.basis,
+            computed_from: "stored_run",
+            crawls: 0,
+            samples: 300,
+        };
+        server.use(
+            http.get("/api/projects/:id/insights", () =>
+                HttpResponse.json(insights satisfies Insights),
+            ),
+        );
+        renderApp(<App />, { route: `/projects/${PROJECT_ID}/overview` });
+        expect(await screen.findByText(/Low confidence: 0 of 3 crawls/)).toBeInTheDocument();
+        expect(screen.getByText(/one stored run \(300 samples\)/)).toBeInTheDocument();
+        expect(await screen.findByText(/300 answers over one stored run/)).toBeInTheDocument();
+        expect(screen.queryByText(/No crawl yet/)).not.toBeInTheDocument();
     });
 
     it("checks an action off and it moves to the Done group on the actions page", async () => {

@@ -85,7 +85,9 @@ export function OverviewPage() {
                                 ? `Computed from consolidation ${basis.consolidation_id?.slice(0, 8)} over ${basis.samples} samples.`
                                 : basis.computed_from === "latest_crawl"
                                   ? `Computed from the latest single crawl (${basis.samples} samples). Verdicts firm up after ${project.consolidation_runs} full crawls.`
-                                  : "No crawl yet. Run the project from the Runs tab."
+                                  : basis.computed_from === "stored_run"
+                                    ? `Computed from one stored run (${basis.samples} samples) that was not a full crawl of this project, so it does not count towards the ${project.consolidation_runs}.`
+                                    : "No crawl yet. Run the project from the Runs tab."
                         }
                     />
                 )}

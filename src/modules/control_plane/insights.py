@@ -333,9 +333,14 @@ class InsightEngine:
         else:
             positions, crawls = self._positions.compute(project, prompts, window_runs=1)
             run_ids = sorted({rid for c in crawls for rid in c.run_ids})
+            computed_from = "latest_crawl" if crawls else "none"
+            if not crawls:
+                positions, stored_run = self._positions.compute_stored_run(project, prompts)
+                if stored_run is not None:
+                    run_ids, computed_from = [stored_run], "stored_run"
             basis = InsightBasis(
                 consolidation_id=None,
-                computed_from="latest_crawl" if crawls else "none",
+                computed_from=computed_from,
                 crawls=len(crawls),
                 samples=sum(p.samples for p in positions),
                 low_confidence=True,
