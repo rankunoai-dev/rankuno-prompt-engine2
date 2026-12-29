@@ -132,7 +132,14 @@ module = ["docx.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "src.modules.exporting.*"
+module = [
+    "src.modules.exporting.pdf",
+    "src.modules.exporting.pdf_chart",
+    "src.modules.exporting.sheet",
+    "src.modules.exporting.sheet_chart",
+    "src.modules.exporting.word",
+    "src.modules.exporting.word_chart",
+]
 disallow_subclassing_any = false
 disallow_any_unimported = false
 

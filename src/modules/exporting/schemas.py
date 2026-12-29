@@ -48,6 +48,8 @@ MAX_TEXT: Final = 32_000
 _HEX: Final = r"^#[0-9a-fA-F]{6}$"
 
 Text = Annotated[str, Field(max_length=MAX_TEXT)]
+# JSON from Python clients may carry NaN and Infinity; no renderer can draw them.
+Finite = Annotated[float, Field(allow_inf_nan=False)]
 Label = Annotated[str, Field(max_length=400)]
 Colour = Annotated[str, Field(pattern=_HEX)]
 
@@ -89,11 +91,11 @@ class ColumnKind(StrEnum):
 class Rate(StrictModel):
     """A share with the counts behind it and its stored 95% range, where known."""
 
-    rate: float | None = None
+    rate: Finite | None = None
     hits: int | None = None
     total: int | None = None
-    low: float | None = None
-    high: float | None = None
+    low: Finite | None = None
+    high: Finite | None = None
 
 
 class Link(StrictModel):
@@ -106,7 +108,7 @@ class Link(StrictModel):
 Cell = (
     StrictBool
     | StrictInt
-    | StrictFloat
+    | Annotated[StrictFloat, Field(allow_inf_nan=False)]
     | Text
     | Rate
     | Link

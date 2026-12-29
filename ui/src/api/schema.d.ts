@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Document
+         * @description Render the posted document and return the file.
+         */
+        post: operations["export_document_api_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1103,6 +1123,51 @@ export interface components {
             show_spend: boolean;
         };
         /**
+         * ChartBlock
+         * @description A drawing of some columns of a table, with that table printed under it.
+         */
+        ChartBlock: {
+            /**
+             * Category
+             * @default 0
+             */
+            category: number;
+            /**
+             * Limit
+             * @description Most categories a drawing holds.
+             * @default 15
+             */
+            limit: number;
+            /** Row Colours */
+            row_colours?: (string | null)[];
+            /** Series */
+            series: components["schemas"]["ChartSeries"][];
+            /** @default bars */
+            shape: components["schemas"]["ChartShape"];
+            table: components["schemas"]["TableBlock"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+        };
+        /**
+         * ChartSeries
+         * @description One measured column of the chart's table.
+         */
+        ChartSeries: {
+            /** Colour */
+            colour?: string | null;
+            /** Column */
+            column: number;
+        };
+        /**
+         * ChartShape
+         * @description The drawings every format can make natively.
+         * @enum {string}
+         */
+        ChartShape: "bars" | "stacked" | "line" | "donut";
+        /**
          * Citation
          * @description One source an engine attributed its answer to.
          */
@@ -1312,6 +1377,54 @@ export interface components {
              */
             subtopics?: string[];
         };
+        /**
+         * Column
+         * @description One column of a table.
+         */
+        Column: {
+            /**
+             * Blank
+             * @description What an unmeasured value prints as on paper.
+             * @default —
+             */
+            blank: string;
+            /**
+             * Data Only
+             * @description Too wide or too detailed for a page: Excel and CSV only.
+             * @default false
+             */
+            data_only: boolean;
+            /**
+             * Decimals
+             * @default 0
+             */
+            decimals: number;
+            /** @default text */
+            kind: components["schemas"]["ColumnKind"];
+            /**
+             * Note
+             * @description What the column means, when its title cannot say it.
+             */
+            note?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ColumnKind
+         * @description How a column's values are printed, and what Excel stores.
+         * @enum {string}
+         */
+        ColumnKind:
+            | "text"
+            | "number"
+            | "percent"
+            | "usd"
+            | "date"
+            | "datetime"
+            | "rate"
+            | "link"
+            | "list"
+            | "flag";
         /**
          * ConsolidatedPosition
          * @description One prompt on one platform, positioned over a window of crawls.
@@ -1823,6 +1936,39 @@ export interface components {
             url?: string | null;
         };
         /**
+         * ExportDocument
+         * @description Everything one file holds, in reading order.
+         */
+        ExportDocument: {
+            /** Blocks */
+            blocks: (
+                | components["schemas"]["FiguresBlock"]
+                | components["schemas"]["TableBlock"]
+                | components["schemas"]["ChartBlock"]
+                | components["schemas"]["ProseBlock"]
+                | components["schemas"]["HeadingBlock"]
+            )[];
+            /**
+             * Internal
+             * @description Our own costs and operations: marked internal and never client-branded.
+             * @default false
+             */
+            internal: boolean;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Project Id
+             * @description Whose brand dresses the file. The brand itself is never posted.
+             */
+            project_id?: string | null;
+            /** Scope */
+            scope?: components["schemas"]["ScopeItem"][];
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
          * ExportFormat
          * @description A file a workbook request can produce.
          *
@@ -1882,6 +2028,55 @@ export interface components {
             /** Verified */
             verified?: number | null;
         };
+        /**
+         * Figure
+         * @description One headline number.
+         */
+        Figure: {
+            /**
+             * Decimals
+             * @default 0
+             */
+            decimals: number;
+            /** @default number */
+            kind: components["schemas"]["ColumnKind"];
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /** Value */
+            value?:
+                | boolean
+                | number
+                | string
+                | components["schemas"]["Rate"]
+                | components["schemas"]["Link"]
+                | string[]
+                | null;
+        };
+        /**
+         * FiguresBlock
+         * @description A row of headline numbers.
+         */
+        FiguresBlock: {
+            /** Items */
+            items: components["schemas"]["Figure"][];
+            /** Note */
+            note?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "figures";
+        };
+        /**
+         * FileFormat
+         * @description The files a screen can be saved as.
+         * @enum {string}
+         */
+        FileFormat: "pdf" | "docx" | "xlsx" | "csv";
         /**
          * FreshnessProfile
          * @description Age of cited sources on one platform (vendor-dated sources only).
@@ -1943,6 +2138,21 @@ export interface components {
             total_fetches: number;
             /** Url Key */
             url_key: string;
+        };
+        /**
+         * HeadingBlock
+         * @description Starts a part of the document: a tab of a screen, a group of cards.
+         */
+        HeadingBlock: {
+            /** Intro */
+            intro?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heading";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2040,6 +2250,16 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "finished" | "failed";
+        /**
+         * Link
+         * @description Text that points somewhere. Only http(s) targets become live links.
+         */
+        Link: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
+        };
         /**
          * Locale
          * @description The market a crawl is executed from.
@@ -2825,6 +3045,29 @@ export interface components {
             };
         };
         /**
+         * ProseBlock
+         * @description Running text: an answer, a prescription, a list of caveats.
+         */
+        ProseBlock: {
+            /** Paragraphs */
+            paragraphs: string[];
+            /** @default body */
+            style: components["schemas"]["ProseStyle"];
+            /** Title */
+            title?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prose";
+        };
+        /**
+         * ProseStyle
+         * @description How running text is set.
+         * @enum {string}
+         */
+        ProseStyle: "body" | "bullets" | "quote";
+        /**
          * RangesSnapshot
          * @description When the bundled IP ranges were taken, per vendor.
          */
@@ -2845,6 +3088,22 @@ export interface components {
          * @enum {string}
          */
         RankQueryKind: "PROMPT" | "KEYWORD";
+        /**
+         * Rate
+         * @description A share with the counts behind it and its stored 95% range, where known.
+         */
+        Rate: {
+            /** High */
+            high?: number | null;
+            /** Hits */
+            hits?: number | null;
+            /** Low */
+            low?: number | null;
+            /** Rate */
+            rate?: number | null;
+            /** Total */
+            total?: number | null;
+        };
         /**
          * RejectedPage
          * @description A client page an engine consulted and did not cite.
@@ -3341,6 +3600,16 @@ export interface components {
             window_crawls: number;
         };
         /**
+         * ScopeItem
+         * @description One filter or setting in force when the file was made.
+         */
+        ScopeItem: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
          * SentimentCoverage
          * @description Whether the sentiment figures can be trusted, and why not when they cannot.
          */
@@ -3486,6 +3755,42 @@ export interface components {
          * @enum {string}
          */
         StabilityState: "unknown" | "stable" | "volatile" | "failing";
+        /**
+         * TableBlock
+         * @description Rows and columns, every row the screen holds rather than the visible page.
+         */
+        TableBlock: {
+            /** Basis */
+            basis?: string | null;
+            /** Columns */
+            columns: components["schemas"]["Column"][];
+            /** Empty */
+            empty?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Rows */
+            rows: (
+                | boolean
+                | number
+                | string
+                | components["schemas"]["Rate"]
+                | components["schemas"]["Link"]
+                | string[]
+                | null
+            )[][];
+            /** Title */
+            title: string;
+            /**
+             * Total Rows
+             * @description How many rows exist when the screen holds only some.
+             */
+            total_rows?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+        };
         /**
          * TrackedPrompt
          * @description A stored prompt.
@@ -4454,6 +4759,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BotSpecOut"][];
+                };
+            };
+        };
+    };
+    export_document_api_export_post: {
+        parameters: {
+            query: {
+                format: components["schemas"]["FileFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportDocument"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

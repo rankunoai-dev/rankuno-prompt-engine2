@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 
@@ -56,7 +57,13 @@ class _CappedRoute(APIRoute):
             if int(length) > MAX_BODY_BYTES:
                 detail = "This selection is too large for one file. Narrow the filters and retry."
                 return JSONResponse(status_code=413, content={"detail": detail})
-            return await inner(request)
+            try:
+                return await inner(request)
+            except RequestValidationError as exc:
+                # The default reply echoes the posted value, which may be a whole
+                # table, or a NaN that cannot be written as JSON.
+                errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+                return JSONResponse(status_code=422, content={"detail": errors[:20]})
 
         return _handler
 
@@ -86,11 +93,11 @@ def register_export_routes(app: FastAPI, *, store: ProjectStore, reports: Report
     @router.post("/api/export", response_class=Response)
     def export_document(body: ExportDocument, format: FileFormat) -> Response:
         """Render the posted document and return the file."""
-        dress = _dress(body, store, reports)
         if not slots.acquire(timeout=_WAIT_SECONDS):
             detail = "Other files are being made. Try again in a moment."
             return JSONResponse(status_code=429, content={"detail": detail})
         try:
+            dress = _dress(body, store, reports)
             data = render(body, format, dress)
         finally:
             slots.release()

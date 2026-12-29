@@ -67,7 +67,9 @@ def _top(chart: ChartData, stacked: bool) -> float:
     if chart.unit == "percent":
         return 1.0
     if stacked:
-        peak = max(sum(v or 0 for v in row) for row in zip(*(p.values for p in chart.plots)))  # noqa: B905
+        peak = max(
+            sum(v or 0 for v in row) for row in zip(*(p.values for p in chart.plots), strict=True)
+        )
     else:
         peak = max(v or 0 for p in chart.plots for v in p.values)
     if chart.unit == "number" and chart.decimals == 0:

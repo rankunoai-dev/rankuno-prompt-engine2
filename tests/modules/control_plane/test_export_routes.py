@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import io
+import json
 
 import pytest
 from pypdf import PdfReader
 
 from src.modules.control_plane import export_routes
+
+# F401/F811 below: pytest finds the shared fixtures by name, so they are
+# imported here and named again as arguments.
 from tests.modules.control_plane.test_report_routes import PNG, client, project_id  # noqa: F401
 
 BLOCK = {
@@ -50,6 +54,18 @@ def test_the_brand_comes_from_the_project_and_never_dresses_an_internal_file(
     text = _text(client.post("/api/export?format=pdf", json=internal))
     assert "Acme Client" not in text
     assert "INTERNAL" in text
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "-Infinity", "1e999"])
+@pytest.mark.parametrize("cell", ["{}", '{{"rate": {}}}'])
+def test_a_figure_that_is_not_a_number_is_refused(client, bad, cell):  # noqa: F811
+    good = json.dumps(DOC)
+    body = good.replace("0.4", cell.format(bad))
+    assert body != good
+    headers = {"Content-Type": "application/json"}
+    response = client.post("/api/export?format=pdf", content=body, headers=headers)
+    assert response.status_code == 422
+    assert "finite" in response.text
 
 
 def test_a_posted_brand_an_unknown_project_and_a_bad_format_are_refused(client):  # noqa: F811

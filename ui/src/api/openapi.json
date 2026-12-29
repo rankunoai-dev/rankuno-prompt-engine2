@@ -2340,6 +2340,48 @@
           }
         }
       }
+    },
+    "/api/export": {
+      "post": {
+        "summary": "Export Document",
+        "description": "Render the posted document and return the file.",
+        "operationId": "export_document_api_export_post",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileFormat"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2627,7 +2669,7 @@
               }
             ],
             "title": "Slack Hint",
-            "description": "Masked, e.g. 'hooks.slack.com/services/T04\u2026'."
+            "description": "Masked, e.g. 'hooks.slack.com/services/T04…'."
           },
           "email_count": {
             "type": "integer",
@@ -3163,6 +3205,109 @@
         "title": "Brand",
         "description": "How one project's reports are dressed."
       },
+      "ChartBlock": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "chart",
+            "title": "Type",
+            "default": "chart"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ChartShape",
+            "default": "bars"
+          },
+          "table": {
+            "$ref": "#/components/schemas/TableBlock"
+          },
+          "category": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Category",
+            "default": 0
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ChartSeries"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Series"
+          },
+          "row_colours": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "title": "Row Colours"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Most categories a drawing holds.",
+            "default": 15
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "table",
+          "series"
+        ],
+        "title": "ChartBlock",
+        "description": "A drawing of some columns of a table, with that table printed under it."
+      },
+      "ChartSeries": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Column"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column"
+        ],
+        "title": "ChartSeries",
+        "description": "One measured column of the chart's table."
+      },
+      "ChartShape": {
+        "type": "string",
+        "enum": [
+          "bars",
+          "stacked",
+          "line",
+          "donut"
+        ],
+        "title": "ChartShape",
+        "description": "The drawings every format can make natively."
+      },
       "Citation": {
         "properties": {
           "url": {
@@ -3545,6 +3690,76 @@
         ],
         "title": "ClientProfile",
         "description": "Everything the tracker needs to know about one client LOB."
+      },
+      "Column": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Title"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ColumnKind",
+            "default": "text"
+          },
+          "decimals": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Decimals",
+            "default": 0
+          },
+          "data_only": {
+            "type": "boolean",
+            "title": "Data Only",
+            "description": "Too wide or too detailed for a page: Excel and CSV only.",
+            "default": false
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "What the column means, when its title cannot say it."
+          },
+          "blank": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Blank",
+            "description": "What an unmeasured value prints as on paper.",
+            "default": "—"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "Column",
+        "description": "One column of a table."
+      },
+      "ColumnKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "number",
+          "percent",
+          "usd",
+          "date",
+          "datetime",
+          "rate",
+          "link",
+          "list",
+          "flag"
+        ],
+        "title": "ColumnKind",
+        "description": "How a column's values are printed, and what Excel stores."
       },
       "ConsolidateRequest": {
         "properties": {
@@ -4514,7 +4729,7 @@
           "GEMINI"
         ],
         "title": "Engine",
-        "description": "AI answer engines the tracker audits.\n\nValues name what was *actually called*, not the consumer product it\napproximates \u2014 `CHATGPT_SEARCH` is the OpenAI Responses API with the\n`web_search` tool, which is the closest programmatic proxy for ChatGPT\nSearch, not ChatGPT itself."
+        "description": "AI answer engines the tracker audits.\n\nValues name what was *actually called*, not the consumer product it\napproximates — `CHATGPT_SEARCH` is the OpenAI Responses API with the\n`web_search` tool, which is the closest programmatic proxy for ChatGPT\nSearch, not ChatGPT itself."
       },
       "EngineHealth": {
         "properties": {
@@ -4670,7 +4885,7 @@
           "not_configured"
         ],
         "title": "EngineStatus",
-        "description": "Why a prompt \u00d7 platform cell is empty.\n\nAbsence has three unrelated causes and they must not render alike: a platform\nthe project does not track, one it tracks but has never asked, and one that was\nasked and failed every time (Gemini's billing 429s account for 41 such pairs)."
+        "description": "Why a prompt × platform cell is empty.\n\nAbsence has three unrelated causes and they must not render alike: a platform\nthe project does not track, one it tracks but has never asked, and one that was\nasked and failed every time (Gemini's billing 429s account for 41 such pairs)."
       },
       "EvidenceQuote": {
         "properties": {
@@ -4736,6 +4951,106 @@
         ],
         "title": "EvidenceQuote",
         "description": "A sentence from an engine answer, with provenance."
+      },
+      "ExportDocument": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Title"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Whose brand dresses the file. The brand itself is never posted."
+          },
+          "internal": {
+            "type": "boolean",
+            "title": "Internal",
+            "description": "Our own costs and operations: marked internal and never client-branded.",
+            "default": false
+          },
+          "scope": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeItem"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Scope"
+          },
+          "notes": {
+            "items": {
+              "type": "string",
+              "maxLength": 32000
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Notes"
+          },
+          "blocks": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/FiguresBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/TableBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ChartBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/ProseBlock"
+                },
+                {
+                  "$ref": "#/components/schemas/HeadingBlock"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "chart": "#/components/schemas/ChartBlock",
+                  "figures": "#/components/schemas/FiguresBlock",
+                  "heading": "#/components/schemas/HeadingBlock",
+                  "prose": "#/components/schemas/ProseBlock",
+                  "table": "#/components/schemas/TableBlock"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Blocks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "blocks"
+        ],
+        "title": "ExportDocument",
+        "description": "Everything one file holds, in reading order."
       },
       "ExportFormat": {
         "type": "string",
@@ -4871,6 +5186,134 @@
         ],
         "title": "FetchedNotCited",
         "description": "A page a search or live-fetch crawler read repeatedly that its engine never cited."
+      },
+      "Figure": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Label"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "$ref": "#/components/schemas/Rate"
+              },
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 32000
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ColumnKind",
+            "default": "number"
+          },
+          "decimals": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Decimals",
+            "default": 0
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "Figure",
+        "description": "One headline number."
+      },
+      "FiguresBlock": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "figures",
+            "title": "Type",
+            "default": "figures"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Title"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "items"
+        ],
+        "title": "FiguresBlock",
+        "description": "A row of headline numbers."
+      },
+      "FileFormat": {
+        "type": "string",
+        "enum": [
+          "pdf",
+          "docx",
+          "xlsx",
+          "csv"
+        ],
+        "title": "FileFormat",
+        "description": "The files a screen can be saved as."
       },
       "FreshnessProfile": {
         "properties": {
@@ -5025,7 +5468,7 @@
           "ok_fetches"
         ],
         "title": "FunnelPage",
-        "description": "Fetch \u2192 Consulted \u2192 Cited for one client page."
+        "description": "Fetch → Consulted → Cited for one client page."
       },
       "HTTPValidationError": {
         "properties": {
@@ -5039,6 +5482,40 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HeadingBlock": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "heading",
+            "title": "Type",
+            "default": "heading"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Title"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "HeadingBlock",
+        "description": "Starts a part of the document: a tab of a screen, a group of cards."
       },
       "ImportBody": {
         "properties": {
@@ -5269,6 +5746,28 @@
         ],
         "title": "JobState",
         "description": "Lifecycle of a queued run."
+      },
+      "Link": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 32000,
+            "title": "Text"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "url"
+        ],
+        "title": "Link",
+        "description": "Text that points somewhere. Only http(s) targets become live links."
       },
       "Locale": {
         "properties": {
@@ -7106,6 +7605,58 @@
         "title": "PromptResult",
         "description": "Latest state of one prompt across the project's platforms."
       },
+      "ProseBlock": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "prose",
+            "title": "Type",
+            "default": "prose"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "style": {
+            "$ref": "#/components/schemas/ProseStyle",
+            "default": "body"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string",
+              "maxLength": 32000
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Paragraphs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paragraphs"
+        ],
+        "title": "ProseBlock",
+        "description": "Running text: an answer, a prescription, a list of caveats."
+      },
+      "ProseStyle": {
+        "type": "string",
+        "enum": [
+          "body",
+          "bullets",
+          "quote"
+        ],
+        "title": "ProseStyle",
+        "description": "How running text is set."
+      },
       "RangesSnapshot": {
         "properties": {
           "fetched_at": {
@@ -7142,6 +7693,69 @@
         ],
         "title": "RankQueryKind",
         "description": "Which query string an organic ranking was measured for."
+      },
+      "Rate": {
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "hits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hits"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Rate",
+        "description": "A share with the counts behind it and its stored 95% range, where known."
       },
       "RejectedPage": {
         "properties": {
@@ -7724,7 +8338,7 @@
           "phase": {
             "type": "string",
             "title": "Phase",
-            "description": "queued|planning|harvest|audit|\u2026|done",
+            "description": "queued|planning|harvest|audit|…|done",
             "default": "queued"
           },
           "message": {
@@ -8152,6 +8766,28 @@
         "title": "SamplingView",
         "description": "`GET /api/projects/{id}/sampling`: a dry run of the next crawl."
       },
+      "ScopeItem": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 32000,
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ScopeItem",
+        "description": "One filter or setting in force when the file was made."
+      },
       "SentimentCoverage": {
         "properties": {
           "configured": {
@@ -8501,7 +9137,130 @@
           "failing"
         ],
         "title": "StabilityState",
-        "description": "How settled a prompt \u00d7 platform pair is across its recent crawls (ADR 0025)."
+        "description": "How settled a prompt × platform pair is across its recent crawls (ADR 0025)."
+      },
+      "TableBlock": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "table",
+            "title": "Type",
+            "default": "table"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Title"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "empty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empty"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "type": "array",
+            "maxItems": 80,
+            "minItems": 1,
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 32000
+                  },
+                  {
+                    "$ref": "#/components/schemas/Rate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Link"
+                  },
+                  {
+                    "items": {
+                      "type": "string",
+                      "maxLength": 32000
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "title": "Rows"
+          },
+          "total_rows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Rows",
+            "description": "How many rows exist when the screen holds only some."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "columns",
+          "rows"
+        ],
+        "title": "TableBlock",
+        "description": "Rows and columns, every row the screen holds rather than the visible page."
       },
       "TrackedPrompt": {
         "properties": {
