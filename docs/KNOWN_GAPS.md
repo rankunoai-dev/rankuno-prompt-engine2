@@ -5,6 +5,30 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/brand/`, the Brand performance tab (cycle 0036, ADR 0039):
+  - Not built from the vendor report it was compared with: movement over time,
+    themes in what answers say about a brand, and advice. Runs have no fixed
+    cadence yet, so a trend would compare uneven periods.
+  - `answers.py` `read_answers` — an answer kept only as a cut excerpt is left
+    out here and counted on the Visibility tab, so the client's figure differs
+    between the two tabs for a project that holds such answers. A project that
+    tracks fewer prompts than its line of business differs too. The page prints
+    both counts.
+  - `answers.py` `_with_sentiment` — scored sentences are matched to an answer
+    by a time cut to the second. Two answers to one prompt on one platform in
+    the same second would share sentences. The stored data holds none.
+  - `answers.py` `_naming_order` — the place is where a listed spelling first
+    appears. A brand written only in a spelling nobody listed is not named at
+    all, so a rival with a missing short name is undercounted. The page warns
+    only where the brand reader has run for the project.
+  - `rollup.py` `_sentiment` — a rival has sentiment only after an owner runs
+    `scripts/research.py sentiment` for the project. Until then "not scored".
+  - `rollup.py` `is_platform_link` — the list of platform links is fixed
+    (Google and Bing search, maps and redirect pages). A new platform's own
+    links would count as a source until added.
+  - `ui/src/app/AppShell.tsx` — at phone width the side rail keeps its full
+    width, so every project tab scrolls sideways. This tab's wide tables make
+    it worse; the fault is older than the tab.
 - Kinds of page cited, sentiment on stored answers (cycle 0034, ADR 0037):
   - `src/modules/enrichment/page_reader.py`, `scripts/enrich.py pages`,
     `scripts/research.py sentiment` — each has run once, on one project. The

@@ -18,6 +18,7 @@ import type {
     BotSpecOut,
     CrawlerImportResult,
     CrawlerLogView,
+    BrandPerformance,
     VisibilityOverview,
     AtlasDataset,
     ReportRecord,
@@ -60,6 +61,7 @@ import atlasFixture from "./fixtures/atlas.json";
 import crawlerBotsFixture from "./fixtures/crawler_bots.json";
 import crawlerLogsFixture from "./fixtures/crawler_logs.json";
 import visibilityFixture from "./fixtures/visibility.json";
+import brandFixture from "./fixtures/brand_performance.json";
 
 export const PROJECT_ID = "e42161487b61";
 export const PROJECT_2_ID = "44848df7cc57";
@@ -86,6 +88,7 @@ interface MockState {
     /** Crawler-log view per project (ADR 0022). */
     crawlerLogs: Record<string, CrawlerLogView>;
     visibilityCalls: { period: string; engines: string[] }[];
+    brandCalls: { period: string; engines: string[]; topic: string | null; names: string | null }[];
     alerts: Record<string, AlertDestinationView & { webhook: string | null; emails: string[] }>;
     alertEvents: Record<string, AlertRecord[]>;
 }
@@ -138,6 +141,7 @@ function fresh(): MockState {
             [PROJECT_ID]: clone(crawlerLogsFixture as unknown as CrawlerLogView),
         },
         visibilityCalls: [],
+        brandCalls: [],
         alerts: {},
         alertEvents: {},
     };
@@ -726,6 +730,36 @@ export const visibilityHandlers = [
     }),
 ];
 
+/** The comparison is stored for the first project; any other has nothing to compare. */
+export const brandHandlers = [
+    http.get("/api/projects/:id/brand-performance", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const view = clone(brandFixture as unknown as BrandPerformance);
+        if (id !== PROJECT_ID) {
+            return HttpResponse.json({
+                ...view,
+                scope: { ...view.scope, runs: [], engines: [], prompts: 0, answers: 0 },
+                brands: [],
+                questions: [],
+                topics: [],
+                domains: [],
+                pages: [],
+                platform_links: [],
+                notes: ["No stored answer matches this period and these filters."],
+            });
+        }
+        mockState.brandCalls.push({
+            period: query.get("period") ?? "latest",
+            engines: query.getAll("engine"),
+            topic: query.get("topic"),
+            names: query.get("names"),
+        });
+        return HttpResponse.json(view);
+    }),
+];
+
 export const crawlerHandlers = [
     http.get("/api/crawler-logs/bots", () =>
         HttpResponse.json(crawlerBotsFixture as unknown as BotSpecOut[]),
@@ -1098,6 +1132,7 @@ export const handlers = [
     ...reportHandlers,
     ...crawlerHandlers,
     ...visibilityHandlers,
+    ...brandHandlers,
     ...samplingHandlers,
     ...plannedHandlers,
 ];

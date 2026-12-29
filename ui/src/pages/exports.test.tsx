@@ -63,6 +63,7 @@ const PAGES: [string, string[]][] = [
         at("visibility"),
         ["By platform", "Your performing topics", "Your cited pages", "Kinds of page cited"],
     ],
+    [at("brands"), ["Tracked brands", "Brands by platform", "Questions", "Cited sites"]],
     [at("crawlers"), []],
     ["/atlas", []],
 ];

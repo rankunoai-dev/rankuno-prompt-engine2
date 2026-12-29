@@ -419,7 +419,16 @@ keyword. "AI-adjusted volume" and "audience" on the page are models built on
 those volumes, and the page says so. Brands nobody configured come from
 `scripts/research.py discover` (ADR 0033).
 
-The same tab splits citations by **kind of page** (ADR 0037): listicle, review
+The **Brand performance** tab (`GET /api/projects/{id}/brand-performance`) reads
+the same answers brand by brand, for the project's own tracked prompts
+(ADR 0039). It gives, for the client and every tracked rival, the share of
+answers naming it, its share of all mentions, the place it is named in, how it
+is described and where it is linked; then each question with who wins it, and
+the sites and pages the answers cite. Share of mentions is a plain share and
+naming order is a separate column. A rival nobody has scored for sentiment says
+"not scored". The route only reads and calls no vendor.
+
+The Visibility tab splits citations by **kind of page** (ADR 0037): listicle, review
 site, product page, blog, academic, forum, video, PDF, news, support,
 reference, map listing, shopping listing, homepage, other. It gives the share
 of each kind for all citations, the brand's own pages, each rival's pages and
@@ -504,6 +513,11 @@ src/modules/enrichment/
                    capped Semrush passes), schemas; scripts/enrich.py is the door (ADR 0034)
                    page_types (what kind of page a citation is, by rule), page_reader
                    (the judge model files the rest, stored in page_readings; ADR 0037)
+src/modules/brand/
+                   answers (one record per stored answer: who is named, in what
+                   order, who is linked, how each is described), rollup (brands,
+                   questions, topics, sources), schemas; served by
+                   control_plane/brand_routes (ADR 0039)
 src/modules/reporting/
                    visibility (the overview rollup), visibility_inputs (what the paid
                    passes stored), citation_sheet (kinds of page, in the workbook),

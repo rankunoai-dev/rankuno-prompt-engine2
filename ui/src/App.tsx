@@ -26,6 +26,11 @@ const RunsPage = lazy(() =>
 const ActionsPage = lazy(() =>
     import("./pages/project/ActionsPage").then((m) => ({ default: m.ActionsPage })),
 );
+const BrandPerformancePage = lazy(() =>
+    import("./pages/project/BrandPerformancePage").then((m) => ({
+        default: m.BrandPerformancePage,
+    })),
+);
 const VisibilityPage = lazy(() =>
     import("./pages/project/VisibilityPage").then((m) => ({ default: m.VisibilityPage })),
 );
@@ -117,6 +122,14 @@ export function App() {
                         element={
                             <Suspense fallback={fallback}>
                                 <VisibilityPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route
+                        path="brands"
+                        element={
+                            <Suspense fallback={fallback}>
+                                <BrandPerformancePage />
                             </Suspense>
                         }
                     />

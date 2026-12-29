@@ -14,6 +14,7 @@ import {
     endpoints,
     type ActionUpdate,
     type AlertDestinationUpdate,
+    type BrandFilters,
     type Engine,
     type ReportRecord,
     type ReportRequest,
@@ -50,6 +51,16 @@ export const qk = {
     crawlerLogs: (id: string, days: number) => ["projects", id, "crawler-logs", days] as const,
     visibility: (id: string, period: string, engines: string[]) =>
         ["projects", id, "visibility", period, [...engines].sort().join(",")] as const,
+    brandPerformance: (id: string, f: BrandFilters) =>
+        [
+            "projects",
+            id,
+            "brand-performance",
+            f.period,
+            [...f.engines].sort().join(","),
+            f.topic ?? "",
+            f.names ?? "",
+        ] as const,
 };
 
 export const isActiveJob = (job: RunJob | null | undefined): boolean =>
@@ -327,6 +338,18 @@ export function useVisibility(id: string | undefined, period: string, engines: s
     return useQuery({
         queryKey: qk.visibility(id ?? "", period, engines),
         queryFn: ({ signal }) => endpoints.visibility(id!, period, engines, { signal }),
+        enabled: !!id,
+        placeholderData: (previous) => previous,
+    });
+}
+
+// -- Brand performance (ADR 0039) ---------------------------------------------
+
+/** Counted from stored answers on every read. The last view stays up while a filter loads. */
+export function useBrandPerformance(id: string | undefined, filters: BrandFilters) {
+    return useQuery({
+        queryKey: qk.brandPerformance(id ?? "", filters),
+        queryFn: ({ signal }) => endpoints.brandPerformance(id!, filters, { signal }),
         enabled: !!id,
         placeholderData: (previous) => previous,
     });

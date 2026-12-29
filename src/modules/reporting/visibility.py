@@ -67,7 +67,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1609,26 +1609,30 @@ def _to_the_second(key: SampleKey) -> tuple[str, str, str, str]:
     return (key[0], key[1], key[2], key[3][:19])
 
 
-def _sentiment_rows(
+class ScoredSentence(NamedTuple):
+    """One sentence the judge scored about one tracked brand."""
+
+    answer: tuple[str, str, str, str]
+    """The answer it is from, as `_to_the_second` spells it."""
+    own: bool
+    brand: str
+    polarity: str
+
+
+def _scored_sentences(
     conn: sqlite3.Connection,
     lob: str,
     run_ids: list[str],
-    answers: Sequence[_Answer],
+    in_scope: Set[tuple[str, str, str, str]],
     profile: _Profile,
-) -> tuple[list[VisibilitySentiment], int]:
-    """How the scored sentences frame each brand, and how many answers hold one.
+) -> Iterator[ScoredSentence]:
+    """Every scored sentence of the answers in scope, once per brand it is about.
 
-    Only sentences from the answers in scope count, so a platform filtered out
-    or a byte-identical answer folded away adds nothing here, as everywhere else
-    on the page. Two spellings of one brand share a row, and a sentence that
-    both spellings matched counts once. Rows the judge could not score are not
-    a verdict and are left out.
+    Two spellings of one brand are one brand, so a sentence both spellings
+    matched is yielded once. Rows the judge could not score are not a verdict
+    and are left out. The brand comparison counts through this too (ADR 0039).
     """
-    in_scope = {_to_the_second(a.key) for a in answers}
-    tallies: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-    holders: dict[tuple[str, str], set[tuple[str, str, str, str]]] = defaultdict(set)
     counted: set[tuple[tuple[str, str, str, str], str, str]] = set()
-    scored: set[tuple[str, str, str, str]] = set()
     for rows in load_judgements(conn, lob, run_ids).values():
         for row in rows:
             answer = _to_the_second(_answer_key(str(row["prompt_id"]), row))
@@ -1640,11 +1644,32 @@ def _sentiment_rows(
             if (answer, brand, str(row["sentence"])) in counted:
                 continue
             counted.add((answer, brand, str(row["sentence"])))
-            scored.add(answer)
-            polarity = str(row["polarity"])
-            tallies["client" if own else "competitor", brand][polarity] += 1
-            if polarity != NOT_ABOUT:
-                holders["client" if own else "competitor", brand].add(answer)
+            yield ScoredSentence(answer, own, brand, str(row["polarity"]))
+
+
+def _sentiment_rows(
+    conn: sqlite3.Connection,
+    lob: str,
+    run_ids: list[str],
+    answers: Sequence[_Answer],
+    profile: _Profile,
+) -> tuple[list[VisibilitySentiment], int]:
+    """How the scored sentences frame each brand, and how many answers hold one.
+
+    Only sentences from the answers in scope count, so a platform filtered out
+    or a byte-identical answer folded away adds nothing here, as everywhere else
+    on the page.
+    """
+    in_scope = {_to_the_second(a.key) for a in answers}
+    tallies: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+    holders: dict[tuple[str, str], set[tuple[str, str, str, str]]] = defaultdict(set)
+    scored: set[tuple[str, str, str, str]] = set()
+    for answer, own, brand, polarity in _scored_sentences(conn, lob, run_ids, in_scope, profile):
+        scored.add(answer)
+        owner_key = ("client" if own else "competitor", brand)
+        tallies[owner_key][polarity] += 1
+        if polarity != NOT_ABOUT:
+            holders[owner_key].add(answer)
     out = [
         VisibilitySentiment(
             brand=brand,

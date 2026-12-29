@@ -57,6 +57,22 @@ export type VisibilityBrand = Complete<Schemas["VisibilityBrand"]>;
 export type VisibilityCitationMix = Complete<Schemas["VisibilityCitationMix"]>;
 export type VisibilityPageType = Complete<Schemas["VisibilityPageType"]>;
 export type VisibilitySentiment = Complete<Schemas["VisibilitySentiment"]>;
+// Brand performance (ADR 0039).
+export type BrandPerformance = Complete<Schemas["BrandPerformance"]>;
+export type BrandRow = Complete<Schemas["BrandRow"]>;
+export type BrandTally = Complete<Schemas["BrandTally"]>;
+export type BrandTopic = Complete<Schemas["BrandTopic"]>;
+export type QuestionRow = Complete<Schemas["QuestionRow"]>;
+export type QuestionEngine = Complete<Schemas["QuestionEngine"]>;
+export type SourceRow = Complete<Schemas["SourceRow"]>;
+export type QuestionKind = Schemas["QuestionRow"]["names"];
+/** The page's filters; an empty list or `null` keeps everything. */
+export interface BrandFilters {
+    period: string;
+    engines: string[];
+    topic: string | null;
+    names: QuestionKind | null;
+}
 export type ProjectAccess = Complete<Schemas["ProjectAccess"]>;
 export type ProjectCredentials = Schemas["ProjectCredentials"];
 export type ProjectCreate = Schemas["ProjectCreate"];
@@ -339,6 +355,13 @@ export const endpoints = {
         const qs = new URLSearchParams({ period });
         for (const engine of engines) qs.append("engine", engine);
         return http.get<VisibilityOverview>(`${p(id)}/visibility?${qs.toString()}`, o);
+    },
+    brandPerformance: (id: string, f: BrandFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period: f.period });
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        return http.get<BrandPerformance>(`${p(id)}/brand-performance?${qs.toString()}`, o);
     },
     /** Small, pre-filtered logs go as JSON; see `uploadCrawlerLog` for big ones. */
     importCrawlerLog: (id: string, text: string, note: string) =>

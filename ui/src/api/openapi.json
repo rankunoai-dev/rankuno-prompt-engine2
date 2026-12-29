@@ -1805,6 +1805,140 @@
         }
       }
     },
+    "/api/projects/{project_id}/brand-performance": {
+      "get": {
+        "summary": "Brand Performance",
+        "description": "Every tracked brand compared, with the questions and sources behind it.",
+        "operationId": "brand_performance_api_projects__project_id__brand_performance_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 7
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`.",
+              "title": "Period"
+            },
+            "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one topic.",
+              "title": "Topic"
+            },
+            "description": "Keep one topic."
+          },
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "rival",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep questions naming the client, a rival, or neither.",
+              "title": "Names"
+            },
+            "description": "Keep questions naming the client, a rival, or neither."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandPerformance"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/reports": {
       "post": {
         "summary": "Create Report",
@@ -3204,6 +3338,433 @@
         "type": "object",
         "title": "Brand",
         "description": "How one project's reports are dressed."
+      },
+      "BrandEngine": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "named": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "Of this platform's mentions."
+          },
+          "order": {
+            "$ref": "#/components/schemas/NamingOrder"
+          },
+          "sentiment": {
+            "$ref": "#/components/schemas/BrandSentiment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "named",
+          "order",
+          "sentiment"
+        ],
+        "title": "BrandEngine",
+        "description": "One brand on one platform."
+      },
+      "BrandPerformance": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/BrandScope"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandRow"
+            },
+            "type": "array",
+            "title": "Brands"
+          },
+          "unreviewed": {
+            "$ref": "#/components/schemas/UnreviewedBrands"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionRow"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTopic"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "type": "array",
+            "title": "Domains"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "platform_links": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "type": "array",
+            "title": "Platform Links",
+            "description": "An engine's own search and map links by kind. In no share or total."
+          },
+          "total_questions": {
+            "type": "integer",
+            "title": "Total Questions",
+            "default": 0
+          },
+          "total_domains": {
+            "type": "integer",
+            "title": "Total Domains",
+            "default": 0
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 0
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "BrandPerformance",
+        "description": "Tracked brands, questions and sources over one set of answers."
+      },
+      "BrandRow": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "named": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "Answers naming it over the same count summed for every tracked brand. The shares add to 1."
+          },
+          "order": {
+            "$ref": "#/components/schemas/NamingOrder"
+          },
+          "cited": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Answers linking one of the brand's own pages."
+          },
+          "sentiment": {
+            "$ref": "#/components/schemas/BrandSentiment"
+          },
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/BrandEngine"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner",
+          "named",
+          "order",
+          "cited",
+          "sentiment"
+        ],
+        "title": "BrandRow",
+        "description": "One tracked brand over the whole scope."
+      },
+      "BrandScope": {
+        "properties": {
+          "lob": {
+            "type": "string",
+            "title": "Lob"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "description": "`all`, or the month `YYYY-MM` the runs fall in."
+          },
+          "available_periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Periods"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics",
+            "description": "Every topic on offer, whatever the topic filter is."
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "default": 0
+          },
+          "empty_answers": {
+            "type": "integer",
+            "title": "Empty Answers",
+            "description": "Answers the platform returned with no text; kept in every total.",
+            "default": 0
+          },
+          "unreadable_answers": {
+            "type": "integer",
+            "title": "Unreadable Answers",
+            "description": "Answers stored as a cut excerpt only. A rival cannot be looked for in them, so they are in no figure.",
+            "default": 0
+          },
+          "other_prompts": {
+            "type": "integer",
+            "title": "Other Prompts",
+            "description": "Prompts with answers in this line of business that the project does not track. In no figure.",
+            "default": 0
+          },
+          "citations": {
+            "type": "integer",
+            "title": "Citations",
+            "description": "Cited pages, once per answer, without platform links.",
+            "default": 0
+          },
+          "platform_citations": {
+            "type": "integer",
+            "title": "Platform Citations",
+            "description": "Links to an engine's own search results or maps, once per answer.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lob",
+          "brand",
+          "period"
+        ],
+        "title": "BrandScope",
+        "description": "The answers every table on the page was counted over."
+      },
+      "BrandSentiment": {
+        "properties": {
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          },
+          "not_about": {
+            "type": "integer",
+            "title": "Not About",
+            "description": "The name meant something else. In no share.",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers holding a scored sentence about it.",
+            "default": 0
+          },
+          "favourable": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Positive sentences over all scored ones. No trials means not scored."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "favourable"
+        ],
+        "title": "BrandSentiment",
+        "description": "The scored sentences about one brand."
+      },
+      "BrandTally": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers of the row naming the brand."
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order",
+            "description": "Mean naming order in those answers."
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored",
+            "description": "Scored sentences about it in those answers.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner",
+          "answers"
+        ],
+        "title": "BrandTally",
+        "description": "One brand inside one question, site or page."
+      },
+      "BrandTopic": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share",
+            "description": "Of the questions in scope."
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "client": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "intents": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Intents",
+            "description": "Questions per intent."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "prompts",
+          "share",
+          "answers",
+          "client"
+        ],
+        "title": "BrandTopic",
+        "description": "One topic of the question set, split by intent."
+      },
+      "Bucket": {
+        "type": "string",
+        "enum": [
+          "open",
+          "missing",
+          "weak",
+          "shared",
+          "strong",
+          "unique"
+        ],
+        "title": "Bucket",
+        "description": "Where the client stands against the rival named most."
       },
       "ChartBlock": {
         "properties": {
@@ -5966,6 +6527,38 @@
         "title": "MentionSnippet",
         "description": "One sentence of an answer that names the client or a competitor."
       },
+      "NamingOrder": {
+        "properties": {
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean",
+            "description": "1 is named first. None if never placed."
+          },
+          "placed": {
+            "type": "integer",
+            "title": "Placed",
+            "description": "Answers the mean is taken over.",
+            "default": 0
+          },
+          "first": {
+            "type": "integer",
+            "title": "First",
+            "description": "Answers naming it before every other tracked brand.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NamingOrder",
+        "description": "How early a brand is named among the tracked brands of the same answer."
+      },
       "NarrativeSource": {
         "type": "string",
         "enum": [
@@ -7657,6 +8250,116 @@
         "title": "ProseStyle",
         "description": "How running text is set."
       },
+      "QuestionEngine": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Bucket"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTally"
+            },
+            "type": "array",
+            "title": "Brands"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "answers",
+          "outcome"
+        ],
+        "title": "QuestionEngine",
+        "description": "One question on one platform."
+      },
+      "QuestionRow": {
+        "properties": {
+          "prompt_id": {
+            "type": "string",
+            "title": "Prompt Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "intent": {
+            "type": "string",
+            "title": "Intent"
+          },
+          "names": {
+            "type": "string",
+            "enum": [
+              "client",
+              "rival",
+              "none"
+            ],
+            "title": "Names"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "client": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Bucket",
+            "description": "The client against the rival named most (ADR 0033)."
+          },
+          "settled": {
+            "type": "boolean",
+            "title": "Settled",
+            "description": "The two 95% ranges do not overlap."
+          },
+          "top_rival": {
+            "type": "string",
+            "title": "Top Rival",
+            "default": ""
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTally"
+            },
+            "type": "array",
+            "title": "Brands"
+          },
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionEngine"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt_id",
+          "prompt",
+          "topic",
+          "intent",
+          "names",
+          "answers",
+          "client",
+          "outcome",
+          "settled"
+        ],
+        "title": "QuestionRow",
+        "description": "One tracked question, pooled over its platforms."
+      },
       "RangesSnapshot": {
         "properties": {
           "fetched_at": {
@@ -8966,6 +9669,103 @@
         "title": "SentimentProfile",
         "description": "How one platform frames one entity over the window (ADR 0021)."
       },
+      "SourceRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The domain, or the page's address without its scheme."
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor",
+              "platform",
+              "other"
+            ],
+            "title": "Owner"
+          },
+          "owner_brand": {
+            "type": "string",
+            "title": "Owner Brand",
+            "description": "The tracked brand whose site it is.",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "page_type": {
+            "type": "string",
+            "title": "Page Type",
+            "description": "Pages only: the kind of page (ADR 0037).",
+            "default": ""
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages",
+            "default": 1
+          },
+          "citations": {
+            "type": "integer",
+            "title": "Citations",
+            "description": "Its cited pages, each once per answer."
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "Of all citations. None for a platform's own links."
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTally"
+            },
+            "type": "array",
+            "title": "Brands",
+            "description": "Brands named in the answers citing it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "domain",
+          "owner",
+          "citations",
+          "answers",
+          "prompts"
+        ],
+        "title": "SourceRow",
+        "description": "A cited site, or a cited page."
+      },
       "SourceSnippet": {
         "properties": {
           "url": {
@@ -9617,6 +10417,38 @@
         ],
         "title": "TrustShare",
         "description": "What kind of sites an engine cites for this project."
+      },
+      "UnreviewedBrands": {
+        "properties": {
+          "brands": {
+            "type": "integer",
+            "title": "Brands",
+            "default": 0
+          },
+          "mentions": {
+            "type": "integer",
+            "title": "Mentions",
+            "description": "Answers naming each, summed over the brands.",
+            "default": 0
+          },
+          "answers_read": {
+            "type": "integer",
+            "title": "Answers Read",
+            "default": 0
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "The most widely named."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UnreviewedBrands",
+        "description": "Names a reader found that no analyst has ruled on. In no share."
       },
       "ValidationError": {
         "properties": {
