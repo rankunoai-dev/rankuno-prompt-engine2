@@ -11747,6 +11747,48 @@
             "description": "Sentences scored about the brand: the three counts added up.",
             "default": 0
           },
+          "negative_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Share",
+            "description": "`negative` over `sentences`, pooled. None when none is about the brand."
+          },
+          "neutral_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neutral Share",
+            "description": "`neutral` over `sentences`, on the same terms."
+          },
+          "positive_share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive Share",
+            "description": "`positive` over `sentences`, on the same terms."
+          },
           "answers": {
             "type": "integer",
             "title": "Answers",

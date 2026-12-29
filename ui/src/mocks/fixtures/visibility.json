@@ -659,6 +659,9 @@
       "negative": 4,
       "not_about": 2,
       "sentences": 40,
+      "negative_share": 0.1,
+      "neutral_share": 0.55,
+      "positive_share": 0.35,
       "answers": 18
     },
     {
@@ -669,6 +672,9 @@
       "negative": 3,
       "not_about": 0,
       "sentences": 24,
+      "negative_share": 0.125,
+      "neutral_share": 0.5,
+      "positive_share": 0.375,
       "answers": 12
     },
     {
@@ -679,6 +685,9 @@
       "negative": 1,
       "not_about": 0,
       "sentences": 6,
+      "negative_share": 0.1667,
+      "neutral_share": 0.5,
+      "positive_share": 0.3333,
       "answers": 4
     },
     {
@@ -689,6 +698,9 @@
       "negative": 0,
       "not_about": 3,
       "sentences": 0,
+      "negative_share": null,
+      "neutral_share": null,
+      "positive_share": null,
       "answers": 0
     }
   ],
