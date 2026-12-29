@@ -156,6 +156,13 @@
     white-space: nowrap;
 }
 
+/* A count beside a row's name: the size of the sample the bar is a share of. */
+.pe-viz-label > .pe-viz-count {
+    flex: none;
+    color: var(--viz-ink-3);
+    font-size: 11px;
+}
+
 .pe-viz-value {
     color: var(--viz-ink);
     font-variant-numeric: tabular-nums;
@@ -381,6 +388,13 @@
     font-size: 12px;
     text-align: left;
     width: 34%;
+}
+
+.pe-viz-grid-wrap thead th {
+    white-space: normal;
+    vertical-align: bottom;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
 }
 
 .pe-viz-grid td {

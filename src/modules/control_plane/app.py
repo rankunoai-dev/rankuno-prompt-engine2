@@ -60,6 +60,7 @@ from src.modules.prompt_tracking.costing import CostReport, build_cost_report
 from src.modules.prompt_tracking.inputs import parse_prompt_lines
 from src.modules.prompt_tracking.schemas import AnswerSample
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB
+from src.modules.reporting.citation_sheet import citation_sheet_loader
 from src.modules.reporting.schemas import MAX_TREND_WINDOWS, WorkbookRequest
 from src.modules.reporting.store import ReportStore
 from src.modules.reporting.workbook import WorkbookOptions
@@ -572,6 +573,8 @@ def create_app(
             earlier_windows=tuple(earlier),
         )
 
+    citation_sheets = citation_sheet_loader(db.path)
+
     def workbook_inputs(project_id: str, request: WorkbookRequest) -> WorkbookInputs:
         """Resolve one workbook's scope from the project and the request.
 
@@ -605,6 +608,7 @@ def create_app(
             # the day the operator picked, not excluded by a midnight boundary.
             date_from=datetime.combine(start, time.min, tzinfo=UTC) if start else None,
             date_to=datetime.combine(end, time.max, tzinfo=UTC) if end else None,
+            extra_sheets=citation_sheets(project_id, client, request.collapse_identical),
         )
 
     register_report_routes(

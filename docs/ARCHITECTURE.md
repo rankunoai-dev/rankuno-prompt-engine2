@@ -488,6 +488,35 @@ scripts/enrich.py volumes|traffic --approve-spend ─▶ enrichment.service ─�
 does not have is "no data", and neither is drawn as zero. AI-adjusted volume
 and audience are labelled as models on the page, with the source of the ratios.
 
+### Kinds of page cited, and sentiment on stored answers (ADR 0037)
+
+```
+answer_samples.citation_links ─▶ visibility._read_answer()     page key, owner (client | rival | third party), title
+                              ─▶ page_types.classify_page()    kind from address and title, or none
+page_readings (paid, optional)─▶ visibility._page_kinds()      fills in only where the rules have no answer
+                              ─▶ visibility._citation_mix()    kinds by owner; a page once per answer; shares add to 1
+mention_judgements            ─▶ visibility._sentiment_rows()  sentences per brand, for the answers in scope
+GET /api/projects/{id}/visibility                              citation_mix, sentiment, page_type on cited pages
+data workbook                 ─▶ citation_sheet                "Citation types", before Method
+
+scripts/enrich.py pages --approve-spend        ─▶ visibility.unfiled_pages ─▶ page_reader.read_pages ─▶ page_readings
+scripts/research.py sentiment --approve-spend  ─▶ research.mentions ─▶ sentiment_backfill ─▶ mention_judgements
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `enrichment.page_types.classify_page` | Pure rules, in a fixed order: Google's own surfaces, who publishes the site, the file format, the front page, then what the address and title say. Returns nothing when they do not settle it |
+| `enrichment.page_reader.read_pages` | Sends address and title only. One stored reading per page, per rubric version; a failed call never replaces a settled reading. Worst-case cost checked against the cap before every call |
+| `visibility._Profile.rival_owning` | A configured domain first; failing that, the site's first label against each rival's name run together, so an accepted brand owns its own site. The client's sites are never handed over |
+| `visibility.unfiled_pages` | The reader's work list, built from the same scope as the overview, so the reader is never asked about a page the overview does not show |
+| `research.mentions.samples_with_mentions` | Sentences naming the client or a rival, re-derived from stored text with the analyst's rulings applied. Nothing is written back |
+| `prompt_tracking.sentiment_backfill` | The crawl's judge over stored answers: same rubric, table and per-answer limits. A sentence already scored for a brand is copied, not asked again |
+| `visibility._sentiment_rows` | Pooled sentence counts per brand. A sentence two spellings matched counts once; a row the judge could not score is not a verdict |
+
+`reporting` reads `enrichment` and `research`; `sentiment_backfill` stays in
+`prompt_tracking` and is handed its sentences by the script, so
+`prompt_tracking` still imports neither.
+
 ### Charts and dashboards (ADR 0036)
 
 One rule set, three media. A chart never shows an unmeasured value as zero,

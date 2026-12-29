@@ -9162,6 +9162,59 @@
         "title": "VisibilityBrand",
         "description": "One brand the answers name that the project does not list as a competitor."
       },
+      "VisibilityCitationMix": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "enum": [
+              "all",
+              "client",
+              "competitor",
+              "third_party"
+            ],
+            "title": "Owner"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The brand, a rival, or the group's own name."
+          },
+          "citations": {
+            "type": "integer",
+            "title": "Citations",
+            "description": "Links to this owner's pages, a page once per answer."
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages",
+            "description": "Distinct pages cited."
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers citing at least one of them."
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityPageType"
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "Most cited kind first; `unclassified` last. Shares add up to 1."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner",
+          "name",
+          "citations",
+          "pages",
+          "answers"
+        ],
+        "title": "VisibilityCitationMix",
+        "description": "What kinds of page one owner's citations point at."
+      },
       "VisibilityCounters": {
         "properties": {
           "performing_topics": {
@@ -9306,6 +9359,42 @@
             "type": "integer",
             "title": "Shared Volume Prompts",
             "description": "Prompts whose volume is a keyword that another prompt in scope shares.",
+            "default": 0
+          },
+          "pages_cited": {
+            "type": "integer",
+            "title": "Pages Cited",
+            "description": "Distinct pages cited in scope.",
+            "default": 0
+          },
+          "pages_by_rule": {
+            "type": "integer",
+            "title": "Pages By Rule",
+            "description": "Of those, pages the address and title classify.",
+            "default": 0
+          },
+          "pages_by_reader": {
+            "type": "integer",
+            "title": "Pages By Reader",
+            "description": "Pages classified by a stored reading of the paid reader.",
+            "default": 0
+          },
+          "pages_unclassified": {
+            "type": "integer",
+            "title": "Pages Unclassified",
+            "description": "Pages nothing has classified.",
+            "default": 0
+          },
+          "answers_naming": {
+            "type": "integer",
+            "title": "Answers Naming",
+            "description": "Answers in scope that name the brand or a rival.",
+            "default": 0
+          },
+          "answers_scored": {
+            "type": "integer",
+            "title": "Answers Scored",
+            "description": "Answers in scope with a sentence scored for sentiment.",
             "default": 0
           }
         },
@@ -9487,6 +9576,22 @@
             "type": "array",
             "title": "Cited Pages"
           },
+          "citation_mix": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityCitationMix"
+            },
+            "type": "array",
+            "title": "Citation Mix",
+            "description": "Kinds of page cited: all citations, the brand's, each rival's, the rest."
+          },
+          "sentiment": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilitySentiment"
+            },
+            "type": "array",
+            "title": "Sentiment",
+            "description": "Scored sentences per brand: the client first, then rivals by sentences."
+          },
           "discovered_brands": {
             "items": {
               "$ref": "#/components/schemas/VisibilityBrand"
@@ -9540,6 +9645,12 @@
             },
             "type": "array",
             "title": "Engines"
+          },
+          "page_type": {
+            "type": "string",
+            "title": "Page Type",
+            "description": "The kind of page it is, or `unclassified`.",
+            "default": "unclassified"
           }
         },
         "additionalProperties": false,
@@ -9551,6 +9662,53 @@
         ],
         "title": "VisibilityPage",
         "description": "One client page."
+      },
+      "VisibilityPageType": {
+        "properties": {
+          "page_type": {
+            "type": "string",
+            "title": "Page Type",
+            "description": "A page type, or `unclassified`."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "citations": {
+            "type": "integer",
+            "title": "Citations",
+            "description": "Links to pages of this kind, a page once per answer."
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages",
+            "description": "Distinct pages of this kind."
+          },
+          "share": {
+            "type": "number",
+            "title": "Share",
+            "description": "`citations` over all of this owner's citations."
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Examples",
+            "description": "Its most cited pages, so the label can be checked."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page_type",
+          "label",
+          "citations",
+          "pages",
+          "share"
+        ],
+        "title": "VisibilityPageType",
+        "description": "One kind of page among one owner's citations."
       },
       "VisibilityPlatform": {
         "properties": {
@@ -9956,6 +10114,63 @@
         ],
         "title": "VisibilityScope",
         "description": "What the figures were computed over."
+      },
+      "VisibilitySentiment": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          },
+          "not_about": {
+            "type": "integer",
+            "title": "Not About",
+            "description": "Sentences where the name meant something else. They are in no share.",
+            "default": 0
+          },
+          "sentences": {
+            "type": "integer",
+            "title": "Sentences",
+            "description": "Sentences scored about the brand: the three counts added up.",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers holding at least one such sentence.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner"
+        ],
+        "title": "VisibilitySentiment",
+        "description": "How the answers describe one brand, from the sentences a judge model has scored."
       },
       "VisibilitySource": {
         "properties": {

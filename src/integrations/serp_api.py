@@ -283,10 +283,17 @@ def _parse_organic(raw: Any) -> list[OrganicResult]:
 
 
 def _snippet_links(block: dict[str, Any]) -> list[tuple[str, str, str]]:
-    """`(url, anchor text, block text)` for each inline source link in a block or list item."""
+    """`(url, anchor text, block text)` for each inline source link in a block or list item.
+
+    An inline link can arrive in the same `google.com/url?...url=` wrapper as a
+    listed reference. It is unwrapped here, at capture, so the citation, its
+    domain and the client-cited verdict are all taken from the page the reader
+    lands on and not from `google.com` (ADR 0037).
+    """
     out: list[tuple[str, str, str]] = []
     block_text = str(block.get("snippet") or "")
     for link in block.get("snippet_links") or []:
         if isinstance(link, dict) and isinstance(link.get("link"), str) and link["link"]:
-            out.append((link["link"], str(link.get("text") or ""), block_text))
+            url = unwrap_redirect(link["link"])
+            out.append((url, str(link.get("text") or ""), block_text))
     return out

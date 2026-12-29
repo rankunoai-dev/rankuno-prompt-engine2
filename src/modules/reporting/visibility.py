@@ -49,6 +49,17 @@ are labelled as estimates wherever they are shown.
 Rivals are the project's configured competitors plus the discovered brands an
 analyst accepted (ADR 0033). A discovered brand nobody has ruled on is listed,
 with how often it appears where the client does not, and moves no other figure.
+
+Every citation is also filed by the kind of page it points at (ADR 0037): a
+product page, a comparison, a paper, a business listing. The rules in
+`enrichment.page_types` read the address and the title and cost nothing; a
+page they cannot place takes the verdict a paid reader stored for it, and is
+reported as not classified when there is none. The mix is given for the
+client's own pages, for each rival's, and for everybody else's, because "what
+do the engines cite" and "what of ours do they cite" are different questions.
+A rival's site is one of its configured domains, or a site whose name is the
+rival's name run together (`thermofisher.com` for an accepted "Thermo
+Fisher"), which is how research recognises an accepted brand's site too.
 """
 
 from __future__ import annotations
@@ -60,17 +71,18 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, NamedTuple
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from pydantic import Field
 
-from src.core.domains import normalize_domain
+from src.core.domains import normalize_domain, registrable_domain, unwrap_redirect
 from src.core.schemas import StrictModel
 from src.core.stats import wilson_interval
 from src.integrations.schemas import Engine
 from src.modules.crawler_logs.normalise import url_key_from_url
 from src.modules.enrichment.keywords import lookup_phrase, resolve
+from src.modules.enrichment.page_types import PAGE_TYPE_LABELS, PageType, classify_page
 from src.modules.enrichment.schemas import (
     DomainTraffic,
     KeywordVolume,
@@ -84,10 +96,13 @@ from src.modules.prompt_tracking.schemas import ClientProfile
 
 # The workbook's private readers are imported on purpose: see the module docstring.
 from src.modules.reporting.workbook import (
+    NOT_ABOUT,
     _as_utc,
     _citations,
+    _loads,
     _snippets,
     collect,
+    load_judgements,
     resolve_runs,
 )
 from src.modules.research.brands import SampleKey, brand_key, clean_text
@@ -99,11 +114,15 @@ __all__ = [
     "DEFAULT_ROW_LIMIT",
     "PERIOD_ALL",
     "PERIOD_LATEST",
+    "UNCLASSIFIED",
     "Enrichment",
+    "UnfiledPage",
     "VisibilityBrand",
+    "VisibilityCitationMix",
     "VisibilityEnrichment",
     "VisibilityHeadline",
     "VisibilityPage",
+    "VisibilityPageType",
     "VisibilityPlatform",
     "VisibilityPrompt",
     "VisibilityRate",
@@ -114,8 +133,10 @@ __all__ = [
     "VisibilityOverview",
     "VisibilityScope",
     "build_overview",
+    "citation_mix_for_runs",
     "page_key",
     "run_months",
+    "unfiled_pages",
 ]
 
 PERIOD_LATEST: Final = "latest"
@@ -156,6 +177,15 @@ _TRACKING_KEYS: Final = frozenset(
 )
 _SEARCH_ENGINE_DOMAINS: Final = frozenset({"google.com", "bing.com", "duckduckgo.com"})
 SourceKind = Literal["client", "competitor", "search_engine", "other"]
+OwnerKind = Literal["all", "client", "competitor", "third_party"]
+UNCLASSIFIED: Final = "unclassified"
+"""A page neither the rules nor a stored reading could place. Never folded into "other"."""
+_UNCLASSIFIED_LABEL: Final = "Not classified"
+_MIX_EXAMPLES: Final = 3
+_SQUASH: Final = re.compile(r"[^a-z0-9]")
+_MIN_SITE_NAME: Final = 5
+"""Shortest brand name trusted as a site's name. Shorter ones collide with words."""
+_UNCLASSIFIED_NOTE_SHARE: Final = 0.1
 LookupStatus = Literal["known", "no_data", "not_looked_up"]
 """A vendor figure is on file, the vendor has none, or nobody has asked yet."""
 
@@ -386,6 +416,54 @@ class VisibilityPage(StrictModel):
     prompts: int
     answers: int
     engines: list[str] = Field(default_factory=list)
+    page_type: str = Field(
+        default=UNCLASSIFIED, description="The kind of page it is, or `unclassified`."
+    )
+
+
+class VisibilityPageType(StrictModel):
+    """One kind of page among one owner's citations."""
+
+    page_type: str = Field(description="A page type, or `unclassified`.")
+    label: str
+    citations: int = Field(description="Links to pages of this kind, a page once per answer.")
+    pages: int = Field(description="Distinct pages of this kind.")
+    share: float = Field(description="`citations` over all of this owner's citations.")
+    examples: list[str] = Field(
+        default_factory=list, description="Its most cited pages, so the label can be checked."
+    )
+
+
+class VisibilityCitationMix(StrictModel):
+    """What kinds of page one owner's citations point at."""
+
+    owner: OwnerKind
+    name: str = Field(description="The brand, a rival, or the group's own name.")
+    citations: int = Field(description="Links to this owner's pages, a page once per answer.")
+    pages: int = Field(description="Distinct pages cited.")
+    answers: int = Field(description="Answers citing at least one of them.")
+    types: list[VisibilityPageType] = Field(
+        default_factory=list,
+        description="Most cited kind first; `unclassified` last. Shares add up to 1.",
+    )
+
+
+class VisibilitySentiment(StrictModel):
+    """How the answers describe one brand, from the sentences a judge model has scored."""
+
+    brand: str
+    owner: Literal["client", "competitor"]
+    positive: int = 0
+    neutral: int = 0
+    negative: int = 0
+    not_about: int = Field(
+        default=0,
+        description="Sentences where the name meant something else. They are in no share.",
+    )
+    sentences: int = Field(
+        default=0, description="Sentences scored about the brand: the three counts added up."
+    )
+    answers: int = Field(default=0, description="Answers holding at least one such sentence.")
 
 
 class VisibilityBrand(StrictModel):
@@ -432,6 +510,20 @@ class VisibilityEnrichment(StrictModel):
         default=0,
         description="Prompts whose volume is a keyword that another prompt in scope shares.",
     )
+    pages_cited: int = Field(default=0, description="Distinct pages cited in scope.")
+    pages_by_rule: int = Field(
+        default=0, description="Of those, pages the address and title classify."
+    )
+    pages_by_reader: int = Field(
+        default=0, description="Pages classified by a stored reading of the paid reader."
+    )
+    pages_unclassified: int = Field(default=0, description="Pages nothing has classified.")
+    answers_naming: int = Field(
+        default=0, description="Answers in scope that name the brand or a rival."
+    )
+    answers_scored: int = Field(
+        default=0, description="Answers in scope with a sentence scored for sentiment."
+    )
 
 
 class VisibilityCounters(StrictModel):
@@ -468,6 +560,14 @@ class VisibilityOverview(StrictModel):
     cited_sources: list[VisibilitySource] = Field(default_factory=list)
     source_opportunities: list[VisibilitySource] = Field(default_factory=list)
     cited_pages: list[VisibilityPage] = Field(default_factory=list)
+    citation_mix: list[VisibilityCitationMix] = Field(
+        default_factory=list,
+        description="Kinds of page cited: all citations, the brand's, each rival's, the rest.",
+    )
+    sentiment: list[VisibilitySentiment] = Field(
+        default_factory=list,
+        description="Scored sentences per brand: the client first, then rivals by sentences.",
+    )
     discovered_brands: list[VisibilityBrand] = Field(
         default_factory=list,
         description="Brands the answers name that nobody configured, most widely named first.",
@@ -590,17 +690,29 @@ class _Profile:
     """Normalised competitor domain -> the label it is shown under."""
     labels: dict[str, str]
     """Lower-cased stored entity -> the label it is shown under."""
+    rival_sites: dict[str, str]
+    """A rival's name run together -> its label: `thermofisher` -> "Thermo Fisher Scientific"."""
 
     def label(self, entity: str) -> str:
         """A stored rival entity (a name, or a bare domain) as the page shows it."""
         return self.labels.get(entity.lower().lstrip("."), entity)
 
     def rival_owning(self, url: str, domain: str) -> str:
-        """The rival whose configured domain this link sits on, or an empty string."""
-        return next(
+        """The rival this link belongs to, or an empty string.
+
+        A configured domain decides first. Failing that, the site's own name is
+        compared with every rival's name run together, which is the only way an
+        accepted brand (it has a name and no domain on file) can own a page.
+        The client's own sites are never handed to a rival this way.
+        """
+        configured = next(
             (label for owned, label in self.rival_domains.items() if _owns(url, domain, (owned,))),
             "",
         )
+        if configured or not self.rival_sites or _owns(url, domain, self.client_domains):
+            return configured
+        site = registrable_domain(url) or domain
+        return self.rival_sites.get(_SQUASH.sub("", site.split(".")[0].lower()), "")
 
 
 def _owns(url: str, domain: str, configured: tuple[str, ...]) -> bool:
@@ -651,21 +763,30 @@ def _profile(client: ClientProfile, decisions: Sequence[BrandDecision]) -> _Prof
     rival_domains = _rival_names(client)
     labels = dict(rival_domains)
     own = {term.casefold() for term in client.brand_terms()}
+    own_sites = {_SQUASH.sub("", brand_key(term)) for term in client.brand_terms()}
     aliases = list(client.aliases)
     names: list[str] = []
+    sites: dict[str, str] = {}
     for entity in entities_for(client, decisions):
         if entity.origin == "client":
             aliases.extend(term for term in entity.terms if term.casefold() not in own)
+            own_sites.update(_SQUASH.sub("", brand_key(term)) for term in entity.terms)
             continue
         labels.setdefault(entity.label.lower(), entity.label)
         for term in entity.terms:
             names.append(term)
             labels.setdefault(term.lower(), entity.label)
+        for text in (entity.label, *entity.terms):
+            squashed = _SQUASH.sub("", brand_key(text))
+            if len(squashed) >= _MIN_SITE_NAME:
+                sites.setdefault(squashed, labels.get(entity.label.lower(), entity.label))
     return _Profile(
         client=client.model_copy(update={"aliases": aliases, "competitor_names": names}),
         client_domains=tuple(d for d in (normalize_domain(raw) for raw in client.domains) if d),
         rival_domains=rival_domains,
         labels=labels,
+        # A name the client also answers to is the client's site, whoever else uses it.
+        rival_sites={name: label for name, label in sites.items() if name not in own_sites},
     )
 
 
@@ -692,6 +813,8 @@ class Enrichment:
     """Stored organic totals for the project's market, by registrable domain."""
     database: str = ""
     """The Semrush regional database the two mappings above were read for."""
+    page_types: Mapping[str, str] = field(default_factory=dict)
+    """Page key -> the kind of page a paid reading stored for it (ADR 0037)."""
 
 
 def _answer_key(prompt_id: str, sample: Any) -> SampleKey:
@@ -719,6 +842,10 @@ class _Answer:
     client_pages: frozenset[str]
     rivals_named: frozenset[str]
     rivals_cited: frozenset[str]
+    rival_pages: tuple[tuple[str, str], ...] = ()
+    """(page key, the rival it belongs to) for every link to a rival's site."""
+    titles: tuple[tuple[str, str], ...] = ()
+    """(page key, the title the engine showed for it)."""
 
     @property
     def present(self) -> bool:
@@ -739,6 +866,7 @@ def _read_answer(sample: Any, pair: dict[str, Any], profile: _Profile) -> _Answe
     pages: set[tuple[str, str]] = set()
     client_pages: set[str] = set()
     rivals_cited: set[str] = set()
+    rival_pages: dict[str, str] = {}
     for url, domain in zip(urls, domains, strict=True):
         if not domain:
             continue
@@ -748,6 +876,7 @@ def _read_answer(sample: Any, pair: dict[str, Any], profile: _Profile) -> _Answe
             client_pages.add(key)
         elif rival := profile.rival_owning(url, domain):
             rivals_cited.add(rival)
+            rival_pages.setdefault(key, rival)
 
     _client, _rival, stored_named, stored_rivals = _snippets(sample)
     text = str(sample["answer_text"] or "")
@@ -771,7 +900,30 @@ def _read_answer(sample: Any, pair: dict[str, Any], profile: _Profile) -> _Answe
         client_pages=frozenset(client_pages),
         rivals_named=frozenset(rivals_named),
         rivals_cited=frozenset(rivals_cited),
+        rival_pages=tuple(sorted(rival_pages.items())),
+        titles=tuple(sorted(_titles(sample).items())),
     )
+
+
+def _titles(sample: Any) -> dict[str, str]:
+    """Page key -> the title the engine showed for the link, the longest of several.
+
+    Read from the stored links directly: `_citations` returns addresses and
+    domains only. The address is unwrapped and keyed exactly as it is there, so
+    a title always lands on the page the link was counted under.
+    """
+    out: dict[str, str] = {}
+    for link in _loads(sample["citation_links"]):
+        if not isinstance(link, dict):
+            continue
+        raw = str(link.get("url") or "")
+        title = " ".join(str(link.get("title") or "").split())
+        if not raw or not title:
+            continue
+        key = page_key(unwrap_redirect(raw))
+        if len(title) > len(out.get(key, "")):
+            out[key] = title
+    return out
 
 
 def _prompt_meta(conn: sqlite3.Connection, lob: str) -> dict[str, dict[str, str]]:
@@ -1259,7 +1411,7 @@ def _topic_rows(
     return rows
 
 
-def _page_rows(answers: list[_Answer]) -> list[VisibilityPage]:
+def _page_rows(answers: list[_Answer], kinds: Mapping[str, str]) -> list[VisibilityPage]:
     """The client's own pages, by how many distinct prompts they were cited for."""
     prompts: dict[str, set[str]] = defaultdict(set)
     hits: Counter[str] = Counter()
@@ -1271,12 +1423,321 @@ def _page_rows(answers: list[_Answer]) -> list[VisibilityPage]:
             engines[key].add(answer.engine)
     rows = [
         VisibilityPage(
-            url=key, prompts=len(prompts[key]), answers=hits[key], engines=sorted(engines[key])
+            url=key,
+            prompts=len(prompts[key]),
+            answers=hits[key],
+            engines=sorted(engines[key]),
+            page_type=kinds.get(key, UNCLASSIFIED),
         )
         for key in prompts
     ]
     rows.sort(key=lambda r: (-r.prompts, -r.answers, r.url))
     return rows
+
+
+# -- what kind of page is cited (ADR 0037) ----------------------------------------
+
+
+@dataclass(frozen=True)
+class _PageKinds:
+    """Every cited page's kind, and which of the two readers supplied it."""
+
+    kinds: dict[str, str]
+    by_rule: int = 0
+    by_reader: int = 0
+    titles: dict[str, str] = field(default_factory=dict)
+    """The one title each page was filed under."""
+
+    @property
+    def unclassified(self) -> int:
+        return len(self.kinds) - self.by_rule - self.by_reader
+
+
+_KNOWN_TYPES: Final = frozenset(member.value for member in PageType)
+
+
+def _page_kinds(answers: Sequence[_Answer], stored: Mapping[str, str]) -> _PageKinds:
+    """File every cited page once, whatever answer cites it.
+
+    A page takes one title for the whole scope (the longest any answer showed),
+    so two answers cannot file the same page two ways. The rules decide first:
+    they are re-run on every build, so improving one re-files stored citations
+    with no migration. A stored reading fills in only where they have no answer,
+    and a stored value this build does not know is ignored, not shown.
+    """
+    titles: dict[str, str] = {}
+    for answer in answers:
+        for key, title in answer.titles:
+            if len(title) > len(titles.get(key, "")):
+                titles[key] = title
+    kinds: dict[str, str] = {}
+    by_rule = by_reader = 0
+    for key in {key for answer in answers for key, _ in answer.pages}:
+        ruled = classify_page(key, titles.get(key, ""))
+        if ruled is not None:
+            kinds[key] = ruled.value
+            by_rule += 1
+        elif (read := stored.get(key, "")) in _KNOWN_TYPES:
+            kinds[key] = read
+            by_reader += 1
+        else:
+            kinds[key] = UNCLASSIFIED
+    return _PageKinds(kinds=kinds, by_rule=by_rule, by_reader=by_reader, titles=titles)
+
+
+def _type_label(kind: str) -> str:
+    return PAGE_TYPE_LABELS[PageType(kind)] if kind in _KNOWN_TYPES else _UNCLASSIFIED_LABEL
+
+
+def _mix_row(
+    owner: OwnerKind, name: str, cited: Sequence[tuple[int, str]], kinds: Mapping[str, str]
+) -> VisibilityCitationMix:
+    """One owner's citations by kind. `cited` is (answer number, page key), each pair once."""
+    hits: Counter[str] = Counter()
+    per_page: dict[str, Counter[str]] = defaultdict(Counter)
+    for _answer, key in cited:
+        kind = kinds.get(key, UNCLASSIFIED)
+        hits[kind] += 1
+        per_page[kind][key] += 1
+    total = len(cited)
+    types = [
+        VisibilityPageType(
+            page_type=kind,
+            label=_type_label(kind),
+            citations=count,
+            pages=len(per_page[kind]),
+            share=round(count / total, 4),
+            examples=[
+                key
+                for key, _ in sorted(per_page[kind].items(), key=lambda kv: (-kv[1], kv[0]))[
+                    :_MIX_EXAMPLES
+                ]
+            ],
+        )
+        for kind, count in hits.items()
+    ]
+    types.sort(key=lambda t: (t.page_type == UNCLASSIFIED, -t.citations, t.label))
+    return VisibilityCitationMix(
+        owner=owner,
+        name=name,
+        citations=total,
+        pages=len({key for _, key in cited}),
+        answers=len({answer for answer, _ in cited}),
+        types=types,
+    )
+
+
+def _citation_mix(
+    answers: Sequence[_Answer], kinds: Mapping[str, str], brand: str
+) -> list[VisibilityCitationMix]:
+    """The kinds of page cited: overall, the brand's own, each rival's, everybody else's.
+
+    A citation is a page in an answer: a page linked twice in one answer is one
+    citation, and the same page in two answers is two. Every page has exactly
+    one owner, so the owners' citations add up to the first row.
+    """
+    everything: list[tuple[int, str]] = []
+    own: list[tuple[int, str]] = []
+    others: list[tuple[int, str]] = []
+    rivals: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for number, answer in enumerate(answers):
+        theirs = dict(answer.rival_pages)
+        for key in sorted({key for key, _ in answer.pages}):
+            pair = (number, key)
+            everything.append(pair)
+            if key in answer.client_pages:
+                own.append(pair)
+            elif key in theirs:
+                rivals[theirs[key]].append(pair)
+            else:
+                others.append(pair)
+    if not everything:
+        return []
+    rows = [_mix_row("all", "All citations", everything, kinds)]
+    if own:
+        rows.append(_mix_row("client", brand, own, kinds))
+    rows.extend(
+        _mix_row("competitor", name, cited, kinds)
+        for name, cited in sorted(rivals.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    )
+    if others:
+        rows.append(_mix_row("third_party", "Third parties", others, kinds))
+    return rows
+
+
+def _answers_in_scope(  # noqa: PLR0913 - the scope's four filters, each named
+    conn: sqlite3.Connection,
+    lob: str,
+    run_ids: list[str],
+    profile: _Profile,
+    *,
+    engines: list[str] | None,
+    collapse_identical: bool,
+) -> tuple[_Pairs, dict[tuple[str, str], dict[str, Any]], int, int]:
+    """Every stored answer of the scope, by (prompt, platform).
+
+    Returns the answers, the pair each group came from, the pairs a run planned
+    and never answered, and the byte-identical answers folded away. The overview
+    and the page reader's work list both start here, so the reader is never
+    asked about a page the overview does not show.
+    """
+    wanted = {e.upper() for e in engines} if engines else None
+    by_pair: _Pairs = {}
+    heads: dict[tuple[str, str], dict[str, Any]] = {}
+    unanswered = collapsed = 0
+    for pair in collect(conn, lob, run_ids, collapse_identical=collapse_identical):
+        if wanted is not None and str(pair["engine"]).upper() not in wanted:
+            continue
+        if not pair["samples"]:
+            # `collect` emits every prompt on every platform seen in the scope. Only a
+            # pair a run planned samples for has failed; the rest were never asked.
+            unanswered += int(pair["expected"][0] > 0)
+            continue
+        key = (str(pair["prompt_id"]), str(pair["engine"]))
+        by_pair[key] = [_read_answer(sample, pair, profile) for sample in pair["samples"]]
+        heads[key] = pair
+        collapsed += int(pair["collapsed"])
+    return by_pair, heads, unanswered, collapsed
+
+
+def _to_the_second(key: SampleKey) -> tuple[str, str, str, str]:
+    """An answer's identity with its timestamp cut to the second.
+
+    The judge copies the timestamp from the answer it read, but the two rows are
+    written by different processes and only agree to that precision.
+    """
+    return (key[0], key[1], key[2], key[3][:19])
+
+
+def _sentiment_rows(
+    conn: sqlite3.Connection,
+    lob: str,
+    run_ids: list[str],
+    answers: Sequence[_Answer],
+    profile: _Profile,
+) -> tuple[list[VisibilitySentiment], int]:
+    """How the scored sentences frame each brand, and how many answers hold one.
+
+    Only sentences from the answers in scope count, so a platform filtered out
+    or a byte-identical answer folded away adds nothing here, as everywhere else
+    on the page. Two spellings of one brand share a row, and a sentence that
+    both spellings matched counts once. Rows the judge could not score are not
+    a verdict and are left out.
+    """
+    in_scope = {_to_the_second(a.key) for a in answers}
+    tallies: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+    holders: dict[tuple[str, str], set[tuple[str, str, str, str]]] = defaultdict(set)
+    counted: set[tuple[tuple[str, str, str, str], str, str]] = set()
+    scored: set[tuple[str, str, str, str]] = set()
+    for rows in load_judgements(conn, lob, run_ids).values():
+        for row in rows:
+            answer = _to_the_second(_answer_key(str(row["prompt_id"]), row))
+            if str(row["status"]) != "ok" or answer not in in_scope:
+                continue
+            entity = str(row["entity"])
+            own = entity == CLIENT
+            brand = profile.client.brand_name if own else profile.label(entity)
+            if (answer, brand, str(row["sentence"])) in counted:
+                continue
+            counted.add((answer, brand, str(row["sentence"])))
+            scored.add(answer)
+            polarity = str(row["polarity"])
+            tallies["client" if own else "competitor", brand][polarity] += 1
+            if polarity != NOT_ABOUT:
+                holders["client" if own else "competitor", brand].add(answer)
+    out = [
+        VisibilitySentiment(
+            brand=brand,
+            owner="client" if owner == "client" else "competitor",
+            positive=counts["positive"],
+            neutral=counts["neutral"],
+            negative=counts["negative"],
+            not_about=counts[NOT_ABOUT],
+            sentences=counts["positive"] + counts["neutral"] + counts["negative"],
+            answers=len(holders[owner, brand]),
+        )
+        for (owner, brand), counts in tallies.items()
+    ]
+    out.sort(key=lambda r: (r.owner != "client", -r.sentences, r.brand.lower()))
+    return out, len(scored)
+
+
+class UnfiledPage(NamedTuple):
+    """A cited page whose address and title do not say what kind of page it is."""
+
+    key: str
+    title: str
+    citations: int
+
+
+def unfiled_pages(
+    conn: sqlite3.Connection,
+    client: ClientProfile,
+    *,
+    period: str | None = None,
+    engines: list[str] | None = None,
+    collapse_identical: bool = True,
+) -> list[UnfiledPage]:
+    """The pages of a scope the rules cannot file, most cited first.
+
+    This is the page reader's work list (ADR 0037). It is built from the same
+    answers, page keys and titles as the overview, and it ignores what the
+    reader has already stored: the caller decides which of these still need
+    asking, so "wanted" and "already read" are both counted from one list.
+
+    Raises:
+        ValueError: `period` is none of the three accepted forms.
+    """
+    runs, _, _ = _resolve_scope(conn, client.lob, period)
+    if not runs:
+        return []
+    by_pair, _, _, _ = _answers_in_scope(
+        conn,
+        client.lob,
+        [run_id for run_id, _ in runs],
+        _profile(client, ()),
+        engines=engines,
+        collapse_identical=collapse_identical,
+    )
+    answers = [a for group in by_pair.values() for a in group]
+    filed = _page_kinds(answers, {})
+    cited: Counter[str] = Counter(key for answer in answers for key, _ in answer.pages)
+    rows = [
+        UnfiledPage(key=key, title=filed.titles.get(key, ""), citations=cited[key])
+        for key, kind in filed.kinds.items()
+        if kind == UNCLASSIFIED
+    ]
+    rows.sort(key=lambda row: (-row.citations, row.key))
+    return rows
+
+
+def citation_mix_for_runs(
+    conn: sqlite3.Connection,
+    client: ClientProfile,
+    run_ids: Sequence[str],
+    *,
+    collapse_identical: bool = True,
+    enrichment: Enrichment | None = None,
+) -> list[VisibilityCitationMix]:
+    """The kinds of page cited over exactly these runs, as the overview counts them.
+
+    The data workbook is scoped by run, not by period. Its "Citation types"
+    sheet is built here, from the same owners, page keys and readings as the
+    overview, so the sheet and the page cannot disagree about one run.
+    """
+    if not run_ids:
+        return []
+    extra = enrichment or Enrichment()
+    by_pair, _, _, _ = _answers_in_scope(
+        conn,
+        client.lob,
+        list(run_ids),
+        _profile(client, extra.decisions),
+        engines=None,
+        collapse_identical=collapse_identical,
+    )
+    answers = [a for group in by_pair.values() for a in group]
+    return _citation_mix(answers, _page_kinds(answers, extra.page_types).kinds, client.brand_name)
 
 
 def build_overview(
@@ -1329,26 +1790,14 @@ def build_overview(
         empty.notes.append("No run has been recorded for this line of business yet.")
         return empty
 
-    wanted = {e.upper() for e in engines} if engines else None
-    pairs = [
-        pair
-        for pair in collect(
-            conn, lob, [run_id for run_id, _ in runs], collapse_identical=collapse_identical
-        )
-        if wanted is None or str(pair["engine"]).upper() in wanted
-    ]
-    by_pair: _Pairs = {}
-    heads: dict[tuple[str, str], dict[str, Any]] = {}
-    for pair in pairs:
-        if not pair["samples"]:
-            # `collect` emits every prompt on every platform seen in the scope. Only a
-            # pair a run planned samples for has failed; the rest were never asked.
-            scope.unanswered_pairs += int(pair["expected"][0] > 0)
-            continue
-        key = (str(pair["prompt_id"]), str(pair["engine"]))
-        by_pair[key] = [_read_answer(sample, pair, profile) for sample in pair["samples"]]
-        heads[key] = pair
-        scope.collapsed += int(pair["collapsed"])
+    by_pair, heads, scope.unanswered_pairs, scope.collapsed = _answers_in_scope(
+        conn,
+        lob,
+        [run_id for run_id, _ in runs],
+        profile,
+        engines=engines,
+        collapse_identical=collapse_identical,
+    )
     if not by_pair:
         empty.notes.append("The runs in this period hold no answers for the platforms asked for.")
         return empty
@@ -1400,9 +1849,17 @@ def build_overview(
     source_opportunities = _source_rows(
         absent, profile, extra.traffic, skip=seen_beside_brand | own
     )
-    cited_pages = _page_rows(answers)
+    page_kinds = _page_kinds(answers, extra.page_types)
+    cited_pages = _page_rows(answers, page_kinds.kinds)
+    citation_mix = _citation_mix(answers, page_kinds.kinds, client.brand_name)
     discovered = _brand_rows(answers, brands, extra.decisions, _counted_already(client))
-    coverage = _coverage(answers, brands, volumes, [*cited_sources, *source_opportunities], extra)
+    coverage = _coverage(
+        answers, brands, volumes, [*cited_sources, *source_opportunities], extra, page_kinds
+    )
+    sentiment, coverage.answers_scored = _sentiment_rows(
+        conn, lob, [run_id for run_id, _ in runs], answers, profile
+    )
+    coverage.answers_naming = sum(a.mentioned or bool(a.rivals_named) for a in answers)
 
     cap = max(1, limit)
     return VisibilityOverview(
@@ -1416,6 +1873,8 @@ def build_overview(
         cited_sources=cited_sources[:cap],
         source_opportunities=source_opportunities[:cap],
         cited_pages=cited_pages[:cap],
+        citation_mix=citation_mix,
+        sentiment=sentiment,
         discovered_brands=discovered[:cap],
         enrichment=coverage,
         counters=VisibilityCounters(
@@ -1430,7 +1889,7 @@ def build_overview(
             cited_pages=len(cited_pages),
             discovered_brands=len(discovered),
         ),
-        notes=_notes(scope, client, headline, answers, coverage, open_topics),
+        notes=_notes(scope, client, headline, answers, coverage, open_topics, citation_mix),
     )
 
 
@@ -1440,6 +1899,7 @@ def _coverage(
     volumes: _Volumes,
     sources: list[VisibilitySource],
     enrichment: Enrichment,
+    page_kinds: _PageKinds,
 ) -> VisibilityEnrichment:
     """How far each paid pass has reached into this scope, and how old its figures are."""
     by_status = Counter(found.status for found in volumes.resolved.values())
@@ -1463,6 +1923,10 @@ def _coverage(
         traffic_as_of=min(used) if used else None,
         database=enrichment.database,
         shared_volume_prompts=sum(count for count in volumes.shared.values() if count > 1),
+        pages_cited=len(page_kinds.kinds),
+        pages_by_rule=page_kinds.by_rule,
+        pages_by_reader=page_kinds.by_reader,
+        pages_unclassified=page_kinds.unclassified,
     )
 
 
@@ -1473,6 +1937,7 @@ def _notes(
     answers: list[_Answer],
     coverage: VisibilityEnrichment,
     open_topics: list[str],
+    citation_mix: Sequence[VisibilityCitationMix] = (),
 ) -> list[str]:
     """Caveats that change how a figure in this scope should be read."""
     notes: list[str] = []
@@ -1527,6 +1992,23 @@ def _notes(
             f"{coverage.shared_volume_prompts} prompts take their volume from a keyword that "
             "another prompt shares. That keyword's volume is counted once in every total, so "
             "section totals can add up to more than the headline."
+        )
+    if 0 < coverage.answers_scored < coverage.answers_naming:
+        notes.append(
+            f"Sentiment has been scored in {coverage.answers_scored} of "
+            f"{coverage.answers_naming} answers that name the brand or a rival. The sentiment "
+            "split covers those answers only."
+        )
+    overall = next((row for row in citation_mix if row.owner == "all"), None)
+    unfiled = (
+        next((t for t in overall.types if t.page_type == UNCLASSIFIED), None) if overall else None
+    )
+    if overall and unfiled and unfiled.share >= _UNCLASSIFIED_NOTE_SHARE:
+        notes.append(
+            f"{unfiled.citations} of {overall.citations} citations ({unfiled.pages} pages) point "
+            "at pages whose address and title do not say what kind of page they are. They are "
+            "shown as not classified, never guessed; the page reader (`scripts/enrich.py "
+            "pages`) files them."
         )
     if scope.unanswered_pairs:
         notes.append(

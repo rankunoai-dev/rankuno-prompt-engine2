@@ -7,6 +7,9 @@ Three tables beside the tracker's own, in the same file:
 * `domain_traffic`: the same for a cited domain's organic totals.
 * `prompt_keywords`: an analyst's ruling on which keyword a prompt's demand
   belongs to. It overrides every automatic rule.
+* `page_readings`: what the paid reader said about a cited page the rules could
+  not file (ADR 0037). One row per page, whichever project cited it: what kind
+  of page an address is does not depend on who is asking.
 
 Volumes are deliberately *not* copied onto `prompts.search_volume`. That column
 is rewritten by every crawl (`TimeSeriesDB.upsert_prompt`), so a figure put
@@ -16,7 +19,8 @@ times. The figure stays with the keyword and is resolved on read.
 
 The latest answer wins: a keyword Semrush dropped from its database is `no_data`
 from then on. A lookup that failed is never written, so a failure cannot replace
-a figure.
+a figure. The same holds for a page reading: one that failed never replaces
+one that settled the page.
 """
 
 from __future__ import annotations
@@ -34,7 +38,9 @@ from src.modules.enrichment.schemas import (
     DomainTraffic,
     KeywordVolume,
     LookupOutcome,
+    PageReading,
     PromptKeyword,
+    ReadingStatus,
 )
 
 __all__ = ["EnrichmentStore"]
@@ -67,7 +73,30 @@ CREATE TABLE IF NOT EXISTS prompt_keywords (
     decided_by TEXT NOT NULL DEFAULT '',
     decided_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS page_readings (
+    page_key       TEXT PRIMARY KEY,
+    page_type      TEXT NOT NULL DEFAULT '',
+    status         TEXT NOT NULL,
+    confidence     REAL NOT NULL DEFAULT 0,
+    title          TEXT NOT NULL DEFAULT '',
+    model          TEXT NOT NULL,
+    rubric_version TEXT NOT NULL,
+    cost_usd       REAL NOT NULL DEFAULT 0,
+    read_at        TEXT NOT NULL
+);
 """
+
+_SETTLED: Final = (ReadingStatus.OK.value, ReadingStatus.UNDETERMINED.value)
+_READINGS_SQL: Final = (
+    "SELECT page_key, page_type, status, confidence, title, model, rubric_version, "
+    "cost_usd, read_at FROM page_readings"
+)
+_READINGS_BY_KEY_SQL: Final = (
+    "SELECT page_key, page_type, status, confidence, title, model, rubric_version, "
+    "cost_usd, read_at FROM page_readings "
+    "WHERE page_key IN (SELECT value FROM json_each(?))"
+)
+"""A reading that answers the question, one way or the other. Never overwritten by a failure."""
 
 
 class EnrichmentStore:
@@ -231,3 +260,73 @@ class EnrichmentStore:
             )
             for r in rows
         }
+
+    # -- page readings (ADR 0037) -------------------------------------------
+
+    def save_readings(self, rows: Sequence[PageReading]) -> None:
+        """Store what the reader said, keeping a settled reading over a failed one."""
+        if not rows:
+            return
+        with self._connect() as conn:
+            conn.executemany(
+                "INSERT INTO page_readings (page_key, page_type, status, confidence, title, "
+                "model, rubric_version, cost_usd, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(page_key) DO UPDATE SET page_type = excluded.page_type, "
+                "status = excluded.status, confidence = excluded.confidence, "
+                "title = excluded.title, model = excluded.model, "
+                "rubric_version = excluded.rubric_version, cost_usd = excluded.cost_usd, "
+                "read_at = excluded.read_at "
+                "WHERE excluded.status IN (?, ?) OR page_readings.status NOT IN (?, ?)",
+                [
+                    (
+                        row.page_key,
+                        row.page_type,
+                        row.status.value,
+                        row.confidence,
+                        row.title,
+                        row.model,
+                        row.rubric_version,
+                        row.cost_usd,
+                        row.read_at.isoformat(),
+                        *_SETTLED,
+                        *_SETTLED,
+                    )
+                    for row in rows
+                ],
+            )
+
+    def readings(self, page_keys: Sequence[str] | None = None) -> dict[str, PageReading]:
+        """Stored readings by page; every one of them when `page_keys` is `None`."""
+        if page_keys is not None and not page_keys:
+            return {}
+        with self._connect() as conn:
+            if page_keys is None:
+                rows = conn.execute(_READINGS_SQL).fetchall()
+            else:
+                rows = conn.execute(
+                    _READINGS_BY_KEY_SQL, (json.dumps(sorted(set(page_keys))),)
+                ).fetchall()
+        return {
+            str(r[0]): PageReading(
+                page_key=str(r[0]),
+                page_type=str(r[1] or ""),
+                status=ReadingStatus(str(r[2])),
+                confidence=min(1.0, max(0.0, float(r[3] or 0.0))),
+                title=str(r[4] or "")[:300],
+                model=str(r[5] or ""),
+                rubric_version=str(r[6] or ""),
+                cost_usd=max(0.0, float(r[7] or 0.0)),
+                read_at=datetime.fromisoformat(str(r[8])),
+            )
+            for r in rows
+        }
+
+    def page_types(self) -> dict[str, str]:
+        """Page key -> the kind the reader named, for every page it could name."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT page_key, page_type FROM page_readings "
+                "WHERE status = ? AND page_type != ''",
+                (ReadingStatus.OK.value,),
+            ).fetchall()
+        return {str(r[0]): str(r[1]) for r in rows}

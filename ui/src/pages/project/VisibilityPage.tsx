@@ -41,6 +41,7 @@ import { useVisibility } from "@/api/queries";
 import { ENGINE_COLOR, ENGINE_LABEL } from "@/app/theme";
 import { fmtDate, num, pct, pctRange } from "@/app/format";
 import { EngineDot, EngineTag } from "@/components/EngineTag";
+import { UNCLASSIFIED, kindLabels } from "@/lib/visibilityCharts";
 import { VisibilityCharts } from "./visibility/VisibilityCharts";
 
 const PAGE_SIZE = 10;
@@ -842,6 +843,7 @@ function Sources({ view }: { view: VisibilityOverview }) {
 }
 
 function Pages({ view }: { view: VisibilityOverview }) {
+    const labels = kindLabels(view.citation_mix);
     const columns: ColumnsType<PageRow> = [
         {
             title: "Page",
@@ -856,6 +858,19 @@ function Pages({ view }: { view: VisibilityOverview }) {
                     {url}
                 </a>
             ),
+        },
+        {
+            title: "Kind of page",
+            dataIndex: "page_type",
+            width: 180,
+            render: (kind: string) =>
+                kind === UNCLASSIFIED ? (
+                    <Tooltip title="The address and title do not say what kind of page this is. It is not guessed.">
+                        <Typography.Text type="secondary">Not classified</Typography.Text>
+                    </Tooltip>
+                ) : (
+                    (labels[kind] ?? kind)
+                ),
         },
         { title: "Prompts", dataIndex: "prompts", align: "right", width: 90 },
         { title: "Answers", dataIndex: "answers", align: "right", width: 90 },

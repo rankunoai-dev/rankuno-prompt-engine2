@@ -9,6 +9,7 @@ import type {
     VisibilityBrand,
     VisibilityOverview,
     VisibilityPlatform,
+    VisibilitySentiment,
     VisibilitySource,
     VisibilityTopic,
 } from "@/api/endpoints";
@@ -17,11 +18,14 @@ import { EngineDot } from "@/components/EngineTag";
 import {
     Bubble,
     ChartCard,
+    DivergingBars,
     Donut,
+    HeatGrid,
     Legend,
     ROLE,
     RankedBars,
     RateBars,
+    STATUS,
     Treemap,
     Venn,
     engineColor,
@@ -35,11 +39,20 @@ import {
 import {
     LINKED,
     NAMED,
+    THIN_SENTIMENT,
+    UNCLASSIFIED,
+    citationGrid,
+    citationRows,
     namedAndLinked,
     pairStates,
     plottableBrands,
+    sentimentView,
+    shareText,
     topSources,
     topicsOnce,
+    type MixKind,
+    type MixOwner,
+    type MixRow,
     type PairState,
 } from "@/lib/visibilityCharts";
 
@@ -97,6 +110,12 @@ export function VisibilityCharts({ view }: { view: VisibilityOverview }) {
                 </Col>
                 <Col xs={24} xl={12}>
                     <BrandField view={view} />
+                </Col>
+                <Col span={24}>
+                    <CitationKinds view={view} />
+                </Col>
+                <Col span={24}>
+                    <BrandSentiment view={view} />
                 </Col>
             </Row>
         </section>
@@ -535,6 +554,225 @@ function BrandField({ view }: { view: VisibilityOverview }) {
                     title: `${b.name}: named in ${pct(b.answers.rate)} of read answers (${num(b.answers.hits)} of ${num(b.answers.total)}) · mean position ${b.mean_order.toFixed(1)} · ${num(b.prompts)} prompts · ${brandStatus(b).label.toLowerCase()}`,
                 }))}
             />
+        </ChartCard>
+    );
+}
+
+const OWNER_WORD: Record<MixRow["owner"], string> = {
+    all: "All",
+    client: "Yours",
+    competitor: "Rival",
+    third_party: "Third party",
+};
+
+/** "citations of SCIEX pages", "citations of third-party pages", "citations". */
+function ownerPhrase(owner: MixOwner): string {
+    if (owner.owner === "all") return "citations";
+    if (owner.owner === "third_party") return "citations of third-party pages";
+    return `citations of ${owner.label} pages`;
+}
+
+function CitationKinds({ view }: { view: VisibilityOverview }) {
+    const mix = view.citation_mix;
+    const grid = useMemo(() => citationGrid(mix), [mix]);
+    const rows = useMemo(() => citationRows(mix), [mix]);
+    const all = mix?.find((r) => r.owner === "all");
+    const cover = view.enrichment;
+    const unfiled = all?.types.find((t) => t.page_type === UNCLASSIFIED);
+    const notes: string[] = [];
+    if (unfiled) {
+        notes.push(
+            `${num(unfiled.citations)} citations (${num(unfiled.pages)} pages) are not classified: the address and title do not say what kind of page it is, and nothing is guessed.`,
+        );
+    }
+    if (cover.pages_by_reader > 0) {
+        notes.push(
+            `${num(cover.pages_by_reader)} of ${num(cover.pages_cited)} pages were filed by the page reader, the rest by rule.`,
+        );
+    }
+    if (grid && grid.hiddenRivals > 0) {
+        notes.push(
+            `${num(grid.hiddenRivals)} less cited ${grid.hiddenRivals === 1 ? "rival is" : "rivals are"} in the table only.`,
+        );
+    }
+    return (
+        <ChartCard<MixRow>
+            title="Kinds of page cited"
+            basis={
+                all
+                    ? `Each column is one owner's citations, split by kind of page. ${num(all.citations)} citations of ${num(all.pages)} pages in ${num(all.answers)} answers; a page counts once per answer.`
+                    : undefined
+            }
+            label="Share of citations by kind of page: for all citations, for the brand's own pages, for each rival's pages and for third-party pages."
+            empty="No answer in this period links to a page."
+            note={notes.length ? notes.join(" ") : undefined}
+            table={{
+                rowKey: (r) => r.key,
+                rows,
+                columns: [
+                    { title: "Owner", key: "o", render: (r) => r.name },
+                    { title: "Whose page", key: "w", render: (r) => OWNER_WORD[r.owner] },
+                    { title: "Kind of page", key: "k", render: (r) => r.label },
+                    {
+                        title: "Citations",
+                        key: "c",
+                        align: "right",
+                        render: (r) => num(r.citations),
+                    },
+                    {
+                        title: "Share of owner",
+                        key: "s",
+                        align: "right",
+                        render: (r) => shareText(r.share),
+                    },
+                    { title: "Pages", key: "p", align: "right", render: (r) => num(r.pages) },
+                    {
+                        title: "Most cited",
+                        key: "e",
+                        render: (r) => (
+                            <span className="pe-viz-text" style={{ wordBreak: "break-all" }}>
+                                {r.examples.join(", ")}
+                            </span>
+                        ),
+                    },
+                ],
+            }}
+        >
+            {grid && (
+                <div data-testid="citation-kinds">
+                    <HeatGrid<MixKind, MixOwner>
+                        rows={grid.kinds}
+                        cols={grid.owners}
+                        corner="Kind of page"
+                        labelWidth={190}
+                        wrapHeads
+                        scale={["0%", shareText(grid.top)]}
+                        cell={(kind, owner) => {
+                            const entry = grid.cell(owner.key, kind.key);
+                            const of = `${num(owner.citations)} ${ownerPhrase(owner)}`;
+                            if (!entry) {
+                                // None is drawn as an empty cell at the bottom of the
+                                // scale: a grid of "0%" hides the cells that say something.
+                                return { t: 0, text: "", title: `${kind.label}: none of ${of}` };
+                            }
+                            const eg = entry.examples[0] ? ` · e.g. ${entry.examples[0]}` : "";
+                            return {
+                                t: Math.min(1, entry.share / grid.top),
+                                text: shareText(entry.share),
+                                title: `${kind.label}: ${num(entry.citations)} of ${of} (${shareText(entry.share)}) · ${num(entry.pages)} ${entry.pages === 1 ? "page" : "pages"}${eg}`,
+                            };
+                        }}
+                    />
+                </div>
+            )}
+        </ChartCard>
+    );
+}
+
+const SENTIMENT_COLORS = {
+    negative: STATUS.critical,
+    neutral: STATUS.neutral,
+    positive: STATUS.good,
+};
+
+const negativeShare = (r: VisibilitySentiment) => (r.sentences > 0 ? r.negative / r.sentences : 0);
+
+function BrandSentiment({ view }: { view: VisibilityOverview }) {
+    const all = view.sentiment ?? [];
+    const { shown, hiddenRivals, sentences } = useMemo(
+        () => sentimentView(view.sentiment),
+        [view.sentiment],
+    );
+    const cover = view.enrichment;
+    const notes = ["Sentences where the name meant something else are left out of every share."];
+    if (shown.some((r) => r.sentences < THIN_SENTIMENT)) {
+        notes.push(
+            `A brand with fewer than ${THIN_SENTIMENT} sentences can swing on one of them: read its counts, not its bar.`,
+        );
+    }
+    if (hiddenRivals > 0) {
+        notes.push(
+            `${num(hiddenRivals)} less written-about ${hiddenRivals === 1 ? "rival is" : "rivals are"} in the table only.`,
+        );
+    }
+    return (
+        <ChartCard<VisibilitySentiment>
+            title="How the answers describe each brand"
+            basis={
+                shown.length
+                    ? `${num(sentences)} scored sentences, from ${num(cover.answers_scored)} of ${num(cover.answers_naming)} answers that name the brand or a rival. The number beside a name is its sentences.`
+                    : undefined
+            }
+            label="Sentences about the brand and about each rival, split into negative, neutral and positive."
+            empty="No sentence in this period has been scored for sentiment."
+            note={notes.join(" ")}
+            table={{
+                rowKey: (r) => `${r.owner}|${r.brand}`,
+                rows: all,
+                columns: [
+                    { title: "Brand", key: "b", render: (r) => r.brand },
+                    {
+                        title: "Whose",
+                        key: "w",
+                        render: (r) => (r.owner === "client" ? "The brand" : "Rival"),
+                    },
+                    { title: "Negative", key: "n", align: "right", render: (r) => num(r.negative) },
+                    { title: "Neutral", key: "u", align: "right", render: (r) => num(r.neutral) },
+                    { title: "Positive", key: "o", align: "right", render: (r) => num(r.positive) },
+                    {
+                        title: "Sentences",
+                        key: "t",
+                        align: "right",
+                        render: (r) => num(r.sentences),
+                    },
+                    {
+                        title: "Negative share",
+                        key: "s",
+                        align: "right",
+                        render: (r) => (r.sentences > 0 ? shareText(negativeShare(r)) : "—"),
+                    },
+                    {
+                        title: "Not about the brand",
+                        key: "x",
+                        align: "right",
+                        render: (r) => num(r.not_about),
+                    },
+                    { title: "Answers", key: "a", align: "right", render: (r) => num(r.answers) },
+                ],
+            }}
+        >
+            {shown.length > 0 && (
+                <div data-testid="brand-sentiment">
+                    <Legend
+                        items={[
+                            { key: "n", label: "Negative", color: SENTIMENT_COLORS.negative },
+                            { key: "u", label: "Neutral", color: SENTIMENT_COLORS.neutral },
+                            { key: "p", label: "Positive", color: SENTIMENT_COLORS.positive },
+                        ]}
+                    />
+                    <DivergingBars
+                        unit="sentences"
+                        colors={SENTIMENT_COLORS}
+                        rows={shown.map((r) => ({
+                            key: `${r.owner}|${r.brand}`,
+                            label: (
+                                <>
+                                    <span className="pe-viz-text" title={r.brand}>
+                                        {r.brand}
+                                    </span>
+                                    <small className="pe-viz-num pe-viz-count">
+                                        {num(r.sentences)}
+                                    </small>
+                                </>
+                            ),
+                            labelText: r.brand,
+                            negative: r.negative,
+                            neutral: r.neutral,
+                            positive: r.positive,
+                        }))}
+                    />
+                </div>
+            )}
         </ChartCard>
     );
 }

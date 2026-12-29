@@ -5,6 +5,28 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- Kinds of page cited, sentiment on stored answers (cycle 0034, ADR 0037):
+  - `src/modules/enrichment/page_reader.py`, `scripts/enrich.py pages`,
+    `scripts/research.py sentiment` — each has run once, on one project. The
+    reader's accuracy is unmeasured (a spot check by eye only), and it reads
+    an address and a title, not the page. Other projects have no readings and
+    no sentiment for accepted rivals until an owner runs the passes for them.
+  - `scripts/export_excel.py` — the hand-run export has no "Citation types"
+    sheet; only the workbook built through the control plane has one.
+  - `src/modules/reporting/workbook.py` — the sentiment columns cover the
+    client and configured competitors. A rival an analyst accepted has
+    verdicts on file and no column.
+  - `src/modules/reporting/visibility.py` — a product name configured as a
+    competitor name is a brand of its own: it gets a sentiment row and a
+    citation column, and is not folded into its maker.
+  - `src/modules/reporting/visibility.py` `rival_owning` — a rival whose site
+    is not its name run together (a brand trading on an abbreviation) is not
+    recognised without a configured domain.
+  - `src/modules/reporting/pdf.py` — the executive PDF does not show kinds of
+    page.
+  - `ui/scripts/gen-types.mjs` — reads the API description from whatever
+    listens on port 8787 and overwrites `openapi.json` with it, so a server on
+    older code silently rolls the snapshot back.
 - `ui/src/components/viz/`, the page dashboards (cycle 0033, ADR 0036) — the
   three older Atlas charts are still `@ant-design/plots` canvases, so the Atlas
   carries two chart systems and those three are not drawn in tests. Reports &

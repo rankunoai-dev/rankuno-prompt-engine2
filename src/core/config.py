@@ -181,6 +181,12 @@ class Settings(BaseSettings):
         "recorded as unscored. Zero disables judging.",
     )
     sentiment_batch_size: int = Field(default=40, ge=1, le=100)
+    sentiment_backfill_budget_usd: float = Field(
+        default=0.25,
+        ge=0.0,
+        description="Hard cap on what one sentiment pass over stored answers may spend "
+        "(ADR 0037). The pass stops before the call that could pass it.",
+    )
 
     # -- Brand discovery over stored answers (ADR 0033) --------------------
     brand_discovery_max_answers_per_run: int = Field(
@@ -195,6 +201,20 @@ class Settings(BaseSettings):
         description="Hard cap on what one discovery pass may spend on the judge model. "
         "The pass stops before the call that could pass it.",
     )
+    # -- Page reader: the kind of page a citation points at (ADR 0037) ------
+    page_reader_max_pages_per_run: int = Field(
+        default=1000,
+        ge=0,
+        description="Most cited pages one reading pass sends to the judge model; the rest "
+        "wait for the next pass. Zero disables the reader.",
+    )
+    page_reader_budget_usd: float = Field(
+        default=0.25,
+        ge=0.0,
+        description="Hard cap on what one reading pass may spend on the judge model. The "
+        "pass stops before the call that could pass it.",
+    )
+    page_reader_batch_size: int = Field(default=40, ge=1, le=100)
     serp_gl: str = Field(default="us", min_length=2, max_length=2)
     serp_hl: str = Field(default="en", min_length=2, max_length=5)
     serp_location: str = Field(default="United States")
@@ -287,6 +307,12 @@ class Settings(BaseSettings):
     cost_semrush_unit_usd: float = Field(default=0.000005, ge=0.0)
     cost_anthropic_judge_call_usd: float = Field(
         default=0.005, ge=0.0, description="Per judge batch (about 40 sentences)."
+    )
+    cost_page_reader_call_usd: float = Field(
+        default=0.01,
+        ge=0.0,
+        description="Per reader call (about 40 cited pages, address and title only); the "
+        "ledger estimate, and the price used when the judge model has no price card.",
     )
     cost_brand_discovery_call_usd: float = Field(
         default=0.0025,

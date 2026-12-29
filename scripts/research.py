@@ -1,26 +1,36 @@
 r"""Competitor and prompt research over stored data, from the command line (ADR 0033, 0035).
 
-Seven verbs, all on what a project has already captured:
+Eight verbs, all on what a project has already captured:
 
     brands         list the brands the answers name, with each one's ruling
     discover       read stored answers for brands nobody configured (spends, capped)
     decide         rule on a brand: a rival, an alias of another, or ignored
+    sentiment      score how stored answers frame the brand and its rivals (spends, capped)
     prompts        list the prompts the stored Google pages suggest tracking next
     decide-prompt  rule on a suggested prompt: track it, or dismiss it
     volumes        look up search volume for suggested prompts (spends, capped)
     export         write the research workbook
 
-`discover` and `volumes` are the only verbs that spend. Each prints what the
-pass can cost and stops unless `--approve-spend` is given. `discover` stops
-before the call that could take it past `--budget` (default
+`discover`, `sentiment` and `volumes` are the only verbs that spend. Each
+prints what the pass can cost and stops unless `--approve-spend` is given.
+`discover` stops before the call that could take it past `--budget` (default
 `BRAND_DISCOVERY_BUDGET_USD`); `volumes` before the lookup that could take it
 past `--max-units` (default `SEMRUSH_ENRICHMENT_MAX_UNITS`). `prompts` reads
 pages the tracker already stored and spends nothing.
+
+`sentiment` is the crawl's sentiment judge (ADR 0021) run over answers already
+stored (ADR 0037): for a project captured before a judge key was set, and for
+rivals accepted after the crawl. It reads the stored text again with the
+project's rulings applied, asks only about sentences nobody has scored, and
+stops before the call that could take it past `--budget` (default
+`SENTIMENT_BACKFILL_BUDGET_USD`).
 
 Usage (from the repository root, with the venv python):
     python scripts/research.py brands   --project cb2a739d20a2
     python scripts/research.py discover --project cb2a739d20a2 --approve-spend
     python scripts/research.py decide   --project cb2a739d20a2 --rival "world trade copiers"
+    python scripts/research.py sentiment --project cb2a739d20a2
+    python scripts/research.py sentiment --project cb2a739d20a2 --approve-spend
     python scripts/research.py decide   --project cb2a739d20a2 \
         --alias "citywide business systems" --into "citywide business machines"
     python scripts/research.py prompts  --project cb2a739d20a2 --novelty new --limit 30
@@ -36,6 +46,7 @@ import argparse
 import csv
 import io
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -60,6 +71,10 @@ from src.modules.enrichment.service import (  # noqa: E402
 from src.modules.enrichment.store import EnrichmentStore  # noqa: E402
 from src.modules.prompt_tracking.mentions import CLIENT  # noqa: E402
 from src.modules.prompt_tracking.schemas import AnswerSample  # noqa: E402
+from src.modules.prompt_tracking.sentiment_backfill import (  # noqa: E402
+    backfill_sentiment,
+    plan_backfill,
+)
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB  # noqa: E402
 from src.modules.research.brands import RUBRIC_VERSION, brand_key  # noqa: E402
 from src.modules.research.harvest import (  # noqa: E402
@@ -73,6 +88,7 @@ from src.modules.research.harvest import (  # noqa: E402
     variant_key,
 )
 from src.modules.research.matrix import PromptInfo, candidates, entities_for  # noqa: E402
+from src.modules.research.mentions import samples_with_mentions  # noqa: E402
 from src.modules.research.schemas import (  # noqa: E402
     BrandDecision,
     DecisionStatus,
@@ -339,6 +355,84 @@ def _brands(args: argparse.Namespace) -> int:
     return 0
 
 
+_SENTENCES_PER_PASS = 2000
+
+
+def _sentiment(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    projects, db, research, prompt_ids = _load(args.project)
+    project = projects.get_project(args.project)
+    samples = _samples(db, prompt_ids)
+    if args.run_id:
+        samples = [s for s in samples if s.run_id in set(args.run_id)]
+    prepared = samples_with_mentions(samples, project.client, research.decisions(args.project))
+    judge = judge_client(settings)
+    model = str(judge.model) if judge is not None else settings.anthropic_judge_model
+    budget = settings.sentiment_backfill_budget_usd if args.budget is None else args.budget
+    plan = plan_backfill(
+        db, prepared, project.client, settings, model=model, max_sentences=args.max_sentences
+    )
+    by_brand = Counter(m.entity for s in prepared for m in s.mentions)
+    print(
+        f"{project.name}: {len(prepared)} stored answer(s), {plan.sentences} mention "
+        f"sentence(s) after the per-answer limits; {plan.settled} already scored, "
+        f"{plan.to_ask} to ask."
+    )
+    for entity, count in by_brand.most_common():
+        name = project.client.brand_name if entity == CLIENT else entity
+        print(f"  {count:>5}  {name}")
+    print(
+        f"{plan.calls} call(s) to {model}: at most ${plan.worst_usd:.4f}; hard cap ${budget:.2f}."
+    )
+    if plan.over_cap:
+        print(f"{plan.over_cap} sentence(s) are over --max-sentences and wait.")
+    if plan.worst_usd > budget:
+        print("The cap is below the worst case: the pass may stop early and the rest wait.")
+    if not plan.to_ask:
+        print("Nothing to ask. Nothing was spent.")
+        return 0
+    if not args.approve_spend:
+        print("Nothing was spent. Re-run with --approve-spend to score them.")
+        return 0
+    if judge is None:
+        print("No judge model is configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY).")
+        return 1
+    summary = backfill_sentiment(
+        db,
+        judge,
+        prepared,
+        project.client,
+        settings,
+        budget_usd=budget,
+        max_sentences=args.max_sentences,
+        run_id=f"sentiment-{datetime.now(UTC):%Y%m%dT%H%M%S}",
+        progress=lambda d, t: print(f"  {d}/{t}", flush=True),
+    )
+    print(summary.model_dump_json(indent=1))
+    rows = db.judgements_for(
+        run_ids=sorted({s.run_id for s in prepared}),
+        prompt_ids=sorted({s.prompt_id for s in prepared}),
+    )
+    split: dict[str, Counter[str]] = {}
+    for row in rows:
+        if row.status == "ok":
+            split.setdefault(row.entity, Counter())[row.polarity] += 1
+    print("  positive  neutral  negative  not about  brand")
+    for entity, _ in by_brand.most_common():
+        tally = split.get(entity, Counter())
+        name = project.client.brand_name if entity == CLIENT else entity
+        print(
+            f"  {tally['positive']:>8}  {tally['neutral']:>7}  {tally['negative']:>8}  "
+            f"{tally['not_about_brand']:>9}  {name}"
+        )
+    held = summary.held_for_budget + summary.held_for_cap + summary.held_for_outage
+    if summary.skipped_reason:
+        print(f"Stopped: {summary.skipped_reason}.")
+    if held:
+        print(f"{held} sentence(s) were not asked about and wait for the next pass.")
+    return 0 if not held and not summary.skipped_reason else 2
+
+
 def _discover(args: argparse.Namespace) -> int:
     settings = get_settings()
     projects, db, research, prompt_ids = _load(args.project)
@@ -469,6 +563,21 @@ def main(argv: list[str] | None = None) -> int:
     discover.add_argument("--limit", type=int, help="Read at most this many answers.")
     discover.add_argument("--approve-spend", action="store_true")
     discover.set_defaults(run=_discover)
+
+    sentiment = verbs.add_parser(
+        "sentiment", help="Score how stored answers frame the brand and its rivals."
+    )
+    sentiment.add_argument("--project", required=True)
+    sentiment.add_argument("--run-id", action="append", help="Only this run; repeatable.")
+    sentiment.add_argument("--budget", type=float, help="Hard cap in USD for this pass.")
+    sentiment.add_argument(
+        "--max-sentences",
+        type=int,
+        default=_SENTENCES_PER_PASS,
+        help=f"Most sentences sent in this pass (default {_SENTENCES_PER_PASS}).",
+    )
+    sentiment.add_argument("--approve-spend", action="store_true")
+    sentiment.set_defaults(run=_sentiment)
 
     decide = verbs.add_parser("decide", help="Rule on discovered brands.")
     decide.add_argument("--project", required=True)
