@@ -470,6 +470,8 @@ src/modules/research/
                    brands (discovery over stored answers), store (sightings, rulings),
                    matrix (buckets: prompts, topics, sources), volume, service,
                    workbook, schemas; scripts/research.py is the door (ADR 0033)
+                   harvest (new prompts from stored Google pages: People also ask
+                   and related searches, counted, never dropped; ADR 0035)
 src/modules/enrichment/
                    keywords (which keyword a prompt's demand belongs to), store
                    (keyword_volumes, domain_traffic, prompt_keywords), service (the two

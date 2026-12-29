@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -644,6 +644,30 @@ class TimeSeriesDB:
                 (prompt_id, kind.value, limit),
             ).fetchall()
         return [_row_to_organic(row) for row in rows]
+
+    def organic_pages(
+        self, prompt_ids: Sequence[str]
+    ) -> list[tuple[str, str, OrganicRankSnapshot]]:
+        """Every stored result page for `prompt_ids`, oldest first, as (prompt id, run id, page).
+
+        Both query kinds and every run: what a reader of the pages' "People
+        also ask" and related-search lists wants (ADR 0035).
+        """
+        if not prompt_ids:
+            return []
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT query, query_kind, device, captured_at, samples, client_position,
+                       client_url, top_domains, competitor_positions, organic_results,
+                       paa_questions, related_searches, prompt_id, run_id
+                FROM organic_snapshots
+                WHERE prompt_id IN (SELECT value FROM json_each(?))
+                ORDER BY captured_at, id
+                """,
+                (json.dumps(sorted(set(prompt_ids))),),
+            ).fetchall()
+        return [(str(row[12]), str(row[13] or ""), _row_to_organic(row[:12])) for row in rows]
 
     def organic_velocity(
         self, prompt_id: str, kind: RankQueryKind, *, window_days: int = 30

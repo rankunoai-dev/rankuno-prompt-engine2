@@ -429,6 +429,32 @@ word-bounded matcher (`mentions.term_regex`, where an apostrophe matches any
 apostrophe) counts them over the stored text. Accepting a rival therefore
 applies to every stored answer at once and costs nothing.
 
+### New prompts from stored pages (ADR 0035) — `src/modules/research/harvest.py`
+
+Reads the Google pages already stored for a project's prompts. It fetches
+nothing and calls no model, so the list is free and is recounted on every read.
+
+```
+organic_snapshots ─▶ TimeSeriesDB.organic_pages()   every stored page, both query kinds, every run
+                  ─▶ harvest.from_pages()            "People also ask" + related searches
+                  ─▶ harvest.prompt_candidates()     one row per wording; new | variant | tracked
+analyst ruling    ─▶ store.decide_prompt()           prompt_decisions: track | dismissed
+keyword_volumes   ─▶ scripts/research.py             volume on file, resolved in the project's market
+                  ─▶ workbook "New prompts" sheet
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `harvest.variant_key` | What two wordings of one question share: case, punctuation, word order, plurals, `-ing` and filler set aside. Synonyms are not folded. Also the key a ruling is stored under |
+| `harvest.prompt_candidates` | Orders by the number of tracked prompts whose page showed the text. A count, not a score. Never drops a row: a brand named or a noise shape is a column |
+| `harvest.known_brands` | Client, rivals, ignored brands, then pending ones. A pending name counts only on a spelling holding a word the tracked prompts never use |
+| `store.decide_prompt` | `track` records that an analyst wants the prompt; adding it stays with the prompt import, where `prompt_id` is minted and the cost of later runs is decided |
+| `scripts/research.py volumes` | Looks candidates up through enrichment's capped pass, behind `--approve-spend` |
+
+The research package imports nothing from `src/modules/enrichment`; the script
+passes resolved volumes in. `matrix.topic_rows` counts a keyword that several
+prompts share once.
+
 ### Visibility overview and vendor figures (ADR 0034) — `src/modules/reporting/visibility.py`, `src/modules/enrichment`
 
 One pass over the stored answers of a line of business in a period, read

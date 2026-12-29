@@ -19,6 +19,16 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
   sentiment are not on the page. Lookups are one request per phrase; the batch
   report is not used. Stored `search_intent` values were not recomputed when
   `TASK` and the inflected transactional words were added.
+- `src/modules/research/harvest.py` (cycle 0032, ADR 0035) — new prompts come
+  only from pages already stored, so a question far from the tracked set
+  cannot appear; no fresh page is fetched. No engine is asked about a
+  candidate, so whether the client is named for it is unknown (the probe is not
+  built). Synonyms are not folded: `copier` and `photocopier` versions of one
+  question are separate rows. A place name is not recognised, so a search for
+  another city is listed like any other. `track` is a ruling only; the prompt
+  is added through the existing import. Command line only. `matrix.prompt_rows`
+  still shows a shared keyword's volume on each prompt's own row; only the
+  topic total de-duplicates.
 - `src/modules/prompt_tracking/pipeline.py` — keyword research and the stored
   `search_volume` use the one configured `SEMRUSH_DATABASE` whatever the
   project's locale; only enrichment (ADR 0034) asks the project's own market.
@@ -283,6 +293,11 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0032) The research workbook read `prompts.search_volume` and summed a
+  shared keyword once per prompt, so it could not show a figure kept in
+  `keyword_volumes`. `scripts/research.py` now resolves each prompt through
+  `enrichment.keywords.resolve` in the project's Semrush database, and
+  `matrix.topic_rows` counts a keyword once per topic (ADR 0035).
 - (cycle 0030) The mention matcher missed typographic apostrophes, so a brand
   listed as `Flynn's` was not found where an engine printed `Flynn’s` —
   `mentions.term_regex` (ADR 0033). Stored rows were recomputed on 2026-12-28
