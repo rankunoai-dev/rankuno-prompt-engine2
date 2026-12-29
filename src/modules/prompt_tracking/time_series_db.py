@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -174,6 +175,7 @@ class TimeSeriesDB:
     def __init__(self, path: Path) -> None:
         """Open (creating if needed) the database at `path`."""
         self._path = path
+        self._local = threading.local()
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
@@ -196,8 +198,13 @@ class TimeSeriesDB:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        """Connection with the platform pragmas and commit-or-rollback semantics."""
-        conn = connect(self._path)
+        """Connection with the platform pragmas and commit-or-rollback semantics.
+
+        Inside `shared()` on the same thread this is the shared connection, which
+        stays open; anywhere else it is opened here and closed on the way out.
+        """
+        held: sqlite3.Connection | None = getattr(self._local, "conn", None)
+        conn = held or connect(self._path)
         try:
             yield conn
             conn.commit()
@@ -205,6 +212,26 @@ class TimeSeriesDB:
             conn.rollback()
             raise
         finally:
+            if held is None:
+                conn.close()
+
+    @contextmanager
+    def shared(self) -> Iterator[None]:
+        """Reuse one connection for every read made in this block, on this thread.
+
+        A project view reads each prompt on each platform separately, so opening
+        a connection per read (and setting three pragmas) cost more than the
+        reads did. Each read still commits on its own, so no transaction spans
+        the block and later reads see other writers' commits. Nesting is safe.
+        """
+        if getattr(self._local, "conn", None) is not None:
+            yield
+            return
+        self._local.conn = connect(self._path)
+        try:
+            yield
+        finally:
+            conn, self._local.conn = self._local.conn, None
             conn.close()
 
     # -- writes ------------------------------------------------------------

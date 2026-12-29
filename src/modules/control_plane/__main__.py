@@ -16,12 +16,14 @@ from the usage ledger, so a restart does not re-arm the budget.
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from datetime import time as dtime
+from pathlib import Path
 from typing import Protocol
 
 import uvicorn
@@ -35,6 +37,7 @@ from src.core.guardrails import (
 from src.core.logger import get_logger
 from src.core.rate_limiter import CostLedger
 from src.core.schemas import ToolMetadata
+from src.core.sqlite import connect
 from src.integrations.usage import get_usage_ledger
 from src.modules.control_plane.app import create_app
 from src.modules.control_plane.jobs import JobManager
@@ -42,7 +45,7 @@ from src.modules.control_plane.runner import ProjectRunner
 from src.modules.control_plane.store import ProjectStore
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB
 
-__all__ = ["build_parser", "build_runner", "main", "poll_forever"]
+__all__ = ["build_parser", "build_runner", "hold_open", "main", "poll_forever"]
 
 _logger = get_logger("modules.control_plane.server")
 
@@ -111,6 +114,21 @@ def build_runner(settings: Settings, *, approve: bool) -> ProjectRunner:
     return ProjectRunner(store, db, settings=settings, guardrails=guardrails, ledger=ledger)
 
 
+def hold_open(path: Path | str) -> sqlite3.Connection:
+    """Open one idle connection for the server to keep until it stops.
+
+    The stores open and close a connection per read. Closing the *last* one makes
+    SQLite checkpoint and delete the WAL, and the next open rebuilds it: about
+    7 ms each time, over 600 times for one project's results. While this
+    connection is open none of theirs is the last. It holds no transaction, so
+    it blocks neither writers nor automatic checkpoints.
+    """
+    conn = connect(path)
+    # The WAL is only attached by a first read; fetchall leaves no open statement.
+    conn.execute("SELECT count(*) FROM sqlite_master").fetchall()
+    return conn
+
+
 def poll_forever(
     runner: DueRunner,
     poll_s: float,
@@ -168,8 +186,12 @@ def main(argv: list[str] | None = None) -> int:
             name="control-plane-poller",
         ).start()
     sys.stdout.write(f"Control plane: http://{host}:{port}/\n")
-    uvicorn.run(app, host=host, port=port, log_level="warning")
-    stop.set()
+    held = hold_open(settings.tracker_db_path)
+    try:
+        uvicorn.run(app, host=host, port=port, log_level="warning")
+    finally:
+        held.close()
+        stop.set()
     return 0
 
 

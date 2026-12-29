@@ -37,7 +37,7 @@ const titleCase = (v: string) =>
 
 export function AtlasPage() {
     const [params, setParams] = useSearchParams();
-    const { data: projects } = useProjects();
+    const { data: projects, isLoading: projectsLoading } = useProjects();
     const lastProjectId = useUiStore((s) => s.lastProjectId);
     const activeProject = useMemo(
         () => projects?.find((p) => p.id === lastProjectId) ?? projects?.[0] ?? null,
@@ -45,7 +45,8 @@ export function AtlasPage() {
     );
     const lobParam = params.get("lob");
     const lob = lobParam ?? activeProject?.client.lob ?? null;
-    const { data, isLoading, error } = useAtlas(lob);
+    // With no project left, showing every stored answer is deliberate: history outlives projects.
+    const { data, isPending, error } = useAtlas(lob, !!lob || !projectsLoading);
     const [filters, setFilters] = useState<AtlasFilters>(EMPTY_ATLAS_FILTERS);
     const [asOfState, setAsOf] = useState<string | null>(null);
     const [view, setView] = useState("overview");
@@ -103,7 +104,7 @@ export function AtlasPage() {
     }, [index, openPromptId, asOf]);
     const drawerProject: Project = project ?? syntheticProject(data, index?.engines ?? []);
 
-    if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
+    if (isPending) return <Skeleton active paragraph={{ rows: 8 }} />;
     if (error)
         return (
             <Alert
