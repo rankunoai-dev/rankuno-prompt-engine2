@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from itertools import count
 from typing import Any, Final
 
 from reportlab.lib import colors
@@ -301,52 +302,44 @@ def _opening(
     return out
 
 
-class _Pages(BaseDocTemplate):
-    """One page template with a footer, and a bookmark for every heading."""
+def _pages(buffer: io.BytesIO, document: ExportDocument, dress: Dress) -> tuple[Any, float]:
+    """One page template with a footer and a bookmark per heading, and its text width."""
+    wide = is_landscape(document)
+    size = landscape(A4) if wide else A4
+    content = LANDSCAPE if wide else PORTRAIT
+    parts = (document.title, dress.brand.agency_name, dress.brand.footer_note)
+    line = " · ".join(latin(t) for t in parts if t)
+    pages: Any = BaseDocTemplate(buffer, pagesize=size, title=latin(document.title), author="")
+    margin = (size[0] - content) / 2
+    marks = count(1)
 
-    def __init__(self, buffer: io.BytesIO, document: ExportDocument, dress: Dress) -> None:
-        wide = is_landscape(document)
-        size = landscape(A4) if wide else A4
-        super().__init__(buffer, pagesize=size, title=latin(document.title), author="")
-        self.content_width = LANDSCAPE if wide else PORTRAIT
-        self._line = " · ".join(
-            latin(t)
-            for t in (document.title, dress.brand.agency_name, dress.brand.footer_note)
-            if t
-        )
-        self._marks = 0
-        margin = (size[0] - self.content_width) / 2
-        frame = Frame(
-            margin, _MARGIN, self.content_width, size[1] - 2 * _MARGIN + 6 * mm, 0, 0, 0, 0
-        )
-        self.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=self._footer)])
-
-    def _footer(self, canvas: Canvas, _doc: BaseDocTemplate) -> None:
+    def _footer(canvas: Canvas, _doc: object) -> None:
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(_MUTED)
-        width = self.pagesize[0]
-        canvas.drawString((width - self.content_width) / 2, 10 * mm, self._line[:150])
-        edge = (width + self.content_width) / 2
-        canvas.drawRightString(edge, 10 * mm, f"Page {canvas.getPageNumber()}")
+        canvas.drawString(margin, 10 * mm, line[:150])
+        canvas.drawRightString(margin + content, 10 * mm, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
 
-    def afterFlowable(self, flowable: Flowable) -> None:  # noqa: N802 - ReportLab's hook
-        """Bookmark each heading, so a long file can be stepped through."""
+    def _bookmark(flowable: Flowable) -> None:
         name = getattr(getattr(flowable, "style", None), "name", "")
         if name in {"part", "block"}:
-            self._marks += 1
-            key = f"h{self._marks}"
-            self.canv.bookmarkPage(key)
-            self.canv.addOutlineEntry(flowable.getPlainText(), key, 0, 0)
+            key = f"h{next(marks)}"
+            pages.canv.bookmarkPage(key)
+            pages.canv.addOutlineEntry(flowable.getPlainText(), key, 0, 0)
+
+    frame = Frame(margin, _MARGIN, content, size[1] - 2 * _MARGIN + 6 * mm, 0, 0, 0, 0)
+    pages.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=_footer)])
+    # ReportLab calls this hook on the instance, so no untyped class is subclassed.
+    pages.afterFlowable = _bookmark
+    return pages, content
 
 
 def render_pdf(document: ExportDocument, dress: Dress) -> bytes:
     """The document as PDF bytes."""
     buffer = io.BytesIO()
-    pages = _Pages(buffer, document, dress)
+    pages, width = _pages(buffer, document, dress)
     styles = _Styles(dress.brand.primary_colour)
-    width = pages.content_width
     story = _opening(document, dress, styles, width)
     for block in document.blocks:
         story += _block(block, styles, width)

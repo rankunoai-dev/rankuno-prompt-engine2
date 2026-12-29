@@ -248,7 +248,7 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
     it draws them all.
 
     A ring whose parts are not all here becomes bars: its shares would be shares
-    of the parts drawn, not of the whole.
+    of the parts drawn, not of the whole. So does one with a value below zero.
     """
     table = block.table
     rows = table.rows
@@ -262,8 +262,10 @@ def chart_data(block: ChartBlock, *, paper: bool = True) -> ChartData | None:
         picked = [i for i in picked if any(number_of(rows[i][s.column]) for s in block.series)]
     shape = block.shape
     partial = table.total_rows is not None and table.total_rows > len(rows)
-    if shape is ChartShape.DONUT and (partial or len(picked) > limit):
-        shape = ChartShape.BARS
+    if shape is ChartShape.DONUT:
+        below = any((number_of(row[block.series[0].column]) or 0) < 0 for row in rows)
+        if partial or below or len(picked) > limit:
+            shape = ChartShape.BARS
     picked = picked[-limit:] if line or dated else picked[:limit]
     shown = [rows[i] for i in picked]
     plots = [

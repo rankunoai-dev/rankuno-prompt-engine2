@@ -126,12 +126,6 @@ module = "src.modules.reporting.workbook"
 disallow_subclassing_any = false
 disallow_any_unimported = false
 
-# The export PDF (ADR 0038) subclasses ReportLab's page template, which is `Any`
-# without type information. The other export renderers pass in strict mode.
-[[tool.mypy.overrides]]
-module = "src.modules.exporting.pdf"
-disallow_subclassing_any = false
-
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------

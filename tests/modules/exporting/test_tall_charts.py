@@ -123,3 +123,27 @@ def test_the_note_does_not_promise_rows_the_screen_never_sent() -> None:
     note = hidden_note(table, paper_table(table))
     assert "6 of 40 rows" in note
     assert "hold those 6 rows and every column" in note
+
+
+def test_parts_that_cancel_out_still_make_a_pdf() -> None:
+    block = _chart("donut", 1, 2)
+    block["table"]["rows"] = [["Up", 5], ["Down", -5]]
+    data = chart_data(ChartBlock.model_validate(block))
+    assert data is not None
+    assert data.shape is ChartShape.BARS
+    assert render(_document(block), FileFormat.PDF, DRESS).startswith(b"%PDF")
+
+
+def test_every_heading_is_a_bookmark_and_every_page_has_the_footer() -> None:
+    blocks = [
+        block
+        for i in range(3)
+        for block in ({"type": "heading", "title": f"Part {i}"}, _chart("bars", 1, 60))
+    ]
+    document = ExportDocument.model_validate({"title": "Costs", "blocks": blocks})
+    pdf = PdfReader(io.BytesIO(render(document, FileFormat.PDF, DRESS)))
+    titles = [entry.title for entry in pdf.outline if not isinstance(entry, list)]
+    assert [t for t in titles if t.startswith("Part")] == ["Part 0", "Part 1", "Part 2"]
+    assert titles.count("Tall") == 3
+    for number, page in enumerate(pdf.pages, start=1):
+        assert f"Page {number}" in page.extract_text()
