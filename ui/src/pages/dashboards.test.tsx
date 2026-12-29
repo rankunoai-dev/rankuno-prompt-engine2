@@ -21,6 +21,10 @@ const LINKED_TYPE = "fetched_not_cited";
 const cardOf = (section: HTMLElement, title: string) =>
     within(section).getByText(title).closest(".pe-viz-card") as HTMLElement;
 
+/** The drawing alone, without the card's own controls. */
+const drawingOf = (section: HTMLElement, title: string) =>
+    cardOf(section, title).querySelector(".pe-viz > [role=group]") as HTMLElement;
+
 function expectTitles(section: HTMLElement, titles: string[]) {
     for (const title of titles) expect(within(section).getByText(title)).toBeInTheDocument();
 }
@@ -84,7 +88,7 @@ describe("page dashboards", () => {
             "Where the actions cluster",
         ]);
         expect(document.querySelectorAll(".ant-collapse-item-active").length).toBe(0);
-        const bar = within(cardOf(charts, "Open actions with the largest impact")).getAllByRole(
+        const bar = within(drawingOf(charts, "Open actions with the largest impact")).getAllByRole(
             "button",
         )[0]!;
         fireEvent.click(bar);
@@ -182,7 +186,7 @@ describe("page dashboards", () => {
         renderApp(<App />, { route: `/trends?project=${PROJECT_ID}` });
         const charts = await screen.findByTestId("trend-charts");
         expectTitles(charts, ["Share of prompts cited", "Median best position when cited"]);
-        const marks = within(cardOf(charts, "Share of prompts cited")).getAllByRole("img");
+        const marks = within(drawingOf(charts, "Share of prompts cited")).getAllByRole("img");
         expect(marks.length).toBeGreaterThan(0);
         expect(marks[0]!.getAttribute("aria-label")).toMatch(/of \d+ prompts/);
     });

@@ -36,6 +36,7 @@ import {
     seriesColor,
     type OverlapRow,
 } from "@/components/viz";
+import { rate } from "@/lib/exports/doc";
 import {
     LINKED,
     NAMED,
@@ -136,6 +137,12 @@ function PlatformRates({ platforms }: { platforms: VisibilityPlatform[] }) {
         <ChartCard
             title="Named and linked, by platform"
             basis="Share of each platform's answers. The whisker is the 95% range."
+            exportAs={{
+                shape: "bars",
+                series: ["c", "m"],
+                colours: { c: ROLE.client, m: seriesColor(1) },
+            }}
+            exportText={{ basis: "Share of each platform's answers, with its 95% range." }}
             label="Share of answers that name the brand and share that link one of its pages, per platform, each with its 95% range."
             table={{
                 rowKey: (p) => p.engine,
@@ -146,6 +153,8 @@ function PlatformRates({ platforms }: { platforms: VisibilityPlatform[] }) {
                         title: "Linked",
                         key: "c",
                         align: "right",
+                        kind: "rate",
+                        value: (p) => rate(p.citations.rate, p.citations, p.citations),
                         render: (p) => pct(p.citations.rate),
                     },
                     {
@@ -158,6 +167,8 @@ function PlatformRates({ platforms }: { platforms: VisibilityPlatform[] }) {
                         title: "Named",
                         key: "m",
                         align: "right",
+                        kind: "rate",
+                        value: (p) => rate(p.visibility.rate, p.visibility, p.visibility),
                         render: (p) => pct(p.visibility.rate),
                     },
                     {
@@ -223,6 +234,14 @@ function MentionShare({
         <ChartCard
             title="Where your mentions come from"
             basis={`${num(total)} answers name the brand; each belongs to one platform.`}
+            exportAs={{
+                shape: "donut",
+                series: ["h"],
+                rowColour: (p) => engineColor(p.engine),
+            }}
+            exportText={{
+                note: "A platform asked more often can hold a larger share at the same rate.",
+            }}
             label="The answers that name the brand, split by the platform that gave them."
             empty="No answer names the brand in this period."
             note="A platform asked more often can hold a larger share at the same rate; compare rates in the chart beside this one."
@@ -275,6 +294,10 @@ function NamedOrLinked({ view }: { view: VisibilityOverview }) {
         <ChartCard<OverlapRow>
             title="Named, linked, or both"
             basis={`${num(overlap.total)} answers. ${num(overlap.none)} neither name nor link the brand.`}
+            exportAs={{ shape: "bars", series: ["c"] }}
+            exportText={{
+                note: "An answer that links you without naming you sends a click but no brand recall.",
+            }}
             label="Answers grouped by whether they name the brand in the text, link one of its pages, or do both."
             note="An answer that links you without naming you sends a click but no brand recall. Circle sizes are not to scale; read the numbers."
             table={{
@@ -299,6 +322,11 @@ function PairStates({ view }: { view: VisibilityOverview }) {
         <ChartCard<PairState>
             title="Where each prompt stands"
             basis={`${num(total)} prompt and platform pairs with at least one answer.`}
+            exportAs={{
+                shape: "donut",
+                series: ["c"],
+                rowColour: (s) => PAIR_COLOR[s.key],
+            }}
             label="Prompt and platform pairs split into those where the brand is present, those a rival holds without it, and those where neither appears."
             note="Present means named or linked in at least one answer of the pair."
             table={{
@@ -347,6 +375,8 @@ function TopicMap({ view }: { view: VisibilityOverview }) {
         <ChartCard<VisibilityTopic>
             title="Topics by size and visibility"
             basis="Tile area is the number of prompts in the topic; its shade is the share of answers that name the brand, on the scale below."
+            exportAs={{ shape: "bars", series: ["v"] }}
+            exportText={{ basis: "Share of the topic's answers that name the brand." }}
             label="Topics as tiles sized by their prompt count and shaded by the share of answers that name the brand."
             empty="No topic has the brand or a rival in its answers in this period."
             note={
@@ -421,6 +451,11 @@ function SourceBars({ view }: { view: VisibilityOverview }) {
                       }.`
                     : undefined
             }
+            exportAs={{
+                shape: "bars",
+                series: ["a"],
+                rowColour: (r) => (SOURCE_KIND[r.kind] ?? SOURCE_KIND.other!).color,
+            }}
             label="The most cited domains, ranked by the number of answers citing each, coloured by who owns the site."
             empty={
                 gaps
@@ -500,6 +535,14 @@ function BrandField({ view }: { view: VisibilityOverview }) {
                       } brands nobody configured, from the ${num(read)} of ${num(readable)} answers read for brands.`
                     : undefined
             }
+            exportAs={{
+                shape: "bars",
+                series: ["a"],
+                rowColour: (b) => brandStatus(b).color,
+            }}
+            exportText={{
+                note: "Mean position is the order in which an answer names the brand; 1 is first.",
+            }}
             label="Brands nobody configured, placed by the share of read answers naming each and by how early it appears; bubble size is the number of prompts."
             empty={
                 read === 0
@@ -603,6 +646,13 @@ function CitationKinds({ view }: { view: VisibilityOverview }) {
                     ? `Each column is one owner's citations, split by kind of page. ${num(all.citations)} citations of ${num(all.pages)} pages in ${num(all.answers)} answers; a page counts once per answer.`
                     : undefined
             }
+            exportAs="none"
+            exportText={
+                all && {
+                    basis: `${num(all.citations)} citations of ${num(all.pages)} pages in ${num(all.answers)} answers; a page counts once per answer.`,
+                    note: notes.filter((n) => !n.endsWith("in the table only.")).join(" "),
+                }
+            }
             label="Share of citations by kind of page: for all citations, for the brand's own pages, for each rival's pages and for third-party pages."
             empty="No answer in this period links to a page."
             note={notes.length ? notes.join(" ") : undefined}
@@ -623,6 +673,8 @@ function CitationKinds({ view }: { view: VisibilityOverview }) {
                         title: "Share of owner",
                         key: "s",
                         align: "right",
+                        value: (r) => r.share,
+                        kind: "percent",
                         render: (r) => shareText(r.share),
                     },
                     { title: "Pages", key: "p", align: "right", render: (r) => num(r.pages) },
@@ -703,6 +755,15 @@ function BrandSentiment({ view }: { view: VisibilityOverview }) {
                     ? `${num(sentences)} scored sentences, from ${num(cover.answers_scored)} of ${num(cover.answers_naming)} answers that name the brand or a rival. The number beside a name is its sentences.`
                     : undefined
             }
+            exportAs={{
+                shape: "stacked",
+                series: ["n", "u", "o"],
+                colours: {
+                    n: SENTIMENT_COLORS.negative,
+                    u: SENTIMENT_COLORS.neutral,
+                    o: SENTIMENT_COLORS.positive,
+                },
+            }}
             label="Sentences about the brand and about each rival, split into negative, neutral and positive."
             empty="No sentence in this period has been scored for sentiment."
             note={notes.join(" ")}
@@ -729,6 +790,8 @@ function BrandSentiment({ view }: { view: VisibilityOverview }) {
                         title: "Negative share",
                         key: "s",
                         align: "right",
+                        value: (r) => (r.sentences > 0 ? negativeShare(r) : undefined),
+                        kind: "percent",
                         render: (r) => (r.sentences > 0 ? shareText(negativeShare(r)) : "—"),
                     },
                     {

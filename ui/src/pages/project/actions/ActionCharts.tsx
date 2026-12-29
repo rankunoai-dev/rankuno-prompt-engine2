@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { Col, Row } from "antd";
 import type { ActionCard } from "@/api/endpoints";
 import { num, pct } from "@/app/format";
-import { ACTION_TYPE_LABEL } from "@/components/ActionCardView";
+import { ACTION_TYPE_LABEL } from "@/lib/actionTypes";
 import { ChartCard, Donut, ROLE, RankedBars, STATUS, Treemap, engineShort } from "@/components/viz";
 import {
     actionStates,

@@ -101,6 +101,12 @@ function CitedOverlap() {
             ]
                 .filter(Boolean)
                 .join(" ")}
+            exportAs={{ shape: "bars", series: ["c"] }}
+            exportText={{
+                note: membership.unanswered
+                    ? `${num(membership.unanswered)} prompts have no answer on these platforms and are left out.`
+                    : "",
+            }}
             table={{
                 rowKey: (r) => r.key,
                 rows: drawn ? rows : [],
@@ -153,6 +159,7 @@ function CitationFlow() {
             label="Citations per platform, split between the brand's own sites, named rivals and every other site."
             empty="No answer in view cites a site yet."
             note="Rivals are the competitor domains set on the project; a rival not listed there counts under other sites."
+            exportAs={{ shape: "stacked", series: [...CITE_ROLES], colours: ROLE_FILL }}
             table={{
                 rowKey: (r) => r.engine,
                 rows,
@@ -212,6 +219,11 @@ function DomainGrid() {
             label="Sites against platforms; each cell is the share of the platform's answers in view that cite the site."
             empty="No answer in view cites a site yet."
             note="Select a cell to see every prompt where that site is cited."
+            exportAs={{
+                shape: "bars",
+                colours: Object.fromEntries(engines.map((e) => [e, engineColor(e)])),
+            }}
+            exportText={{ note: "" }}
             table={{
                 rowKey: (d) => d.domain,
                 rows: drawn ? rows : [],
@@ -278,6 +290,10 @@ export function GapMap() {
             basis="Tile area is the number of prompts with no page mapped to them; its shade is the share already cited without one, on the scale below."
             label="Missing pages as tiles sized by the prompts they would serve and shaded by the share of those prompts already cited."
             empty="No content gap in the current selection."
+            exportAs={{ shape: "bars", series: ["p"] }}
+            exportText={{
+                basis: "Topics with no page mapped to their prompts, and how many of those prompts already earn a citation without one.",
+            }}
             table={{
                 rowKey: (g) => g.subtopic,
                 rows: gaps,

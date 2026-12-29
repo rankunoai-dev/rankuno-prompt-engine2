@@ -4,10 +4,17 @@ import { useInsights } from "@/api/queries";
 import { pct } from "@/app/format";
 import { ENGINE_SHORT } from "@/app/theme";
 import { EngineDot } from "@/components/EngineTag";
+import { ExportButton } from "@/components/export";
+import {
+    claimBlocks,
+    fanoutBlocks,
+    trustBlocks,
+    winningPageBlocks,
+} from "@/lib/exports/atlasInsights";
 import { useAtlasState } from "./AtlasContext";
 
 export function AtlasInsights() {
-    const { project, openPrompt } = useAtlasState();
+    const { index, project, openPrompt } = useAtlasState();
     const { data, isLoading, error } = useInsights(project?.id);
     if (!project)
         return (
@@ -29,9 +36,15 @@ export function AtlasInsights() {
                         size="small"
                         title={`Query fan-out (${data.fanout.length})`}
                         extra={
-                            <Typography.Text type="secondary">
-                                the engines' own sub-queries
-                            </Typography.Text>
+                            <Space size={4}>
+                                <Typography.Text type="secondary">
+                                    the engines' own sub-queries
+                                </Typography.Text>
+                                <ExportButton
+                                    title="What the platforms searched for"
+                                    blocks={() => fanoutBlocks(data)}
+                                />
+                            </Space>
                         }
                     >
                         {data.fanout.length ? (
@@ -72,9 +85,15 @@ export function AtlasInsights() {
                         size="small"
                         title="Engine trust profile"
                         extra={
-                            <Typography.Text type="secondary">
-                                what kind of source each engine cites
-                            </Typography.Text>
+                            <Space size={4}>
+                                <Typography.Text type="secondary">
+                                    what kind of source each engine cites
+                                </Typography.Text>
+                                <ExportButton
+                                    title="What kind of site each platform cites"
+                                    blocks={() => trustBlocks(data)}
+                                />
+                            </Space>
                         }
                     >
                         <Table
@@ -103,9 +122,15 @@ export function AtlasInsights() {
                 size="small"
                 title={`Claim ledger (${data.claims.length})`}
                 extra={
-                    <Typography.Text type="secondary">
-                        which sentence the engines attribute to whom
-                    </Typography.Text>
+                    <Space size={4}>
+                        <Typography.Text type="secondary">
+                            which sentence the engines attribute to whom
+                        </Typography.Text>
+                        <ExportButton
+                            title="Claims and who they are credited to"
+                            blocks={() => claimBlocks(data, index)}
+                        />
+                    </Space>
                 }
             >
                 <Table
@@ -161,7 +186,16 @@ export function AtlasInsights() {
                 />
             </Card>
             {data.winning_pages.length > 0 && (
-                <Card size="small" title="Pages that win the citations">
+                <Card
+                    size="small"
+                    title="Pages that win the citations"
+                    extra={
+                        <ExportButton
+                            title="Pages that win the citations"
+                            blocks={() => winningPageBlocks(data)}
+                        />
+                    }
+                >
                     <Table
                         size="small"
                         rowKey="url"

@@ -30,8 +30,10 @@ import {
     pageFunnel,
     purposeTotals,
     readAndCited,
+    type DailySplit,
     type PurposeTotal,
 } from "@/lib/crawlerCharts";
+import { chart, table, type Field } from "@/lib/exports/doc";
 import { PURPOSE } from "@/lib/crawlerLog";
 
 /** One colour per purpose, the same in every chart of this page. */
@@ -104,6 +106,26 @@ function DailyFetches({ view, bots }: { view: CrawlerLogView; bots: BotSummary[]
                     ? "Hatched columns are days no uploaded log covers — not days without crawlers."
                     : undefined
             }
+            exportText={{
+                note: gaps
+                    ? `"no log" marks the ${num(gaps)} days no uploaded log covers. They are not days without crawlers.`
+                    : "",
+            }}
+            exportAs={{
+                shape: "stacked",
+                series: data.keys,
+                colours: Object.fromEntries(series.map((s) => [s.key, s.color])),
+                limit: 60,
+            }}
+            exportMore={() => [
+                dailyBlock(
+                    split === "purpose"
+                        ? "Fetches per day, by crawler"
+                        : "Fetches per day, by purpose",
+                    split === "purpose" ? dailyByBot(daily, bots) : dailyByPurpose(daily, bots),
+                    (key) => (key === OTHER_BOTS ? "Other crawlers" : purposeLabel(key)),
+                ),
+            ]}
             extra={
                 <Segmented
                     size="small"
@@ -119,7 +141,13 @@ function DailyFetches({ view, bots }: { view: CrawlerLogView; bots: BotSummary[]
                 rowKey: (p) => p.day,
                 rows: covered ? data.points : [],
                 columns: [
-                    { title: "Day", key: "d", render: (p) => fmtDate(p.day) },
+                    {
+                        title: "Day",
+                        key: "d",
+                        render: (p) => fmtDate(p.day),
+                        value: (p) => p.day,
+                        kind: "date",
+                    },
                     ...series.map((s) => ({
                         title: s.label,
                         key: s.key,
@@ -149,6 +177,29 @@ function DailyFetches({ view, bots }: { view: CrawlerLogView; bots: BotSummary[]
     );
 }
 
+/** The split the card is not showing, for a download that holds both. */
+function dailyBlock(title: string, data: DailySplit, name: (key: string) => string) {
+    const source = table(
+        title,
+        data.points,
+        [
+            { title: "Day", kind: "date", value: (p) => p.day },
+            ...data.keys.map((key): Field<DailySplit["points"][number]> => ({
+                title: name(key),
+                kind: "number",
+                blank: "no log",
+                value: (p) => (p.covered ? (p.values[key] ?? 0) : null),
+            })),
+        ],
+        { note: "The same fetches as the table before, split another way." },
+    );
+    return chart(source, {
+        shape: "stacked",
+        series: data.keys.map((_, i) => ({ column: i + 1 })),
+        limit: 60,
+    });
+}
+
 function PurposeShare({ bots }: { bots: BotSummary[] }) {
     const rows = useMemo(() => purposeTotals(bots), [bots]);
     return (
@@ -162,6 +213,7 @@ function PurposeShare({ bots }: { bots: BotSummary[] }) {
             label="Crawler fetches split by purpose: building a search index, fetching a page live for an answer, or collecting training data."
             empty="No crawler fetch falls in this window."
             note="A live fetch means a person's question sent the crawler to the page just then."
+            exportAs={{ shape: "donut", series: ["h"], rowColour: (r) => purposeColor(r.purpose) }}
             table={{
                 rowKey: (r) => r.purpose,
                 rows,
@@ -199,6 +251,7 @@ function CrawlerRank({ bots }: { bots: BotSummary[] }) {
             }
             label="Named crawlers ranked by the number of fetches, coloured by purpose, with blocked fetches noted."
             empty="No named crawler fetched a page in this window."
+            exportAs={{ shape: "bars", series: ["h"], rowColour: (r) => purposeColor(r.purpose) }}
             table={{
                 rowKey: (r) => r.bot,
                 rows,
@@ -268,6 +321,7 @@ function PageFunnel({ view }: { view: CrawlerLogView }) {
             }
             label="Pages crawlers requested, the ones served successfully, and of those the ones a platform then cited."
             empty="No page was fetched in this window."
+            exportAs={{ shape: "bars", series: ["v"] }}
             table={{
                 rowKey: (s) => s.key,
                 rows: counts.fetched ? stages : [],
@@ -309,6 +363,10 @@ function ReadOrCited({ view }: { view: CrawlerLogView }) {
                     : "No platform in this window reports which pages it read."
             }
             note="Only ChatGPT reports the pages it read, so a page read by another platform shows as cited only. Circle sizes are not to scale; read the numbers."
+            exportText={{
+                note: "Only ChatGPT reports the pages it read, so a page read by another platform shows as cited only.",
+            }}
+            exportAs={{ shape: "bars", series: ["c"] }}
             table={{
                 rowKey: (r) => r.key,
                 rows:

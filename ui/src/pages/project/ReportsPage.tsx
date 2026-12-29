@@ -24,6 +24,9 @@ import {
 } from "antd";
 import { DownloadOutlined, FileExcelOutlined, FilePdfOutlined } from "@ant-design/icons";
 
+import { DownloadMenu } from "@/components/export/DownloadMenu";
+import { documentOf } from "@/components/export/context";
+import { alertBlocks, reportBlocks } from "@/lib/exports/misc";
 import { useOutletContext } from "react-router-dom";
 import type {
     AlertRecord,
@@ -372,7 +375,29 @@ function AlertHistory({ project }: { project: Project }) {
     const { data } = useAlertHistory(project.id);
     if (!data?.length) return null;
     return (
-        <Card title="Alert history" size="small">
+        <Card
+            title="Alert history"
+            size="small"
+            extra={
+                <DownloadMenu
+                    label="Download Alert history"
+                    build={() =>
+                        documentOf(
+                            {
+                                title: "Alert history",
+                                subtitle: project.name,
+                                projectId: project.id,
+                                internal: true,
+                            },
+                            alertBlocks(
+                                data,
+                                (code) => SUPPRESSED[code ?? ""] ?? code ?? "Not sent",
+                            ),
+                        )
+                    }
+                />
+            }
+        >
             <Table<AlertRecord>
                 dataSource={data}
                 rowKey="id"
@@ -625,12 +650,31 @@ export function ReportsPage() {
             {isLoading ? (
                 <Skeleton active paragraph={{ rows: 4 }} />
             ) : reports?.length ? (
-                <Table<ReportRecord>
-                    dataSource={reports}
-                    rowKey="id"
-                    columns={columns}
-                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
-                />
+                <div>
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+                        <DownloadMenu
+                            label="Download the list of reports"
+                            text="Download list"
+                            build={() =>
+                                documentOf(
+                                    {
+                                        title: "Reports made",
+                                        subtitle: project.name,
+                                        projectId: project.id,
+                                        internal: true,
+                                    },
+                                    reportBlocks(reports),
+                                )
+                            }
+                        />
+                    </div>
+                    <Table<ReportRecord>
+                        dataSource={reports}
+                        rowKey="id"
+                        columns={columns}
+                        pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    />
+                </div>
             ) : (
                 <Empty description="Nothing exported yet. A PDF sends a client the month's numbers; a workbook gives an analyst every answer behind them." />
             )}

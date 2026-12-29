@@ -37,6 +37,15 @@ import { useCrawlerLogs, useDeleteCrawlerImport } from "@/api/queries";
 import { ENGINE_LABEL } from "@/app/theme";
 import { fmtDate, fmtDateTime, num, relative } from "@/app/format";
 import { MATCH_TAG, PURPOSE, pagePath, sortFunnel } from "@/lib/crawlerLog";
+import { ExportButton, ExportPage } from "@/components/export";
+import {
+    botBlocks,
+    coverageBlocks,
+    coverageNote,
+    funnelBlocks,
+    importBlocks,
+    neverCitedBlocks,
+} from "@/lib/exports/crawlers";
 import { CrawlerCharts } from "./crawlers/CrawlerCharts";
 import { CrawlerImportCard } from "./crawlers/CrawlerImportCard";
 
@@ -56,6 +65,9 @@ function Coverage({ view }: { view: CrawlerLogView }) {
     const vendors = Object.entries(view.ranges?.vendors ?? {});
     return (
         <Card size="small">
+            <div style={{ float: "right" }}>
+                <ExportButton title="Coverage" blocks={() => coverageBlocks(view)} />
+            </div>
             <Space direction="vertical" size={4}>
                 <Typography.Text>
                     Logs cover <b className="pe-num">{view.covered_days}</b> of the last {view.days}{" "}
@@ -83,7 +95,11 @@ function Coverage({ view }: { view: CrawlerLogView }) {
 
 function ByBot({ rows }: { rows: BotSummary[] }) {
     return (
-        <Card title="Which crawlers came" size="small">
+        <Card
+            title="Which crawlers came"
+            size="small"
+            extra={<ExportButton title="Which crawlers came" blocks={() => botBlocks(rows)} />}
+        >
             <Table<BotSummary>
                 dataSource={rows}
                 rowKey="bot"
@@ -234,6 +250,15 @@ function Funnel({ view, project }: { view: CrawlerLogView; project: Project }) {
         });
         return sortFunnel(filtered);
     }, [view.pages, bot, purpose, match, hideAssets]);
+    const kept = [
+        bot,
+        purpose && PURPOSE[purpose]?.label,
+        match && { exact: "cited", near: "cited as a variant", none: "never cited" }[match],
+        hideAssets && "no asset files",
+    ].filter(Boolean);
+    const filters = `${num(rows.length)} of ${num(view.pages.length)} pages a crawler requested${
+        kept.length ? ` (${kept.join(", ")})` : ""
+    }.`;
 
     return (
         <Card
@@ -289,6 +314,10 @@ function Funnel({ view, project }: { view: CrawlerLogView; project: Project }) {
                             Hide assets
                         </Typography.Text>
                     </Space>
+                    <ExportButton
+                        title="Pages: fetched, read, cited"
+                        blocks={() => funnelBlocks(rows, filters)}
+                    />
                 </Space>
             }
         >
@@ -422,7 +451,13 @@ function NeverCited({ rows, project }: { rows: FetchedNotCited[]; project: Proje
     const shown = rows.slice(0, NEVER_CITED_SHOWN);
     const hidden = rows.length - shown.length;
     return (
-        <Card title="Fetched, never cited" size="small">
+        <Card
+            title="Fetched, never cited"
+            size="small"
+            extra={
+                <ExportButton title="Fetched, never cited" blocks={() => neverCitedBlocks(rows)} />
+            }
+        >
             <div style={{ display: "grid", gap: 12 }}>
                 {shown.map((row) => (
                     <Card key={`${row.bot}:${row.url_key}`} size="small" type="inner">
@@ -480,7 +515,11 @@ function Imports({
     const remove = useDeleteCrawlerImport(projectId);
     return (
         <div ref={anchor}>
-            <Card title="Imports" size="small">
+            <Card
+                title="Imports"
+                size="small"
+                extra={<ExportButton title="Imports" blocks={() => importBlocks(rows)} />}
+            >
                 <Table<CrawlerImportRecord>
                     dataSource={rows}
                     rowKey="id"
@@ -571,59 +610,71 @@ export function CrawlerLogsPage() {
     const stealth = Object.entries(data?.stealth ?? {});
 
     return (
-        <div style={{ display: "grid", gap: 24 }}>
-            <CrawlerImportCard projectId={project.id} onOpenImports={openImports} />
+        <ExportPage
+            title="Crawler logs"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[{ label: "Window", value: `Last ${days} days` }]}
+            notes={[data && coverageNote(data)]}
+        >
+            <div style={{ display: "grid", gap: 24 }}>
+                <CrawlerImportCard projectId={project.id} onOpenImports={openImports} />
 
-            {isLoading && <Skeleton active paragraph={{ rows: 6 }} />}
+                {isLoading && <Skeleton active paragraph={{ rows: 6 }} />}
 
-            {!isLoading && data && data.imports.length === 0 && (
-                <Empty
-                    description={
-                        <Space direction="vertical" size={4}>
-                            <span>
-                                Upload an access log to see which AI crawlers fetched which pages,
-                                whether the fetch succeeded, and whether the engines then cited the
-                                page.
-                            </span>
-                            <Typography.Text type="secondary">
-                                Only per-day counts per crawler and page are kept. No address is
-                                stored and no log line leaves your browser unfiltered.
-                            </Typography.Text>
+                {!isLoading && data && data.imports.length === 0 && (
+                    <Empty
+                        description={
+                            <Space direction="vertical" size={4}>
+                                <span>
+                                    Upload an access log to see which AI crawlers fetched which
+                                    pages, whether the fetch succeeded, and whether the engines then
+                                    cited the page.
+                                </span>
+                                <Typography.Text type="secondary">
+                                    Only per-day counts per crawler and page are kept. No address is
+                                    stored and no log line leaves your browser unfiltered.
+                                </Typography.Text>
+                            </Space>
+                        }
+                    />
+                )}
+
+                {!isLoading && data && data.imports.length > 0 && (
+                    <>
+                        <Space wrap>
+                            <Segmented
+                                value={days}
+                                onChange={(value) => setDays(Number(value))}
+                                options={WINDOWS.map((d) => ({ label: `${d} days`, value: d }))}
+                            />
                         </Space>
-                    }
-                />
-            )}
-
-            {!isLoading && data && data.imports.length > 0 && (
-                <>
-                    <Space wrap>
-                        <Segmented
-                            value={days}
-                            onChange={(value) => setDays(Number(value))}
-                            options={WINDOWS.map((d) => ({ label: `${d} days`, value: d }))}
+                        <Coverage view={data} />
+                        {stealth.length > 0 && (
+                            <Alert
+                                type="info"
+                                showIcon
+                                message={stealth
+                                    .map(
+                                        ([vendor, hits]) =>
+                                            `${num(Number(hits))} requests came from ${vendor}'s published crawler addresses without naming a crawler.`,
+                                    )
+                                    .join(" ")}
+                                description="A crawler that does not identify itself still resolves to its vendor's published addresses. Counted per vendor and per day, never per address."
+                            />
+                        )}
+                        <CrawlerCharts view={data} />
+                        <ByBot rows={data.by_bot} />
+                        <NeverCited rows={data.fetched_not_cited} project={project} />
+                        <Funnel view={data} project={project} />
+                        <Imports
+                            rows={data.imports}
+                            projectId={project.id}
+                            anchor={setImportsAnchor}
                         />
-                    </Space>
-                    <Coverage view={data} />
-                    {stealth.length > 0 && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            message={stealth
-                                .map(
-                                    ([vendor, hits]) =>
-                                        `${num(Number(hits))} requests came from ${vendor}'s published crawler addresses without naming a crawler.`,
-                                )
-                                .join(" ")}
-                            description="A crawler that does not identify itself still resolves to its vendor's published addresses. Counted per vendor and per day, never per address."
-                        />
-                    )}
-                    <CrawlerCharts view={data} />
-                    <ByBot rows={data.by_bot} />
-                    <NeverCited rows={data.fetched_not_cited} project={project} />
-                    <Funnel view={data} project={project} />
-                    <Imports rows={data.imports} projectId={project.id} anchor={setImportsAnchor} />
-                </>
-            )}
-        </div>
+                    </>
+                )}
+            </div>
+        </ExportPage>
     );
 }

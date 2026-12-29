@@ -1087,6 +1087,12 @@ const guardHandlers = [
 ];
 
 export const handlers = [
+    http.post("/api/export", ({ request }) => {
+        const format = new URL(request.url).searchParams.get("format") ?? "pdf";
+        return new HttpResponse("file", {
+            headers: { "Content-Disposition": `attachment; filename="export.${format}"` },
+        });
+    }),
     ...guardHandlers,
     ...liveHandlers,
     ...reportHandlers,
