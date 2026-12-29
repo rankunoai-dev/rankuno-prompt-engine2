@@ -6,10 +6,12 @@ import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import type { ActionCard, Project } from "@/api/endpoints";
 import { useInsights, usePrompts } from "@/api/queries";
 import { ExportButton, ExportPage } from "@/components/export";
+import { documentOf } from "@/components/export/context";
+import { DownloadMenu } from "@/components/export/DownloadMenu";
 import { ActionCardView } from "@/components/ActionCardView";
 import { ACTION_TYPE_HELP, ACTION_TYPE_LABEL } from "@/lib/actionTypes";
 import { ENGINE_LABEL } from "@/app/theme";
-import { actionBlocks } from "@/lib/exports/actions";
+import { actionBlocks, staffNoteBlocks, withStaffNotes } from "@/lib/exports/actions";
 import { confidenceNote } from "@/lib/exports/overview";
 import { ActionCharts } from "./actions/ActionCharts";
 
@@ -61,6 +63,12 @@ export function ActionsPage() {
     }
     const done = shown.filter((a) => a.status === "done");
     const filtered = !!(platform || subtopic || status || outcome);
+    const scope = [
+        { label: "Platform", value: platform && (ENGINE_LABEL[platform] ?? platform) },
+        { label: "Topic", value: subtopic?.trim() },
+        { label: "Status", value: status },
+        { label: "Outcome", value: outcome },
+    ];
     const clear = () => {
         setPlatform(null);
         setSubtopic(null);
@@ -101,12 +109,7 @@ export function ActionsPage() {
             title="Actions"
             subtitle={project.name}
             projectId={project.id}
-            scope={[
-                { label: "Platform", value: platform && (ENGINE_LABEL[platform] ?? platform) },
-                { label: "Topic", value: subtopic?.trim() },
-                { label: "Status", value: status },
-                { label: "Outcome", value: outcome },
-            ]}
+            scope={scope}
             notes={[
                 confidenceNote(insights, project),
                 filtered && "The charts count every action; the table keeps to the filters.",
@@ -204,6 +207,25 @@ export function ActionsPage() {
                             title="Actions"
                             blocks={() => actionBlocks(shown, prompts, actions.length)}
                         />
+                        {withStaffNotes(shown).length > 0 && (
+                            // Not an ExportButton: "Download page" is client-facing.
+                            <DownloadMenu
+                                label="Download owners and notes (internal)"
+                                text="Owners and notes (internal)"
+                                build={() =>
+                                    documentOf(
+                                        {
+                                            title: "Action owners and notes",
+                                            subtitle: project.name,
+                                            projectId: project.id,
+                                            internal: true,
+                                            scope,
+                                        },
+                                        staffNoteBlocks(shown),
+                                    )
+                                }
+                            />
+                        )}
                     </div>
                 </div>
 

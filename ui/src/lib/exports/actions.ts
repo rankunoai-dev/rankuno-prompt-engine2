@@ -1,4 +1,7 @@
-/** The action checklist as a file: every card the filters leave, with its evidence. */
+/**
+ * The action checklist as a file: every card the filters leave, with its evidence.
+ * Who owns a card and our notes on it go in a file of their own, marked internal.
+ */
 import type { ActionCard, TrackedPrompt } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
 import { ACTION_TYPE_LABEL } from "@/lib/actionTypes";
@@ -74,8 +77,6 @@ export function actionBlocks(
                     dataOnly: true,
                     value: (a) => a.evidence.queries ?? [],
                 },
-                { title: "Owner (internal)", dataOnly: true, value: (a) => a.owner },
-                { title: "Note (internal)", dataOnly: true, value: (a) => a.note },
             ],
             {
                 basis:
@@ -84,6 +85,27 @@ export function actionBlocks(
                         : `${actions.length} of ${all} actions: the ones that match the filters.`,
                 empty: "No action matches these filters.",
             },
+        ),
+    ];
+}
+
+/** Cards that carry an owner or a note: staff-only, so never in the client's file. */
+export const withStaffNotes = (actions: ActionCard[]) => actions.filter((a) => a.owner || a.note);
+
+export function staffNoteBlocks(actions: ActionCard[]): ExportBlock[] {
+    const noted = withStaffNotes(actions);
+    return [
+        table(
+            "Action owners and notes",
+            noted,
+            [
+                { title: "What to do", value: (a) => words(a.title) },
+                { title: "Topic", value: (a) => a.subtopic.trim() },
+                { title: "Status", value: state },
+                { title: "Owner", value: (a) => a.owner },
+                { title: "Note", value: (a) => a.note },
+            ],
+            { basis: `${noted.length} of ${actions.length} actions have an owner or a note.` },
         ),
     ];
 }
