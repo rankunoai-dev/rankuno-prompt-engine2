@@ -397,6 +397,36 @@ the formats the row was asked for, and `ReportStore` builds every path from the
 record's own id plus a suffix from a fixed tuple, sweeping all of them on delete
 and purge.
 
+### Competitor research (ADR 0033) — `src/modules/research`
+
+Reads answers that are already stored. It captures nothing and asks the engines
+nothing; the only spend is one judge-model call per answer not yet read.
+
+```
+stored answer_text ─▶ brands.discover_brands()   one call per unread answer, capped in dollars
+                   ─▶ brands.read_reply()        keep a brand only if its spelling is in the text
+                   ─▶ store.record()             brand_scans + brand_sightings
+analyst ruling     ─▶ store.decide()             brand_decisions: rival | alias | ignored
+stored answer_text ─▶ matrix.answer_facts()      exact matcher over client + configured + accepted
+                   ─▶ matrix.prompt_rows / topic_rows / source_rows   one classify() for all three
+                   ─▶ workbook.build_research_workbook()
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `brands.discover_brands` | Skips answers already read under this model and rubric, copies identical text, stops before the call whose worst case would pass `BRAND_DISCOVERY_BUDGET_USD`, and stops after three vendor failures in a row. Returns rows; never raises |
+| `brands.read_reply` | The guard. A returned name with no word-bounded spelling in the cleaned answer is dropped and counted. Ties each brand to the project's own names with the capture-time matcher's rule |
+| `store.ResearchStore` | Three tables beside the tracker's. A failed reading never replaces a good one; a new reading replaces that answer's sightings |
+| `matrix.classify(client, rival, answers)` | `open / missing / unique / weak / shared / strong` by counts, and `settled` only when the two 95% Wilson intervals do not overlap |
+| `matrix.entities_for` | The client, configured competitors, then accepted brands, with aliases folded in. A pending brand is not an entity |
+| `volume.ai_adjusted_volume` | Keyword search volume times the published platform ratio; `None`, not zero, when either is unknown |
+| `service.build_view` / `run_discovery` | The one assembly every door uses |
+
+**The model never supplies a count.** It proposes which names to look for; the
+word-bounded matcher (`mentions.term_regex`, where an apostrophe matches any
+apostrophe) counts them over the stored text. Accepting a rival therefore
+applies to every stored answer at once and costs nothing.
+
 ### Prompt file import (ADR 0031) — `src/modules/control_plane/prompt_files.py`
 
 `extract_prompts(filename, data)` reduces `.xlsx`, `.xlsm`, `.docx`, `.csv`,

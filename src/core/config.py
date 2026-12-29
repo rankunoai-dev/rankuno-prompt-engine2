@@ -181,6 +181,20 @@ class Settings(BaseSettings):
         "recorded as unscored. Zero disables judging.",
     )
     sentiment_batch_size: int = Field(default=40, ge=1, le=100)
+
+    # -- Brand discovery over stored answers (ADR 0033) --------------------
+    brand_discovery_max_answers_per_run: int = Field(
+        default=300,
+        ge=0,
+        description="Most stored answers one discovery pass reads; the rest wait for "
+        "the next pass. Zero disables discovery.",
+    )
+    brand_discovery_budget_usd: float = Field(
+        default=0.5,
+        ge=0.0,
+        description="Hard cap on what one discovery pass may spend on the judge model. "
+        "The pass stops before the call that could pass it.",
+    )
     serp_gl: str = Field(default="us", min_length=2, max_length=2)
     serp_hl: str = Field(default="en", min_length=2, max_length=5)
     serp_location: str = Field(default="United States")
@@ -273,6 +287,13 @@ class Settings(BaseSettings):
     cost_semrush_unit_usd: float = Field(default=0.000005, ge=0.0)
     cost_anthropic_judge_call_usd: float = Field(
         default=0.005, ge=0.0, description="Per judge batch (about 40 sentences)."
+    )
+    cost_brand_discovery_call_usd: float = Field(
+        default=0.0025,
+        ge=0.0,
+        description="Per stored answer read for brands (measured $0.0024 over 294 answers "
+        "on Haiku); the ledger estimate, and the price used when the judge model has no "
+        "price card.",
     )
 
     # -- Semrush ----------------------------------------------------------

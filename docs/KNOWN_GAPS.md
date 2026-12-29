@@ -5,6 +5,21 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/research/` (cycle 0030, ADR 0033) — command line only:
+  `scripts/research.py` is the single door; there is no HTTP route, no screen
+  and no UI brief, so rulings on discovered brands are made from a terminal.
+  Discovery spends on the judge model outside the session and daily caps (its
+  own `BRAND_DISCOVERY_BUDGET_USD` is the bound). Search volume is blank until
+  a project's keywords have been looked up (`scripts/enrich.py volumes`).
+  Brand keys join spellings but never merge companies: `Citywide Business
+  Machines` and `Citywide Business Systems` stay two candidates until an
+  analyst rules. Topics are the project's subtopics; no clustering is done.
+  The reader finds about 90% of the mentions exact matching finds (738 of 820
+  on Flynn's), so candidate counts are a floor and a brand named once or twice
+  can be missing from the list; nothing is done yet to raise that.
+- `src/modules/reporting/workbook.py` — cells are clipped but text that a
+  spreadsheet would run as a formula is not neutralised; the research workbook
+  (`research/workbook.py`) does this, the data workbook does not yet.
 - `src/modules/control_plane/sampling.py` (cycle 0022, ADR 0025) — stability is
   read from the pair's shared `(lob, text)` history, so a second project on the
   same line of business with the same prompt contributes crawls to the first
@@ -244,6 +259,13 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0030) The mention matcher missed typographic apostrophes, so a brand
+  listed as `Flynn's` was not found where an engine printed `Flynn’s` —
+  `mentions.term_regex` (ADR 0033). Stored rows were recomputed on 2026-12-28
+  for the one project with an apostrophe in its terms (Flynn's: 23 answer rows,
+  17 snapshots; ChatGPT 9 -> 16 answers naming the client), after proving the old
+  matcher reproduced all 296 stored answers exactly. Old values are kept in
+  `data/backups/flynns_mentions_before_2026-12-28.json`.
 - (cycle 0014) `earned_placement` cards showed shares above 100% (338% on the
   demo project) because per-domain answer shares were summed, and the same sum
   inflated the impact score so those cards outranked everything — the share is

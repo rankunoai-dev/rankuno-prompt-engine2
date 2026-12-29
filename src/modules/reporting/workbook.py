@@ -447,7 +447,7 @@ def _pattern(terms: tuple[str, ...]) -> re.Pattern[str] | None:
     cleaned = sorted({t.strip() for t in terms if t.strip()}, key=len, reverse=True)
     if not cleaned:
         return None
-    return re.compile(rf"(?<!\w)({'|'.join(re.escape(t) for t in cleaned)})(?!\w)", re.IGNORECASE)
+    return re.compile(rf"(?<!\w)({'|'.join(term_regex(t) for t in cleaned)})(?!\w)", re.IGNORECASE)
 
 
 def _owned(domain: str, domains: tuple[str, ...]) -> bool:

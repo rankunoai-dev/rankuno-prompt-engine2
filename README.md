@@ -437,6 +437,10 @@ src/modules/control_plane/
 src/modules/crawler_logs/
                    bots (catalogue), normalise (url_key), ranges (+ ranges.json),
                    parser, ingest, store, funnel, schemas
+src/modules/research/
+                   brands (discovery over stored answers), store (sightings, rulings),
+                   matrix (buckets: prompts, topics, sources), volume, service,
+                   workbook, schemas; scripts/research.py is the door (ADR 0033)
 tests/             mirrors src/ package-for-package; all network mocked
 docs/              ARCHITECTURE.md, KNOWN_GAPS.md, adr/, build-log/, standards/
 ```
