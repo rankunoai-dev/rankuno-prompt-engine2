@@ -11,6 +11,14 @@ import {
     mean,
     STAGES,
 } from "@/lib/atlas";
+import { ExportButton } from "@/components/export";
+import {
+    kpiBlocks,
+    runTrendBlocks,
+    scoreboardBlocks,
+    stageBlocks,
+    voiceBlocks,
+} from "@/lib/exports/atlas";
 import { AtlasCharts } from "./AtlasCharts";
 import { useAtlasState } from "./AtlasContext";
 import { fmtDate } from "@/app/format";
@@ -72,9 +80,16 @@ export function AtlasOverview() {
     const sov = shareOfVoice(index, prompts, engines, asOf);
     const topDomains = sov.domains.filter((d) => d.count > 0 || d.role === "client").slice(0, 12);
     const delta = prevCited === null ? null : citedAny.length - prevCited;
+    const scope = { index, prompts, engines, asOf };
 
     return (
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <div style={{ textAlign: "right", marginBottom: -12 }}>
+                <ExportButton
+                    title="At a glance"
+                    blocks={() => [...kpiBlocks(scope), ...scoreboardBlocks(scope)]}
+                />
+            </div>
             <Row gutter={[12, 12]}>
                 <Col xs={24} md={8}>
                     <Card size="small" style={{ height: "100%" }}>
@@ -197,9 +212,15 @@ export function AtlasOverview() {
                         size="small"
                         title="Citation rate by run"
                         extra={
-                            <Typography.Text type="secondary">
-                                mean over prompts in view
-                            </Typography.Text>
+                            <Space size={4}>
+                                <Typography.Text type="secondary">
+                                    mean over prompts in view
+                                </Typography.Text>
+                                <ExportButton
+                                    title="Citation rate by run"
+                                    blocks={() => runTrendBlocks(scope)}
+                                />
+                            </Space>
                         }
                     >
                         {index.runs.length > 1 ? (
@@ -216,9 +237,15 @@ export function AtlasOverview() {
                         size="small"
                         title="Citation rate by decision stage"
                         extra={
-                            <Typography.Text type="secondary">
-                                click a cell to filter
-                            </Typography.Text>
+                            <Space size={4}>
+                                <Typography.Text type="secondary">
+                                    click a cell to filter
+                                </Typography.Text>
+                                <ExportButton
+                                    title="Citation rate by decision stage"
+                                    blocks={() => stageBlocks(scope)}
+                                />
+                            </Space>
                         }
                     >
                         <div
@@ -267,9 +294,15 @@ export function AtlasOverview() {
                 size="small"
                 title="Who gets cited instead"
                 extra={
-                    <Typography.Text type="secondary">
-                        share of answers citing each domain · click a domain
-                    </Typography.Text>
+                    <Space size={4}>
+                        <Typography.Text type="secondary">
+                            share of answers citing each domain · click a domain
+                        </Typography.Text>
+                        <ExportButton
+                            title="Who gets cited instead"
+                            blocks={() => voiceBlocks(scope, "Who gets cited instead")}
+                        />
+                    </Space>
                 }
             >
                 <DomainBars

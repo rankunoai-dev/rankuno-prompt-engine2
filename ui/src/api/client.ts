@@ -137,6 +137,26 @@ async function request<T>(
     return data as T;
 }
 
+/** POST that answers with a file: its bytes, and the name the server gave it. */
+export async function postForFile(
+    path: string,
+    body: unknown,
+    query?: RequestOptions["query"],
+): Promise<{ blob: Blob; name: string | null }> {
+    const res = await fetch(withQuery(path, query), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+        // A refusal is JSON like any other route's; a proxy's error page is not.
+        const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+        throw new ApiError(res.status, data?.detail ?? null, res.statusText);
+    }
+    const named = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/);
+    return { blob: await res.blob(), name: named?.[1] ?? null };
+}
+
 export const http = {
     get: <T>(path: string, opts?: RequestOptions) => request<T>("GET", path, undefined, opts),
     post: <T>(path: string, body?: unknown, opts?: RequestOptions) =>

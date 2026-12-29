@@ -548,9 +548,6 @@ them. One `ExportDocument` holds headings, prose, figures, tables and charts. A
 chart names columns of the table it carries, so a drawing cannot disagree with
 the numbers under it.
 
-The pages' side (`ui/src/components/export/`, `ui/src/lib/exports/`) lands in the
-changes that follow this one; until then the route has no caller.
-
 | Piece | Role |
 | :-- | :-- |
 | `exporting.schemas` | The document and its limits. A row of the wrong length, or a chart of a text column, is refused |

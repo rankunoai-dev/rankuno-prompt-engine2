@@ -6,6 +6,8 @@ import { ENGINE_LABEL, ENGINE_SHORT } from "@/app/theme";
 import { DomainBars, RateHistogram } from "@/components/charts/Charts";
 import { EngineDot } from "@/components/EngineTag";
 import { engineScoreboard, rateBands, shareOfVoice } from "@/lib/atlas";
+import { ExportButton } from "@/components/export";
+import { platformBlocks } from "@/lib/exports/atlas";
 import { useAtlasState } from "./AtlasContext";
 import { Sparkline } from "./AtlasOverview";
 
@@ -45,19 +47,27 @@ export function AtlasEngines({ initial }: { initial?: Engine }) {
 
     return (
         <Space direction="vertical" size={14} style={{ width: "100%" }}>
-            <Segmented
-                aria-label="Engine"
-                value={engine}
-                onChange={(v) => setEngine(v as Engine)}
-                options={index.engines.map((e) => ({
-                    value: e,
-                    label: (
-                        <span>
-                            <EngineDot engine={e} /> {ENGINE_SHORT[e]}
-                        </span>
-                    ),
-                }))}
-            />
+            <Space wrap>
+                <Segmented
+                    aria-label="Engine"
+                    value={engine}
+                    onChange={(v) => setEngine(v as Engine)}
+                    options={index.engines.map((e) => ({
+                        value: e,
+                        label: (
+                            <span>
+                                <EngineDot engine={e} /> {ENGINE_SHORT[e]}
+                            </span>
+                        ),
+                    }))}
+                />
+                <ExportButton
+                    title={`${ENGINE_LABEL[engine] ?? engine} in the Atlas`}
+                    blocks={() =>
+                        platformBlocks({ index, prompts, engines: [engine], asOf }, engine)
+                    }
+                />
+            </Space>
             <Typography.Text type="secondary">
                 {ENGINE_LABEL[engine]}
                 {CALLED[engine] ? `: ${CALLED[engine]}` : ""}

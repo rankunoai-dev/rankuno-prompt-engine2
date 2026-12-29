@@ -42,6 +42,8 @@ import {
     type PresenceMeasure,
 } from "@/lib/overviewCharts";
 
+import { overlapBlock } from "@/lib/exports/overlap";
+
 const MAX_WINDOWS = 12;
 
 const SOURCE_COLOR: Record<string, string> = {
@@ -119,6 +121,10 @@ function PlatformRates({ insights, health }: { insights: Insights; health: Insig
             }
             label="Share of answers that cite the brand with a link and share that name it, per platform, each with its 95% range."
             empty="Rates appear once the first window of crawls is consolidated."
+            exportText={{
+                basis: `${num(insights.basis.samples)} answers over ${insights.basis.crawls} crawl${insights.basis.crawls === 1 ? "" : "s"}, each rate with its 95% range.`,
+            }}
+            exportAs={{ shape: "bars", series: ["c", "m"] }}
             table={{
                 rowKey: (h) => h.engine,
                 rows: measured,
@@ -209,6 +215,24 @@ function PlatformOverlap({
     );
     const verb = measure === "cited" ? "cite" : "name";
     const rows = overlapRows(sets, overlap, `No platform ${verb}s you`);
+    // The card shows one measure at a time; a file holds both.
+    const otherOverlap = () => {
+        const other: PresenceMeasure = measure === "cited" ? "named" : "cited";
+        const word = other === "cited" ? "cite" : "name";
+        const found = platformMembership(positions?.positions, results, engines, other);
+        const counted = countOverlap(found.memberships, engines);
+        return overlapBlock(
+            `Which platforms ${word} you`,
+            counted.total && engines.length >= 2
+                ? overlapRows(sets, counted, `No platform ${word}s you`)
+                : [],
+            {
+                first: "Platforms",
+                counted: "Prompts",
+                note: `A prompt counts when at least half its answers ${word} the brand.`,
+            },
+        );
+    };
     return (
         <ChartCard<OverlapRow>
             title={`Which platforms ${verb} you`}
@@ -241,6 +265,11 @@ function PlatformOverlap({
             note={`A prompt counts when at least half its answers ${verb} the brand.${
                 sets.length <= 3 ? " Circle sizes are not to scale; read the numbers." : ""
             }`}
+            exportText={{
+                note: `A prompt counts when at least half its answers ${verb} the brand.`,
+            }}
+            exportAs={{ shape: "bars", series: ["c"] }}
+            exportMore={() => [otherOverlap()]}
             table={{
                 rowKey: (r) => r.key,
                 rows: overlap.total && engines.length >= 2 ? rows : [],
@@ -274,6 +303,11 @@ function SourceMix({ insights, engines }: { insights: Insights; engines: string[
         <ChartCard
             title="What each platform cites"
             basis="Citations in the answers, split by the kind of site cited."
+            exportAs={{
+                shape: "stacked",
+                series: classes,
+                colours: Object.fromEntries(series.map((s) => [s.key, s.color])),
+            }}
             label="For each platform, the share of its citations going to the brand's site, rivals and each kind of third-party site."
             table={{
                 rowKey: (r) => r.engine,
@@ -328,6 +362,11 @@ function SentimentSplit({ insights, engines }: { insights: Insights; engines: st
                     : "Sentiment is not switched on for this project."
             }
             note="Sentences that turn out not to be about the brand are left out of every share."
+            exportAs={{
+                shape: "stacked",
+                series: ["n", "u", "o"],
+                colours: { n: STATUS.critical, u: STATUS.neutral, o: STATUS.good },
+            }}
             table={{
                 rowKey: (r) => r.engine,
                 rows,
@@ -395,6 +434,11 @@ function Moves({ insights }: { insights: Insights }) {
             }
             label="How many prompt and platform pairs gained or lost a citation or rank between the last two consolidations."
             empty="Nothing moved, or there is no earlier window to compare with."
+            exportAs={{
+                shape: "bars",
+                series: ["c"],
+                rowColour: (r) => MOVE_TONE[r.tone].color,
+            }}
             table={{
                 rowKey: (r) => r.kind,
                 rows,
@@ -472,11 +516,22 @@ function WindowTrend({
                         : "Loading the earlier windows…"
                     : `A trend needs three consolidations; this project has ${history.length}. Each takes ${project.consolidation_runs} full crawls.`
             }
+            exportAs={{
+                shape: "line",
+                series: engines,
+                colours: Object.fromEntries(engines.map((e) => [e, engineColor(e)])),
+            }}
             table={{
                 rowKey: (r) => r.key,
                 rows,
                 columns: [
-                    { title: "Window ending", key: "w", render: (r) => r.label },
+                    {
+                        title: "Window ending",
+                        key: "w",
+                        render: (r) => r.label,
+                        value: (r) => history.find((c) => c.id === r.key)?.consolidated_at,
+                        kind: "date",
+                    },
                     ...engines.map((e) => ({
                         title: engineShort(e),
                         key: e,

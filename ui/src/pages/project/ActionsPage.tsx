@@ -5,7 +5,8 @@ import { AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import type { ActionCard, Project } from "@/api/endpoints";
 import { useInsights } from "@/api/queries";
-import { ACTION_TYPE_HELP, ACTION_TYPE_LABEL, ActionCardView } from "@/components/ActionCardView";
+import { ActionCardView } from "@/components/ActionCardView";
+import { ACTION_TYPE_HELP, ACTION_TYPE_LABEL } from "@/lib/actionTypes";
 import { ENGINE_LABEL } from "@/app/theme";
 import { ActionCharts } from "./actions/ActionCharts";
 

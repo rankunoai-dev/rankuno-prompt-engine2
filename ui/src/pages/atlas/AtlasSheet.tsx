@@ -4,6 +4,8 @@ import type { ColumnsType } from "antd/es/table";
 import type { AtlasPrompt, AtlasSnapshot, Engine } from "@/api/endpoints";
 import { num, pct } from "@/app/format";
 import { ENGINE_COLOR, ENGINE_SHORT } from "@/app/theme";
+import { ExportButton } from "@/components/export";
+import { sheetBlocks } from "@/lib/exports/atlas";
 import { useAtlasState } from "./AtlasContext";
 
 const titleCase = (v: string | null | undefined) =>
@@ -148,6 +150,10 @@ export function AtlasSheet() {
                     ]}
                 />
                 <Typography.Text type="secondary">{rows.length} prompts</Typography.Text>
+                <ExportButton
+                    title="Master prompt sheet"
+                    blocks={() => sheetBlocks({ index, prompts, engines, asOf }, rows)}
+                />
             </Space>
             <Table<AtlasPrompt>
                 size="small"

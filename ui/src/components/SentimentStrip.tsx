@@ -8,7 +8,9 @@ import { Alert, Card, Col, Row, Space, Tag, Tooltip, Typography } from "antd";
 import type { Insights, SentimentProfile } from "@/api/endpoints";
 import { hostOf, pct, pctRange } from "@/app/format";
 import { ENGINE_LABEL } from "@/app/theme";
+import { sentimentBlocks } from "@/lib/exports/overview";
 import { EngineDot } from "./EngineTag";
+import { ExportButton } from "./export";
 
 export const POLARITY_COLOR: Record<string, string> = {
     positive: "success",
@@ -43,6 +45,10 @@ export function SentimentStrip({ insights }: { insights: Insights }) {
                     {coverage.unscored ? ` · ${coverage.unscored} unscored` : ""}
                     {coverage.model ? ` · by ${coverage.model}` : ""}
                     {coverage.rubric_version ? ` · rubric ${coverage.rubric_version}` : ""}
+                    <ExportButton
+                        title="How engines describe you"
+                        blocks={() => sentimentBlocks(insights)}
+                    />
                 </Typography.Text>
             </Space>
             <Row gutter={[12, 12]}>

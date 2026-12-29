@@ -3,6 +3,9 @@ import { num, pct } from "@/app/format";
 import { ENGINE_SHORT } from "@/app/theme";
 import { EngineDot } from "@/components/EngineTag";
 import { contentGaps, regDomain, shareOfVoice } from "@/lib/atlas";
+import { ExportButton } from "@/components/export";
+import { domainHitBlocks, voiceBlocks } from "@/lib/exports/atlas";
+import { coverageBlocks, gapBlocks } from "@/lib/exports/atlasInsights";
 import { GapMap } from "./AtlasCharts";
 import { useAtlasState } from "./AtlasContext";
 
@@ -30,6 +33,10 @@ export function AtlasVoice() {
             <Typography.Text type="secondary">
                 For each domain, the share of prompts in view whose latest answer on that engine
                 cites it. Click a domain to see where it wins.
+                <ExportButton
+                    title="Share of voice"
+                    blocks={() => voiceBlocks({ index, prompts, engines, asOf }, "Share of voice")}
+                />
             </Typography.Text>
             <Table
                 size="small"
@@ -85,7 +92,16 @@ export function AtlasVoice() {
                 </Typography.Text>
             )}
             {focus && (
-                <Card size="small" title={`Prompts where ${focus} is cited`}>
+                <Card
+                    size="small"
+                    title={`Prompts where ${focus} is cited`}
+                    extra={
+                        <ExportButton
+                            title={`Prompts where ${focus} is cited`}
+                            blocks={() => domainHitBlocks({ index, prompts, engines, asOf }, focus)}
+                        />
+                    }
+                >
                     {hits.length ? (
                         <Table
                             size="small"
@@ -143,6 +159,12 @@ export function AtlasGaps() {
     for (const p of mapped) byUrl.set(p.mapped_url!, [...(byUrl.get(p.mapped_url!) ?? []), p]);
     return (
         <Space direction="vertical" size={14} style={{ width: "100%" }}>
+            <div style={{ textAlign: "right", marginBottom: -10 }}>
+                <ExportButton
+                    title="Content gaps"
+                    blocks={() => gapBlocks({ index, prompts, engines, asOf })}
+                />
+            </div>
             <Row gutter={[12, 12]}>
                 {[
                     ["Gap prompts", String(gaps.reduce((a, g) => a + g.prompts.length, 0))],
@@ -206,7 +228,16 @@ export function AtlasGaps() {
                     </Col>
                 )}
             </Row>
-            <Card size="small" title="Landing-page coverage">
+            <Card
+                size="small"
+                title="Landing-page coverage"
+                extra={
+                    <ExportButton
+                        title="Landing-page coverage"
+                        blocks={() => coverageBlocks({ index, prompts, engines, asOf })}
+                    />
+                }
+            >
                 <Table
                     size="small"
                     rowKey={(r) => r[0]}

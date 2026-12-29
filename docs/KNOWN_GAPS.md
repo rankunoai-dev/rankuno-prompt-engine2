@@ -31,6 +31,24 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
   - `ui/scripts/gen-types.mjs` — reads the API description from whatever
     listens on port 8787 and overwrites `openapi.json` with it, so a server on
     older code silently rolls the snapshot back.
+- `src/modules/exporting/`, downloads from every page (cycle 0035, ADR 0038):
+  - `pdf.py` — the PDF's built-in fonts hold Western letters only. Any other
+    script prints as `?`; Word, Excel and CSV keep it.
+  - `ui/src/lib/exports/fromViz.ts` — a chart card's figures are read from the
+    text on the card unless its column gives a raw `value`, so a share printed
+    as a whole percent is exported as a whole percent.
+  - `ui/src/lib/exports/misc.ts` — the Trends page names a run by day and month
+    without the year, and so do its files.
+  - `pdf_chart.py` — a drawing taller than a page keeps the rows that fit and
+    says so. The table under it is complete.
+  - `ui/src/lib/exports/crawlers.ts` — addresses, raw log lines and user agents
+    are never exported (ADR 0022).
+- Faults the downloads surfaced on the Atlas screens and cycle 0035 did not fix:
+  - Failed answers count as a 0% citation rate in the Atlas averages. The files
+    leave them blank, so a file and the screen can differ there.
+  - Two runs on one day share one point on the Atlas trend; the file lists both.
+  - The prompt drawer says "No consolidated position" and "not ranked" where a
+    position exists.
 - `ui/src/components/viz/`, the page dashboards (cycle 0033, ADR 0036) — the
   three older Atlas charts are still `@ant-design/plots` canvases, so the Atlas
   carries two chart systems and those three are not drawn in tests. Reports &

@@ -4,7 +4,10 @@
  * only by hover. Charts here are plain HTML and SVG, so they render in tests.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Button, Card, Table } from "antd";
+import { Button, Card, Space, Table } from "antd";
+import { ExportButton } from "@/components/export";
+import type { Cell, ColumnKind, ExportBlock } from "@/lib/exports/doc";
+import { fromViz, textOf, type ChartExport } from "@/lib/exports/fromViz";
 import "./viz.css";
 
 export interface VizColumn<R> {
@@ -12,6 +15,13 @@ export interface VizColumn<R> {
     key: string;
     align?: "left" | "right" | "center";
     render: (row: R) => ReactNode;
+    /**
+     * The raw value for a download, where the words on screen lose something: a
+     * date printed without its year, a price printed at a fixed precision.
+     */
+    value?: (row: R) => Cell | undefined;
+    kind?: ColumnKind;
+    decimals?: number;
 }
 
 export interface VizTable<R> {
@@ -32,6 +42,12 @@ interface ChartCardProps<R> {
     extra?: ReactNode;
     /** The sentence shown in place of the chart when the table has no rows. */
     empty?: ReactNode;
+    /** How a downloaded file draws this; `none` sends the table alone. */
+    exportAs?: ChartExport<R> | "none";
+    /** Words for the file where the ones here describe the drawing or a click. */
+    exportText?: { basis?: string; note?: string };
+    /** More blocks for the file: the other half of a toggle on this card. */
+    exportMore?: () => ExportBlock[];
     children: ReactNode;
 }
 
@@ -43,12 +59,44 @@ export function ChartCard<R>({
     note,
     extra,
     empty,
+    exportAs,
+    exportText,
+    exportMore,
     children,
 }: ChartCardProps<R>) {
     const [showTable, setShowTable] = useState(false);
     const hasData = table.rows.length > 0;
+    const name = textOf(title) || label;
+    const download = (
+        <ExportButton
+            title={name}
+            blocks={() => [
+                fromViz(name, table, {
+                    basis: exportText?.basis ?? textOf(basis),
+                    note: exportText?.note ?? textOf(note),
+                    empty: textOf(empty),
+                    draw: exportAs,
+                }),
+                ...(exportMore?.() ?? []),
+            ]}
+        />
+    );
     return (
-        <Card title={title} size="small" extra={extra} className="pe-viz-card">
+        <Card
+            title={title}
+            size="small"
+            extra={
+                extra ? (
+                    <Space size={4}>
+                        {extra}
+                        {download}
+                    </Space>
+                ) : (
+                    download
+                )
+            }
+            className="pe-viz-card"
+        >
             <div className="pe-viz">
                 {basis && <div className="pe-viz-basis">{basis}</div>}
                 {!hasData ? (

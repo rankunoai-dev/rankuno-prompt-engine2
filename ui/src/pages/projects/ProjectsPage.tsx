@@ -5,6 +5,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Project } from "@/api/endpoints";
 import { useActiveJobs, useProjects } from "@/api/queries";
 import { useDeleteProject } from "@/api/mutations";
+import { DownloadMenu } from "@/components/export/DownloadMenu";
+import { documentOf } from "@/components/export/context";
+import { projectBlocks } from "@/lib/exports/misc";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectForm } from "./ProjectForm";
 
@@ -70,6 +73,20 @@ export function ProjectsPage() {
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     style={{ width: 260 }}
+                />
+                <DownloadMenu
+                    label="Download the project list"
+                    text="Download"
+                    build={() =>
+                        documentOf(
+                            {
+                                title: "Projects",
+                                internal: true,
+                                scope: [{ label: "Search", value: q.trim() }],
+                            },
+                            projectBlocks(shown),
+                        )
+                    }
                 />
                 <Button
                     type="primary"

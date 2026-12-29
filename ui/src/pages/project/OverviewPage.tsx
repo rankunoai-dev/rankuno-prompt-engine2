@@ -23,23 +23,22 @@ import type { EngineHealth, InsightChange, Insights, Project } from "@/api/endpo
 import { useInsights, usePositions } from "@/api/queries";
 import { pct, pctRange } from "@/app/format";
 import { ENGINE_LABEL } from "@/app/theme";
+import { ExportButton, ExportPage } from "@/components/export";
 import { ActionCardView } from "@/components/ActionCardView";
 import { EngineDot } from "@/components/EngineTag";
 import { VerdictTag } from "@/components/VerdictTag";
 import { ExactPages, fromInventory } from "@/components/ExactPages";
 import { SentimentStrip } from "@/components/SentimentStrip";
+import {
+    CHANGE_LABEL,
+    changeBlocks,
+    confidenceNote,
+    healthBlocks,
+    topActionBlocks,
+} from "@/lib/exports/overview";
 import { pagesForEngine } from "@/lib/pages";
 import { useLenis } from "@/lib/useLenis";
 import { OverviewCharts } from "./overview/OverviewCharts";
-
-const CHANGE_LABEL: Record<string, string> = {
-    flip_up: "Now cited",
-    flip_down: "No longer cited",
-    rank_up: "Rank up",
-    rank_down: "Rank down",
-    new_competitor: "New competitor",
-    lost_platform: "Lost platform",
-};
 
 export function OverviewPage() {
     const { project } = useOutletContext<{ project: Project }>();
@@ -55,102 +54,136 @@ export function OverviewPage() {
     const top = open.slice(0, 3);
     const basis = insights.basis;
 
+    const still = positions?.history.length
+        ? "Nothing moved between the last two consolidations."
+        : `No previous consolidation to compare: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls done.`;
+
     return (
-        <Space direction="vertical" size={18} style={{ width: "100%" }}>
-            {basis.low_confidence && (
-                <Alert
-                    type="warning"
-                    showIcon
-                    message={`Low confidence: ${basis.crawls} of ${project.consolidation_runs} crawls`}
-                    description={
-                        basis.computed_from === "consolidation"
-                            ? `Computed from consolidation ${basis.consolidation_id?.slice(0, 8)} over ${basis.samples} samples.`
-                            : basis.computed_from === "latest_crawl"
-                              ? `Computed from the latest single crawl (${basis.samples} samples). Verdicts firm up after ${project.consolidation_runs} full crawls.`
-                              : "No crawl yet. Run the project from the Runs tab."
-                    }
-                />
-            )}
-
-            <section aria-label="Health">
-                <Row gutter={[12, 12]}>
-                    {insights.health.map((h) => (
-                        <Col key={h.engine} xs={24} sm={12} xl={6}>
-                            <HealthTile
-                                h={h}
-                                insights={insights}
-                                competitors={project.client.competitor_domains}
-                            />
-                        </Col>
-                    ))}
-                    {!insights.health.length && (
-                        <Col span={24}>
-                            <Empty description="No platform data yet" />
-                        </Col>
-                    )}
-                </Row>
-            </section>
-
-            <OverviewCharts project={project} insights={insights} positions={positions} />
-
-            {insights.health.length > 0 && <SentimentStrip insights={insights} />}
-
-            <Row gutter={[16, 16]}>
-                <Col xs={24} lg={10}>
-                    <Card title="What changed" size="small">
-                        {insights.changes.length ? (
-                            <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                                {insights.changes.slice(0, 5).map((c, i) => (
-                                    <ChangeLine key={i} c={c} projectId={project.id} />
-                                ))}
-                            </Space>
-                        ) : (
-                            <Typography.Text type="secondary">
-                                {positions?.history.length
-                                    ? "Nothing moved between the last two consolidations."
-                                    : `No previous consolidation to compare: ${positions?.runs_since_last ?? 0} of ${project.consolidation_runs} crawls done.`}
-                            </Typography.Text>
-                        )}
-                    </Card>
-                </Col>
-                <Col xs={24} lg={14}>
-                    <Card
-                        title={`Top actions${open.length ? ` (${Math.min(3, open.length)} of ${open.length})` : ""}`}
-                        size="small"
-                        extra={
-                            open.length > 3 && (
-                                <Link to={`/projects/${project.id}/actions`}>
-                                    <Button size="small" type="link">
-                                        Show all actions ({open.length}) <RightOutlined />
-                                    </Button>
-                                </Link>
-                            )
+        <ExportPage
+            title="Overview"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[
+                { label: "Answers", value: String(basis.samples) },
+                { label: "Crawls", value: String(basis.crawls) },
+            ]}
+            notes={[confidenceNote(insights, project)]}
+        >
+            <Space direction="vertical" size={18} style={{ width: "100%" }}>
+                {basis.low_confidence && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={`Low confidence: ${basis.crawls} of ${project.consolidation_runs} crawls`}
+                        description={
+                            basis.computed_from === "consolidation"
+                                ? `Computed from consolidation ${basis.consolidation_id?.slice(0, 8)} over ${basis.samples} samples.`
+                                : basis.computed_from === "latest_crawl"
+                                  ? `Computed from the latest single crawl (${basis.samples} samples). Verdicts firm up after ${project.consolidation_runs} full crawls.`
+                                  : "No crawl yet. Run the project from the Runs tab."
                         }
-                    >
-                        {top.length ? (
-                            <Space direction="vertical" size={16} style={{ width: "100%" }}>
-                                <AnimatePresence initial={false}>
-                                    {top.map((a) => (
-                                        <ActionCardView
-                                            key={a.id}
-                                            action={a}
-                                            projectId={project.id}
-                                            impactMax={Math.max(...open.map((x) => x.impact_score))}
-                                        />
-                                    ))}
-                                </AnimatePresence>
-                            </Space>
-                        ) : (
-                            <Typography.Text type="secondary">
-                                No open action. Cards appear once a crawl finds a mention without a
-                                link, a competitor page winning a cluster, a read-but-rejected
-                                client page, or an AI Overview gap.
-                            </Typography.Text>
+                    />
+                )}
+
+                <section aria-label="Health">
+                    <div style={{ textAlign: "right" }}>
+                        <ExportButton
+                            title="Where you stand, by platform"
+                            blocks={() => healthBlocks(insights, project)}
+                        />
+                    </div>
+                    <Row gutter={[12, 12]}>
+                        {insights.health.map((h) => (
+                            <Col key={h.engine} xs={24} sm={12} xl={6}>
+                                <HealthTile
+                                    h={h}
+                                    insights={insights}
+                                    competitors={project.client.competitor_domains}
+                                />
+                            </Col>
+                        ))}
+                        {!insights.health.length && (
+                            <Col span={24}>
+                                <Empty description="No platform data yet" />
+                            </Col>
                         )}
-                    </Card>
-                </Col>
-            </Row>
-        </Space>
+                    </Row>
+                </section>
+
+                <OverviewCharts project={project} insights={insights} positions={positions} />
+
+                {insights.health.length > 0 && <SentimentStrip insights={insights} />}
+
+                <Row gutter={[16, 16]}>
+                    <Col xs={24} lg={10}>
+                        <Card
+                            title="What changed"
+                            size="small"
+                            extra={
+                                <ExportButton
+                                    title="What changed"
+                                    blocks={() => changeBlocks(insights.changes, still)}
+                                />
+                            }
+                        >
+                            {insights.changes.length ? (
+                                <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                                    {insights.changes.slice(0, 5).map((c, i) => (
+                                        <ChangeLine key={i} c={c} projectId={project.id} />
+                                    ))}
+                                </Space>
+                            ) : (
+                                <Typography.Text type="secondary">{still}</Typography.Text>
+                            )}
+                        </Card>
+                    </Col>
+                    <Col xs={24} lg={14}>
+                        <Card
+                            title={`Top actions${open.length ? ` (${Math.min(3, open.length)} of ${open.length})` : ""}`}
+                            size="small"
+                            extra={
+                                <Space size={4}>
+                                    {open.length > 3 && (
+                                        <Link to={`/projects/${project.id}/actions`}>
+                                            <Button size="small" type="link">
+                                                Show all actions ({open.length}) <RightOutlined />
+                                            </Button>
+                                        </Link>
+                                    )}
+                                    <ExportButton
+                                        title="Top actions"
+                                        blocks={() => topActionBlocks(top, open.length)}
+                                    />
+                                </Space>
+                            }
+                        >
+                            {top.length ? (
+                                <Space direction="vertical" size={16} style={{ width: "100%" }}>
+                                    <AnimatePresence initial={false}>
+                                        {top.map((a) => (
+                                            <ActionCardView
+                                                key={a.id}
+                                                action={a}
+                                                projectId={project.id}
+                                                impactMax={Math.max(
+                                                    ...open.map((x) => x.impact_score),
+                                                )}
+                                            />
+                                        ))}
+                                    </AnimatePresence>
+                                </Space>
+                            ) : (
+                                <Typography.Text type="secondary">
+                                    No open action. Cards appear once a crawl finds a mention
+                                    without a link, a competitor page winning a cluster, a
+                                    read-but-rejected client page, or an AI Overview gap.
+                                </Typography.Text>
+                            )}
+                        </Card>
+                    </Col>
+                </Row>
+            </Space>
+        </ExportPage>
     );
 }
 

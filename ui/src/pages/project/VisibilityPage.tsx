@@ -42,6 +42,8 @@ import { ENGINE_COLOR, ENGINE_LABEL } from "@/app/theme";
 import { fmtDate, num, pct, pctRange } from "@/app/format";
 import { EngineDot, EngineTag } from "@/components/EngineTag";
 import { UNCLASSIFIED, kindLabels } from "@/lib/visibilityCharts";
+import { ExportButton, ExportPage } from "@/components/export";
+import * as file from "@/lib/exports/visibility";
 import { VisibilityCharts } from "./visibility/VisibilityCharts";
 
 const PAGE_SIZE = 10;
@@ -394,7 +396,8 @@ function ShareBar({ share, engine }: { share: number | null; engine: string }) {
     );
 }
 
-function Platforms({ rows }: { rows: VisibilityPlatform[] }) {
+function Platforms({ view }: { view: VisibilityOverview }) {
+    const rows = view.platforms;
     const columns: ColumnsType<VisibilityPlatform> = [
         {
             title: "Platform",
@@ -470,7 +473,11 @@ function Platforms({ rows }: { rows: VisibilityPlatform[] }) {
         },
     ];
     return (
-        <Card title="By platform" size="small">
+        <Card
+            title="By platform"
+            size="small"
+            extra={<ExportButton title="By platform" blocks={() => file.platformBlocks(view)} />}
+        >
             <Table<VisibilityPlatform>
                 dataSource={rows}
                 rowKey="engine"
@@ -541,7 +548,17 @@ function Topics({ view }: { view: VisibilityOverview }) {
     return (
         <Row gutter={[12, 12]}>
             <Col xs={24} xxl={12}>
-                <Card title="Your performing topics" size="small" data-testid="performing-topics">
+                <Card
+                    title="Your performing topics"
+                    size="small"
+                    extra={
+                        <ExportButton
+                            title="Your performing topics"
+                            blocks={() => file.performingTopicBlocks(view)}
+                        />
+                    }
+                    data-testid="performing-topics"
+                >
                     <Table<VisibilityTopic>
                         dataSource={view.performing_topics}
                         rowKey="topic"
@@ -554,7 +571,17 @@ function Topics({ view }: { view: VisibilityOverview }) {
                 </Card>
             </Col>
             <Col xs={24} xxl={12}>
-                <Card title="Topic opportunities" size="small" data-testid="topic-opportunities">
+                <Card
+                    title="Topic opportunities"
+                    size="small"
+                    extra={
+                        <ExportButton
+                            title="Topic opportunities"
+                            blocks={() => file.topicGapBlocks(view)}
+                        />
+                    }
+                    data-testid="topic-opportunities"
+                >
                     <Table<VisibilityTopic>
                         dataSource={view.topic_opportunities}
                         rowKey="topic"
@@ -674,21 +701,24 @@ function Prompts({ view }: { view: VisibilityOverview }) {
             size="small"
             data-testid="prompts"
             extra={
-                <Segmented
-                    size="small"
-                    value={tab}
-                    onChange={(value) => setTab(value as "performing" | "gaps")}
-                    options={[
-                        {
-                            value: "gaps",
-                            label: `Opportunities (${num(view.counters.prompt_opportunities)})`,
-                        },
-                        {
-                            value: "performing",
-                            label: `Performing (${num(view.counters.performing_prompts)})`,
-                        },
-                    ]}
-                />
+                <Space>
+                    <Segmented
+                        size="small"
+                        value={tab}
+                        onChange={(value) => setTab(value as "performing" | "gaps")}
+                        options={[
+                            {
+                                value: "gaps",
+                                label: `Opportunities (${num(view.counters.prompt_opportunities)})`,
+                            },
+                            {
+                                value: "performing",
+                                label: `Performing (${num(view.counters.performing_prompts)})`,
+                            },
+                        ]}
+                    />
+                    <ExportButton title="Prompts" blocks={() => file.promptBlocks(view)} />
+                </Space>
             }
         >
             <Table<VisibilityPrompt>
@@ -790,21 +820,24 @@ function Sources({ view }: { view: VisibilityOverview }) {
             size="small"
             data-testid="sources"
             extra={
-                <Segmented
-                    size="small"
-                    value={tab}
-                    onChange={(value) => setTab(value as "beside" | "gaps")}
-                    options={[
-                        {
-                            value: "gaps",
-                            label: `Opportunities (${num(view.counters.source_opportunities)})`,
-                        },
-                        {
-                            value: "beside",
-                            label: `Cited beside you (${num(view.counters.cited_sources)})`,
-                        },
-                    ]}
-                />
+                <Space>
+                    <Segmented
+                        size="small"
+                        value={tab}
+                        onChange={(value) => setTab(value as "beside" | "gaps")}
+                        options={[
+                            {
+                                value: "gaps",
+                                label: `Opportunities (${num(view.counters.source_opportunities)})`,
+                            },
+                            {
+                                value: "beside",
+                                label: `Cited beside you (${num(view.counters.cited_sources)})`,
+                            },
+                        ]}
+                    />
+                    <ExportButton title="Sources" blocks={() => file.sourceBlocks(view)} />
+                </Space>
             }
         >
             <Table<VisibilitySource>
@@ -888,7 +921,12 @@ function Pages({ view }: { view: VisibilityOverview }) {
         },
     ];
     return (
-        <Card title="Cited pages" size="small" data-testid="cited-pages">
+        <Card
+            title="Cited pages"
+            size="small"
+            extra={<ExportButton title="Cited pages" blocks={() => file.pageBlocks(view)} />}
+            data-testid="cited-pages"
+        >
             <Table<PageRow>
                 dataSource={view.cited_pages}
                 rowKey="url"
@@ -955,10 +993,16 @@ function Brands({ view }: { view: VisibilityOverview }) {
             size="small"
             data-testid="discovered-brands"
             extra={
-                <Small>
-                    {num(enrichment.answers_read)} of {num(enrichment.answers_readable)} answers
-                    read for brands
-                </Small>
+                <Space>
+                    <Small>
+                        {num(enrichment.answers_read)} of {num(enrichment.answers_readable)} answers
+                        read for brands
+                    </Small>
+                    <ExportButton
+                        title="Brands nobody configured"
+                        blocks={() => file.brandBlocks(view)}
+                    />
+                </Space>
             }
         >
             {enrichment.answers_read === 0 ? (
@@ -1014,74 +1058,99 @@ export function VisibilityPage() {
     const months = scope.available_periods;
     const empty = scope.answers === 0;
     return (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-                <span data-testid="period-select">
+        <ExportPage
+            title="Visibility"
+            subtitle={project.name}
+            projectId={project.id}
+            scope={[
+                { label: "Period", value: monthLabel(scope.period) },
+                {
+                    label: "Platforms",
+                    value: engines.length
+                        ? engines.map((e) => ENGINE_LABEL[e] ?? e).join(", ")
+                        : "All platforms",
+                },
+                { label: "Prompts", value: num(scope.prompts) },
+                { label: "Answers", value: num(scope.answers) },
+            ]}
+            notes={view.notes}
+        >
+            <Space direction="vertical" size={12} style={{ width: "100%" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+                    <span data-testid="period-select">
+                        <Select
+                            aria-label="Period"
+                            value={period === LATEST ? scope.period : period}
+                            onChange={setPeriod}
+                            style={{ minWidth: 170 }}
+                            options={[
+                                ...months.map((month) => ({
+                                    value: month,
+                                    label: monthLabel(month),
+                                })),
+                                { value: ALL, label: monthLabel(ALL) },
+                            ]}
+                        />
+                    </span>
                     <Select
-                        aria-label="Period"
-                        value={period === LATEST ? scope.period : period}
-                        onChange={setPeriod}
-                        style={{ minWidth: 170 }}
-                        options={[
-                            ...months.map((month) => ({ value: month, label: monthLabel(month) })),
-                            { value: ALL, label: monthLabel(ALL) },
-                        ]}
+                        aria-label="Platforms"
+                        mode="multiple"
+                        allowClear
+                        placeholder="All platforms"
+                        value={engines}
+                        onChange={setEngines}
+                        style={{ minWidth: 220 }}
+                        options={project.engines.map((engine) => ({
+                            value: engine,
+                            label: ENGINE_LABEL[engine] ?? engine,
+                        }))}
                     />
-                </span>
-                <Select
-                    aria-label="Platforms"
-                    mode="multiple"
-                    allowClear
-                    placeholder="All platforms"
-                    value={engines}
-                    onChange={setEngines}
-                    style={{ minWidth: 220 }}
-                    options={project.engines.map((engine) => ({
-                        value: engine,
-                        label: ENGINE_LABEL[engine] ?? engine,
-                    }))}
-                />
-                <Typography.Text type="secondary" data-testid="scope-line">
-                    {num(scope.prompts)} prompts · {num(scope.pairs)} pairs · {num(scope.answers)}{" "}
-                    answers · {num(scope.runs.length)} {scope.runs.length === 1 ? "run" : "runs"}
-                    {scope.runs.length > 0
-                        ? ` · ${fmtDate(scope.runs[0]?.started_at)}${
-                              scope.runs.length > 1
-                                  ? ` – ${fmtDate(scope.runs[scope.runs.length - 1]?.started_at)}`
-                                  : ""
-                          }`
-                        : ""}
-                </Typography.Text>
-            </div>
-            {view.notes.length > 0 && (
-                <Alert
-                    type="info"
-                    showIcon
-                    data-testid="notes"
-                    message="Before quoting a figure from this period"
-                    description={
-                        <ul style={{ margin: 0, paddingInlineStart: 18 }}>
-                            {view.notes.map((note) => (
-                                <li key={note}>{note}</li>
-                            ))}
-                        </ul>
-                    }
-                />
-            )}
-            {empty ? (
-                <Empty description="No stored answer in this period for the platforms chosen." />
-            ) : (
-                <>
-                    <Headline view={view} />
-                    <VisibilityCharts view={view} />
-                    <Platforms rows={view.platforms} />
-                    <Topics view={view} />
-                    <Prompts view={view} />
-                    <Sources view={view} />
-                    <Pages view={view} />
-                    <Brands view={view} />
-                </>
-            )}
-        </Space>
+                    <Typography.Text type="secondary" data-testid="scope-line">
+                        {num(scope.prompts)} prompts · {num(scope.pairs)} pairs ·{" "}
+                        {num(scope.answers)} answers · {num(scope.runs.length)}{" "}
+                        {scope.runs.length === 1 ? "run" : "runs"}
+                        {scope.runs.length > 0
+                            ? ` · ${fmtDate(scope.runs[0]?.started_at)}${
+                                  scope.runs.length > 1
+                                      ? ` – ${fmtDate(scope.runs[scope.runs.length - 1]?.started_at)}`
+                                      : ""
+                              }`
+                            : ""}
+                    </Typography.Text>
+                    {!empty && (
+                        <ExportButton title="Headline" blocks={() => file.headlineBlocks(view)} />
+                    )}
+                </div>
+                {view.notes.length > 0 && (
+                    <Alert
+                        type="info"
+                        showIcon
+                        data-testid="notes"
+                        message="Before quoting a figure from this period"
+                        description={
+                            <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+                                {view.notes.map((note) => (
+                                    <li key={note}>{note}</li>
+                                ))}
+                            </ul>
+                        }
+                    />
+                )}
+                {empty ? (
+                    <Empty description="No stored answer in this period for the platforms chosen." />
+                ) : (
+                    <>
+                        <Headline view={view} />
+                        <VisibilityCharts view={view} />
+                        <Platforms view={view} />
+                        <Topics view={view} />
+                        <Prompts view={view} />
+                        <Sources view={view} />
+                        <Pages view={view} />
+                        <Brands view={view} />
+                    </>
+                )}
+            </Space>
+        </ExportPage>
     );
 }

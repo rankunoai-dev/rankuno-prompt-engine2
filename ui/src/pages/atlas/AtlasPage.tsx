@@ -3,13 +3,15 @@
  * hand-written `docs/prompt-atlas.html`: LOB picker, engine chips, filters,
  * "as of" run, six views, and the same Inspection Drawer as the Battleground.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Alert, Button, Card, Input, Select, Skeleton, Space, Tabs, Typography } from "antd";
 import { useSearchParams } from "react-router-dom";
 import type { AtlasPrompt, Engine, Project, PromptResult } from "@/api/endpoints";
 import { useAtlas, useProjects, usePositions } from "@/api/queries";
-import { fmtDate } from "@/app/format";
+import { fmtDate, fmtDateTime } from "@/app/format";
 import { EngineDot } from "@/components/EngineTag";
+import { ExportPage } from "@/components/export";
+import { atlasScope } from "@/lib/exports/atlas";
 import { useUiStore } from "@/store/ui";
 import {
     ATLAS_ENGINES,
@@ -125,6 +127,26 @@ export function AtlasPage() {
         filters.verdict ||
         filters.domain ||
         filters.q;
+
+    const asOfRun = asOf ? index.runById.get(asOf) : null;
+    // Each view is its own document: the hidden tabs stay mounted, and one
+    // file of all six would bury the view on screen.
+    const asPage = (title: string, view: ReactNode) => (
+        <ExportPage
+            title={`Atlas: ${title}`}
+            subtitle={lob ?? data.meta.lob ?? "All lines of business"}
+            projectId={project?.id}
+            scope={[
+                { label: "As of", value: asOfRun ? fmtDateTime(asOfRun.started_at) : null },
+                ...atlasScope(filters, engines, prompts.length, index.prompts.length),
+            ]}
+            notes={[
+                "Figures use each prompt's latest answer on each platform up to the run named above. In the means, a platform whose calls all failed counts as 0%.",
+            ]}
+        >
+            {view}
+        </ExportPage>
+    );
 
     return (
         <AtlasCtx.Provider
@@ -304,16 +326,39 @@ export function AtlasPage() {
                     activeKey={view}
                     onChange={setView}
                     items={[
-                        { key: "overview", label: "Overview", children: <AtlasOverview /> },
-                        { key: "sheet", label: "Master prompt sheet", children: <AtlasSheet /> },
+                        {
+                            key: "overview",
+                            label: "Overview",
+                            children: asPage("Overview", <AtlasOverview />),
+                        },
+                        {
+                            key: "sheet",
+                            label: "Master prompt sheet",
+                            children: asPage("Master prompt sheet", <AtlasSheet />),
+                        },
                         {
                             key: "engines",
                             label: "Engines",
-                            children: <AtlasEngines key={engineTab ?? "x"} initial={engineTab} />,
+                            children: asPage(
+                                "Engines",
+                                <AtlasEngines key={engineTab ?? "x"} initial={engineTab} />,
+                            ),
                         },
-                        { key: "voice", label: "Share of voice", children: <AtlasVoice /> },
-                        { key: "gaps", label: "Content gaps", children: <AtlasGaps /> },
-                        { key: "insights", label: "Claims & fan-out", children: <AtlasInsights /> },
+                        {
+                            key: "voice",
+                            label: "Share of voice",
+                            children: asPage("Share of voice", <AtlasVoice />),
+                        },
+                        {
+                            key: "gaps",
+                            label: "Content gaps",
+                            children: asPage("Content gaps", <AtlasGaps />),
+                        },
+                        {
+                            key: "insights",
+                            label: "Claims & fan-out",
+                            children: asPage("Claims and searches", <AtlasInsights />),
+                        },
                     ]}
                 />
 
