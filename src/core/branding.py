@@ -23,7 +23,7 @@ from pydantic import Field, field_validator
 
 from src.core.schemas import StrictModel
 
-__all__ = ["Brand", "LOGO_ID_PATTERN", "contrasting_ink"]
+__all__ = ["Brand", "LOGO_ID_PATTERN", "contrasting_ink", "ink_on_paper"]
 
 _HEX: Final = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -31,6 +31,8 @@ LOGO_ID_PATTERN: Final = re.compile(r"^[a-f0-9]{16}\.(png|jpg)$")
 """A stored logo's file name: hex id plus a known extension, nothing else."""
 
 _DEFAULT_PRIMARY: Final = "#1f3a5f"
+_DARK_INK: Final = "#2b3340"
+_LARGE_TEXT_CONTRAST: Final = 3.0
 _MAX_TEXT: Final = 120
 
 
@@ -49,13 +51,27 @@ def contrasting_ink(hex_colour: str) -> str:
     A client's brand colour can be anything from navy to lime, and the cover
     band prints its title on top of it.
     """
+    return "#000000" if _luminance(hex_colour) > 0.5 else "#ffffff"
+
+
+def ink_on_paper(hex_colour: str) -> str:
+    """`hex_colour` when large text in it reads on white paper, else dark ink.
+
+    The bar is WCAG's 3:1 for large text, which is all that is set in the brand
+    colour: titles and headline numbers.
+    """
+    contrast = 1.05 / (_luminance(hex_colour) + 0.05)
+    return _expand(hex_colour) if contrast >= _LARGE_TEXT_CONTRAST else _DARK_INK
+
+
+def _luminance(hex_colour: str) -> float:
+    """Relative luminance per WCAG, 0 for black to 1 for white."""
     text = _expand(hex_colour)
     red, green, blue = (int(text[i : i + 2], 16) / 255 for i in (1, 3, 5))
     channels = [
         c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (red, green, blue)
     ]
-    luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
-    return "#000000" if luminance > 0.5 else "#ffffff"
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
 
 
 class Brand(StrictModel):

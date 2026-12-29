@@ -8,7 +8,7 @@ import pytest
 from pypdf import PdfReader
 from reportlab.lib import colors
 
-from src.core.branding import Brand, contrasting_ink
+from src.core.branding import Brand, contrasting_ink, ink_on_paper
 from src.core.config import Settings
 from src.modules.reporting.facts import build_fact_sheet
 from src.modules.reporting.narrative import compose, model_payload, template_narrative
@@ -197,3 +197,38 @@ def test_table_headings_read_on_the_brand_colour(primary, ink):
     drawn = table._cellvalues[0][0].style.textColor
     assert drawn == colors.HexColor(contrasting_ink(primary))
     assert (drawn.red > 0.5) == (colors.HexColor(ink).red > 0.5)
+
+
+def test_a_pale_brand_colour_never_sets_text_on_white():
+    assert ink_on_paper("#1f3a5f") == "#1f3a5f"
+    assert ink_on_paper("#d00") == "#dd0000"
+    for pale in ("#ffe066", "#ffffff", "#7fd1ff"):
+        assert ink_on_paper(pale) == "#2b3340"
+
+
+@pytest.mark.parametrize("primary", ["#1f3a5f", "#ffe066"])
+def test_titles_and_headline_numbers_are_readable(
+    project, insights, positions, previous_positions, primary
+):
+    brand = Brand(primary_colour=primary)
+    data, _ = _render(project, insights, positions, previous_positions, brand=brand)
+    cover, summary = PdfReader(io.BytesIO(data)).pages[:2]
+
+    def fills(page) -> set[tuple[float, ...]]:
+        """Every colour text is set in on this page."""
+        found: set[tuple[float, ...]] = set()
+        colour: tuple[float, ...] = (0.0, 0.0, 0.0)
+        for operands, operator in page.get_contents().operations:
+            if operator == b"rg":
+                colour = tuple(round(float(v), 2) for v in operands)
+            elif operator in (b"Tj", b"TJ", b"'"):
+                found.add(colour)
+        return found
+
+    def rgb(value: str) -> tuple[float, ...]:
+        return tuple(round(c, 2) for c in colors.HexColor(value).rgb())
+
+    assert rgb(ink_on_paper(primary)) in fills(summary)
+    if primary == "#ffe066":
+        assert rgb(primary) not in fills(summary)
+        assert (1.0, 1.0, 1.0) not in fills(cover)

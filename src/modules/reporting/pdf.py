@@ -41,7 +41,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from src.core.branding import Brand, contrasting_ink
+from src.core.branding import Brand, contrasting_ink, ink_on_paper
 from src.integrations.schemas import Engine
 from src.modules.reporting import pdf_charts as charts
 from src.modules.reporting.facts import ENGINE_LABELS, window_label
@@ -167,6 +167,11 @@ class _Rule(Flowable):
         self.canv.line(0, 0, self.width, 0)
 
 
+def _faded(ink: colors.Color, alpha: float) -> colors.Color:
+    """`ink` at `alpha`, for the quieter lines of a tile."""
+    return colors.Color(ink.red, ink.green, ink.blue, alpha)
+
+
 def _draw_tiles(
     canvas: Canvas,
     kpis: list[Kpi],
@@ -176,7 +181,7 @@ def _draw_tiles(
     y0: float,
     width: float,
     height: float,
-    on_dark: bool = False,
+    on_band: bool = False,
 ) -> None:
     """Draw the headline numbers as tiles, left to right, from `(x0, y0)`.
 
@@ -187,17 +192,19 @@ def _draw_tiles(
         return
     gap = 4 * mm
     tile = (width - gap * (len(kpis) - 1)) / len(kpis)
-    label_ink = colors.Color(1, 1, 1, 0.75) if on_dark else _MUTED
-    value_ink = colors.white if on_dark else primary
+    # On the cover the tiles sit on the brand band, which may itself be pale.
+    band_ink = colors.HexColor(contrasting_ink(f"#{primary.hexval()[2:]}"))
+    label_ink = _faded(band_ink, 0.75) if on_band else _MUTED
+    value_ink = band_ink if on_band else _on_paper(primary)
     for index, kpi in enumerate(kpis):
         x = x0 + index * (tile + gap)
-        if not on_dark:
+        if not on_band:
             canvas.setFillColor(_BG)
             canvas.roundRect(x, y0, tile, height, 2 * mm, stroke=0, fill=1)
         canvas.setFillColor(label_ink)
         canvas.setFont("Helvetica", 7.5)
         canvas.drawString(
-            x + (4 * mm if not on_dark else 0), y0 + height - 6 * mm, kpi.label.upper()
+            x + (4 * mm if not on_band else 0), y0 + height - 6 * mm, kpi.label.upper()
         )
         canvas.setFillColor(value_ink)
         if kpi.value is None:
@@ -206,22 +213,22 @@ def _draw_tiles(
         else:
             canvas.setFont("Helvetica-Bold", 18)
             value = _pct(kpi.value) if kpi.unit == "percent" else f"{int(kpi.value)}"
-        canvas.drawString(x + (4 * mm if not on_dark else 0), y0 + height - 14 * mm, value)
+        canvas.drawString(x + (4 * mm if not on_band else 0), y0 + height - 14 * mm, value)
         canvas.setFillColor(label_ink)
         canvas.setFont("Helvetica", 7)
         band = _band(kpi.low, kpi.high)
         if band:
-            canvas.drawString(x + (4 * mm if not on_dark else 0), y0 + height - 18.5 * mm, band)
+            canvas.drawString(x + (4 * mm if not on_band else 0), y0 + height - 18.5 * mm, band)
         if kpi.delta is not None:
-            if on_dark:
-                canvas.setFillColor(colors.Color(1, 1, 1, 0.85))
+            if on_band:
+                canvas.setFillColor(_faded(band_ink, 0.85))
             else:
                 canvas.setFillColor(
                     colors.HexColor("#1f7a4d") if kpi.delta >= 0 else colors.HexColor("#b3261e")
                 )
             canvas.setFont("Helvetica-Bold", 7.5)
             canvas.drawString(
-                x + (4 * mm if not on_dark else 0), y0 + height - 22.5 * mm, _delta(kpi.delta)
+                x + (4 * mm if not on_band else 0), y0 + height - 22.5 * mm, _delta(kpi.delta)
             )
 
 
@@ -285,6 +292,11 @@ def _side_by_side(figures: list[list[Flowable]]) -> Flowable:
         )
     )
     return grid
+
+
+def _on_paper(primary: colors.Color) -> colors.Color:
+    """The brand colour for text on white, or dark ink when it is too pale to read."""
+    return colors.HexColor(ink_on_paper(f"#{primary.hexval()[2:]}"))
 
 
 def _table(data: list[list[Any]], widths: list[float], primary: colors.Color) -> Table:
@@ -405,7 +417,7 @@ def _cover(canvas: Canvas, facts: FactSheet, brand: Brand, title: str, logo: Pat
         y0=PAGE_HEIGHT - band + 8 * mm,
         width=_CONTENT_WIDTH,
         height=26 * mm,
-        on_dark=True,
+        on_band=True,
     )
     rows = [
         ("Line of business", facts.lob),
@@ -817,7 +829,7 @@ def render(
     """Draw the report and return `(pdf_bytes, page_count)`."""
     buffer = io.BytesIO()
     primary = colors.HexColor(brand.primary_colour)
-    style = _styles(primary)
+    style = _styles(_on_paper(primary))
     footer = (
         " · ".join(
             part for part in (brand.agency_name, facts.client_brand, brand.footer_note) if part

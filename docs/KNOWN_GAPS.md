@@ -17,9 +17,8 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
   Dashboard sheets in the workbooks show counts of prompts, not answer rates.
 - Faults the charts surfaced and cycle 0033 did not fix:
   - `src/modules/reporting/pdf.py`, `facts.py` — the "Share of citations" tile's
-    note does not describe what the tile computes. Section headings use the
-    brand's colour as given, so a pale brand colour is unreadable on white.
-    The demo's "worst quote" is a favourable sentence.
+    note does not describe what the tile computes. The demo's "worst
+    quote" is a favourable sentence.
   - `src/modules/control_plane/app.py` `report_inputs`,
     `WindowFact.previous_consolidation_id` — "the previous window" is
     `history[1]`, the second newest, whichever window is being reported. A
@@ -328,6 +327,10 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0033) With a pale brand colour the executive PDF's titles and headline
+  numbers were unreadable, on white pages and on the cover band. On white they
+  fall back to dark ink below 3:1 contrast (`branding.ink_on_paper`); on the
+  cover the tiles take the band's own contrasting ink.
 - (cycle 0033) The executive PDF's table headings were near-black on the brand
   colour, unreadable on a dark one. `pdf._table` sets them in black or white,
   whichever reads (`contrasting_ink`).
