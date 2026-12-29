@@ -576,6 +576,7 @@ def create_app(
                 media_domains=tuple(request.extra_media_domains),
                 include_summary=request.include_summary,
                 include_gap_analysis=request.include_gap_analysis,
+                include_sentiment=request.include_sentiment,
                 collapse_identical=request.collapse_identical,
             ),
             run_ids=list(request.run_ids),

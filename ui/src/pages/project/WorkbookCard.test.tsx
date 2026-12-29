@@ -152,6 +152,7 @@ describe("progress", () => {
                             market: "Canada",
                             include_summary: true,
                             include_gap_analysis: true,
+                            include_sentiment: true,
                             collapse_identical: true,
                         }),
                         state: "running",

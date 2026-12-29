@@ -97,6 +97,8 @@ export function WorkbookDialog({
             collapse_identical: collapse,
             include_summary: summary,
             include_gap_analysis: gaps,
+            // The server default; the card has no switch for it yet (ADR 0032).
+            include_sentiment: true,
             // Excel is always produced: it is the workbook, not an extra.
             formats: ["xlsx", ...formats.filter((f) => f !== "xlsx")],
             run_ids: mode === "runs" ? picked : [],

@@ -153,6 +153,11 @@ class WorkbookRequest(StrictModel):
         default=True,
         description="One row per pair with organic rank and the evidence behind the gap.",
     )
+    include_sentiment: bool = Field(
+        default=True,
+        description="Per-sentence sentiment for the client and each named competitor "
+        "(ADR 0032). Blank where the judge never ran.",
+    )
     collapse_identical: bool = Field(
         default=True,
         description="Count a byte-identical answer once. Off keeps every served copy.",

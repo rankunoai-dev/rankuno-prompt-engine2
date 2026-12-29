@@ -58,6 +58,8 @@ from src.core.logger import get_logger
 from src.core.stats import wilson_interval
 
 __all__ = [
+    "load_judgements",
+    "sentiment_columns",
     "MEDIA_DOMAINS",
     "WorkbookOptions",
     "WorkbookResult",
@@ -201,6 +203,46 @@ TAIL_COLUMNS: Final[tuple[tuple[str, int], ...]] = (
     ("Note", 48),
 )
 
+#: The entity the judge writes against the client's own sentences (ADR 0021).
+CLIENT_ENTITY: Final = "client"
+
+#: The judge's verdict when a term matched text that is not about the brand at
+#: all - "S3 bucket" for a dealer called S3. These are counted and reported
+#: separately rather than dropped, because a term that mostly lands here is a
+#: detection fault the analyst has to know about before quoting any rate.
+NOT_ABOUT: Final = "not_about_brand"
+
+#: Sentiment columns for the client, which every sheet carries.
+SENTIMENT_CLIENT_COLUMNS: Final[tuple[tuple[str, int], ...]] = (
+    ("Client Cited vs Mentioned", 24),
+    ("Client Mention Sentiment", 18),
+    ("Client Sentiment Rate", 38),
+    ("Client Mention Attributes", 34),
+)
+
+
+def sentiment_columns(options: WorkbookOptions, *, pooled: bool) -> tuple[tuple[str, int], ...]:
+    """Client sentiment columns, then three per named competitor.
+
+    Competitor columns are per rival rather than pooled because "a competitor
+    was spoken about warmly" is not an actionable finding: which one decides
+    whether anything is done about it. The width is the cost - eight rivals add
+    twenty-four columns - so a project that names none gets the client block
+    alone.
+    """
+    columns = list(SENTIMENT_CLIENT_COLUMNS)
+    if pooled:
+        columns.append(("Client Sentiment Snippets", 60))
+    else:
+        columns.append(("Client Sentiment Snippet - First Run", 56))
+        columns.append(("Client Sentiment Snippet - Second Run", 56))
+    for name in options.competitor_names:
+        columns.append((f"{name} Sentiment", 20))
+        columns.append((f"{name} Attributes", 28))
+        columns.append((f"{name} Sentiment Snippet", 56))
+    return tuple(columns)
+
+
 #: Headers of the columns whose text carries brand highlighting.
 RICH_HEADERS: Final = frozenset(
     {
@@ -215,6 +257,9 @@ RICH_HEADERS: Final = frozenset(
         "Competitor Brand Mention Snippet - Second Run",
         "Client Brand Mention Snippets",
         "Competitor Brand Mention Snippets",
+        "Client Sentiment Snippet - First Run",
+        "Client Sentiment Snippet - Second Run",
+        "Client Sentiment Snippets",
         "Full Response - First Run",
         "Full Response - Second Run",
         "Media Outlet",
@@ -227,6 +272,16 @@ RICH_HEADERS: Final = frozenset(
         "First Brand Named",
     }
 )
+
+
+def _is_rich(name: str) -> bool:
+    """Does this column carry brand-highlighted text?
+
+    Competitor sentiment headers are built from the rival's own name, so they
+    cannot be listed in `RICH_HEADERS` up front and are matched by suffix.
+    """
+    return name in RICH_HEADERS or name.endswith(("Sentiment Snippet", "Sentiment Snippets"))
+
 
 #: The four buckets every prompt x platform pair falls into.
 GAP_COMPETITORS_WIN: Final = "1. Competitors win (client missing)"
@@ -288,6 +343,8 @@ class WorkbookOptions:
     """The one-page platform standings and the four gap buckets."""
     include_gap_analysis: bool = True
     """One row per pair with organic rank and the evidence behind the gap."""
+    include_sentiment: bool = True
+    """Per-sentence sentiment from the judge (ADR 0021), client and rivals."""
     collapse_identical: bool = True
     """Count a byte-identical answer once. An identical answer is one
     observation however many times a vendor served it, and a vendor cache has
@@ -554,6 +611,206 @@ def collect(
     return out
 
 
+def load_judgements(
+    conn: sqlite3.Connection, lob: str, run_ids: list[str]
+) -> dict[tuple[str, str], list[sqlite3.Row]]:
+    """Sentiment judgements per prompt x platform pair, in capture order.
+
+    Read separately from `collect` because judgements are keyed per *sentence*,
+    not per answer: one answer can carry several brand sentences, and a pair can
+    carry none at all. A project that never ran the judge yields an empty map
+    and the sentiment columns stay blank rather than reading as neutral.
+    """
+    conn.row_factory = sqlite3.Row
+    where = "p.lob = ?"
+    params: list[Any] = [lob]
+    if run_ids:
+        where += f" and j.run_id in ({','.join('?' * len(run_ids))})"
+        params.extend(run_ids)
+    out: dict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
+    rows = conn.execute(
+        f"""
+        select j.prompt_id, j.engine, j.run_id, j.captured_at, j.entity, j.term,
+               j.sentence, j.status, j.polarity, j.attributes, j.confidence
+        from mention_judgements j join prompts p on p.prompt_id = j.prompt_id
+        where {where}
+        order by j.captured_at, j.entity, j.sentence_sha1
+        """,  # noqa: S608 - `where` is literals plus `?` placeholders
+        params,
+    ).fetchall()
+    for row in rows:
+        out[(row["prompt_id"], row["engine"])].append(row)
+    return out
+
+
+def _tally(rows: list[sqlite3.Row]) -> tuple[Counter[str], int]:
+    """Polarity counts for the sentences the judge could read, plus the discards.
+
+    `not_about_brand` is pulled out of the counts: it is not a sentiment, it is
+    the judge saying the term matched something else entirely.
+    """
+    counts: Counter[str] = Counter(
+        str(row["polarity"]) for row in rows if str(row["status"]) == "ok"
+    )
+    ignored = counts.pop(NOT_ABOUT, 0)
+    return counts, ignored
+
+
+def _verdict(counts: Counter[str], ignored: int) -> str:
+    """`positive`, `negative`, `mixed`, or why there is no verdict at all.
+
+    A tie is reported as "mixed" rather than resolved by an order of
+    preference, because picking a winner from two equal counts invents a
+    finding the sentences do not support.
+    """
+    judged = sum(counts.values())
+    if not judged:
+        return f"no verdict ({ignored} not about the brand)" if ignored else ""
+    top = max(counts.values())
+    leaders = sorted(polarity for polarity, n in counts.items() if n == top)
+    return leaders[0] if len(leaders) == 1 else "mixed"
+
+
+def _verdict_rate(counts: Counter[str], ignored: int) -> str:
+    """`3 positive, 1 neutral of 4 sentences` - pooled counts, never a mean.
+
+    Sentences pool exactly as answers do: four sentences across two answers is
+    one denominator of four, not the mean of two per-answer splits.
+    """
+    judged = sum(counts.values())
+    if not judged:
+        return f"0 of 0 sentences; {ignored} not about the brand" if ignored else "n/a"
+    parts = ", ".join(
+        f"{n} {polarity}" for polarity, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    )
+    text = f"{parts} of {judged} sentence(s)"
+    if ignored:
+        text += f"; {ignored} not about the brand"
+    return text
+
+
+def _attribute_text(rows: list[sqlite3.Row]) -> str:
+    """`pricing (3), support (1)` - what the sentences were actually about."""
+    tally: Counter[str] = Counter()
+    for row in rows:
+        if str(row["status"]) != "ok" or str(row["polarity"]) == NOT_ABOUT:
+            continue
+        for attribute in _loads(row["attributes"]):
+            if isinstance(attribute, str) and attribute.strip():
+                tally[attribute.strip()] += 1
+    return ", ".join(
+        f"{attribute} ({n})"
+        for attribute, n in sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))
+    )
+
+
+def _sentiment_snippets(rows: list[sqlite3.Row]) -> str:
+    """The judged sentences verbatim, each prefixed with its polarity.
+
+    Verbatim because a sentiment score nobody can check against the sentence
+    behind it is not evidence. Repeats are collapsed: the same sentence judged
+    on two platforms is one quote, not two.
+
+    Sentences the judge read as being about something else sort to the end.
+    They are kept, because an analyst has to be able to see what was discarded,
+    but they are not the evidence - and a URL fragment printed above the one
+    real sentence in a cell is how a reader concludes there is nothing to read.
+    """
+    seen: set[str] = set()
+    scored: list[str] = []
+    discarded: list[str] = []
+    for row in rows:
+        if str(row["status"]) != "ok":
+            continue
+        sentence = str(row["sentence"] or "").strip()
+        if not sentence or sentence in seen:
+            continue
+        seen.add(sentence)
+        polarity = str(row["polarity"])
+        target = discarded if polarity == NOT_ABOUT else scored
+        target.append(f"[{polarity}] {sentence}")
+    return "\n\n".join(scored + discarded)
+
+
+def _cited_vs_mentioned(cited: int, named: int, ok: int) -> str:
+    """How the brand actually appeared: as a source, in the prose, or both.
+
+    The distinction matters because the two are fixed by different work. Being
+    named but never cited is an authority problem; being cited but never named
+    means the answer used the client's page without crediting the brand.
+    """
+    if not ok:
+        return "no data"
+    if cited and named:
+        return "Cited and mentioned"
+    if cited:
+        return "Cited only (not named in prose)"
+    if named:
+        return "Mentioned only (not cited)"
+    return "Neither"
+
+
+def _by_capture(
+    rows: list[sqlite3.Row], captured: list[str], width: int
+) -> list[list[sqlite3.Row]]:
+    """Split judgements into one group per answer, in the sheet's run order.
+
+    Matched on the capture timestamp, truncated to seconds: the judge copies it
+    from the answer it read, but the two are written by different processes and
+    only agree to that precision.
+    """
+    groups: list[list[sqlite3.Row]] = [[] for _ in range(width)]
+    index = {stamp[:19]: i for i, stamp in enumerate(captured)}
+    for row in rows:
+        position = index.get(str(row["captured_at"] or "")[:19])
+        if position is not None and position < width:
+            groups[position].append(row)
+    return groups
+
+
+def _sentiment_cells(  # noqa: PLR0913 - one argument per column group
+    rows: list[sqlite3.Row],
+    options: WorkbookOptions,
+    *,
+    pooled: bool,
+    captured: list[str],
+    client_cited: int,
+    client_named: int,
+    ok: int,
+) -> list[Any]:
+    """The sentiment cells for one prompt x platform row, in column order."""
+    grouped: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        grouped[str(row["entity"]).strip().lower()].append(row)
+
+    client_rows = grouped.get(CLIENT_ENTITY, [])
+    counts, ignored = _tally(client_rows)
+    cells: list[Any] = [
+        _cited_vs_mentioned(client_cited, client_named, ok),
+        _verdict(counts, ignored),
+        _verdict_rate(counts, ignored),
+        _attribute_text(client_rows),
+    ]
+    if pooled:
+        cells.append(_sentiment_snippets(client_rows))
+    else:
+        cells.extend(_sentiment_snippets(group) for group in _by_capture(client_rows, captured, 2))
+
+    domains = dict(zip(options.competitor_names, options.competitor_domains, strict=False))
+    for name in options.competitor_names:
+        rival_rows = grouped.get(name.strip().lower(), [])
+        if not rival_rows:
+            domain = domains.get(name, "")
+            rival_rows = grouped.get(domain.strip().lower(), []) if domain else []
+        rival_counts, rival_ignored = _tally(rival_rows)
+        verdict = _verdict(rival_counts, rival_ignored)
+        rate = _verdict_rate(rival_counts, rival_ignored)
+        cells.append(f"{verdict} - {rate}" if verdict else rate if rival_ignored else "")
+        cells.append(_attribute_text(rival_rows))
+        cells.append(_sentiment_snippets(rival_rows))
+    return cells
+
+
 def _planned_samples(
     conn: sqlite3.Connection, lob: str, run_ids: list[str]
 ) -> dict[tuple[str, str], tuple[int, int]]:
@@ -639,6 +896,7 @@ def build_rows(
     run_labels: dict[str, str],
     *,
     pooled: bool,
+    judgements: dict[tuple[str, str], list[sqlite3.Row]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[list[Any]], list[dict[str, Any]]]:
     """Sheet rows, answer rows, and the per-pair facts behind both.
 
@@ -680,6 +938,7 @@ def build_rows(
         all_urls_domains: dict[str, int] = defaultdict(int)
         rival_cited_runs: dict[str, int] = defaultdict(int)
         rival_named_runs: dict[str, int] = defaultdict(int)
+        captured: list[str] = []
         claims: list[tuple[str, str]] = []
         first_brand = ""
         unresolved = 0
@@ -708,6 +967,7 @@ def build_rows(
             rivals_named.update(entities)
             body = str(sample["answer_text"] or sample["answer_excerpt"] or "")
             answers.append(body)
+            captured.append(str(sample["captured_at"] or ""))
             if not sample["web_triggered"]:
                 no_search += 1
 
@@ -821,11 +1081,23 @@ def build_rows(
             no_search=no_search,
             recovered=recovered,
         )
+        sentiment: list[Any] = []
+        if options.include_sentiment:
+            sentiment = _sentiment_cells(
+                (judgements or {}).get((pair.get("prompt_id", ""), pair["engine"]), []),
+                options,
+                pooled=pooled,
+                captured=captured,
+                client_cited=client_cited,
+                client_named=client_named,
+                ok=ok,
+            )
         rows.append(
             {
                 "cells": [
                     *head,
                     *middle,
+                    *sentiment,
                     _yes(len(media_hit), ok),
                     ", ".join(sorted(media_hit)),
                     "; ".join(notes),
@@ -1184,7 +1456,7 @@ def _write_sheet(
     """One sheet, with highlighting, frozen headers and a filter row."""
     sheet = workbook.create_sheet(title=title[:31])
     header_fill = PatternFill("solid", fgColor="1F4E79")
-    rich = {i for i, (name, _) in enumerate(columns) if name in RICH_HEADERS}
+    rich = {i for i, (name, _) in enumerate(columns) if _is_rich(name)}
     for column, (name, width) in enumerate(columns, start=1):
         cell = sheet.cell(row=1, column=column, value=name)
         cell.font = Font(bold=True, color="FFFFFF")
@@ -1313,6 +1585,55 @@ def _write_method_sheet(
             "Note means nothing was unusual.",
         ),
     ]
+    if options.include_sentiment:
+        lines.extend(
+            [
+                ("", ""),
+                ("Sentiment columns", ""),
+                (
+                    "What was judged",
+                    "Every sentence that named the brand was scored on its own by a language "
+                    "model against a fixed rubric, which travels with each row. The verdict "
+                    "column is the majority polarity of those sentences; the rate column shows "
+                    "the split behind it.",
+                ),
+                (
+                    "Sentences pool, exactly as answers do",
+                    "'2 positive, 1 negative of 3 sentence(s)' is a count across every answer "
+                    "in scope, not the mean of each answer's split. An even split reads "
+                    "'mixed' rather than resolving to one side, because two equal counts do "
+                    "not support a verdict either way.",
+                ),
+                (
+                    "'not about the brand' is not neutral",
+                    "A sentence counted there is one where the brand term matched text about "
+                    "something else - a rival called S3 matching a storage bucket, or Sun Life "
+                    "matching the life cycle of a star. It is held out of the polarity counts "
+                    "and shown beside them. A brand whose matches mostly land there has a "
+                    "detection fault, and no rate built on that term should be quoted until "
+                    "the term is narrowed.",
+                ),
+                (
+                    "The snippet is the evidence",
+                    "Each judged sentence is carried verbatim with its polarity in front of "
+                    "it. A score with no sentence behind it cannot be checked, and this is the "
+                    "file a client challenges. The same sentence seen on two platforms is "
+                    "quoted once.",
+                ),
+                (
+                    "Blank means unjudged",
+                    "An empty sentiment cell means no sentence was scored for that brand on "
+                    "that prompt, which is not the same as a neutral finding.",
+                ),
+                (
+                    "Competitors are per rival",
+                    "Each named competitor has its own sentiment, attributes and snippet "
+                    "columns, because which rival was spoken about decides whether anything is "
+                    "done about it. The executive PDF reports the client's sentiment only; "
+                    "these columns and that report differ on purpose.",
+                ),
+            ]
+        )
     if options.include_summary:
         lines.extend(
             [
@@ -1656,9 +1977,15 @@ def build_workbook(
     widest = max((len(p["samples"]) for p in pairs), default=0)
     pooled = widest > PAIRED_LIMIT
     _step(25, "Counting citations and mentions")
-    rows, answer_rows, facts = build_rows(pairs, options, labels, pooled=pooled)
+    judgements = load_judgements(conn, lob, run_ids) if options.include_sentiment else {}
+    rows, answer_rows, facts = build_rows(
+        pairs, options, labels, pooled=pooled, judgements=judgements
+    )
 
-    columns = BASE_COLUMNS + (POOLED_COLUMNS if pooled else PAIRED_COLUMNS) + TAIL_COLUMNS
+    columns = BASE_COLUMNS + (POOLED_COLUMNS if pooled else PAIRED_COLUMNS)
+    if options.include_sentiment:
+        columns += sentiment_columns(options, pooled=pooled)
+    columns += TAIL_COLUMNS
     workbook = Workbook()
     workbook.remove(workbook.active)
     brand_re = _pattern(options.brand_terms)

@@ -803,6 +803,7 @@ export function makeWorkbookRecord(id: string, body: WorkbookRequest): ReportRec
             title: body.title ?? null,
             include_summary: body.include_summary ?? true,
             include_gap_analysis: body.include_gap_analysis ?? true,
+            include_sentiment: body.include_sentiment ?? true,
             collapse_identical: body.collapse_identical ?? true,
             formats: body.formats ?? ["xlsx"],
             extra_media_domains: body.extra_media_domains ?? [],
