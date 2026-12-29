@@ -4,7 +4,7 @@
  */
 import type { ActionCard, TrackedPrompt } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
-import { ACTION_TYPE_LABEL } from "@/lib/actionTypes";
+import { ACTION_TYPE_LABEL, humanize } from "@/lib/actionTypes";
 import { table, type ExportBlock } from "./doc";
 
 const OUTCOME: Record<string, string> = {
@@ -13,14 +13,6 @@ const OUTCOME: Record<string, string> = {
     unchanged: "No change",
     regressed: "Regressed",
 };
-
-/** Server copy carries enum names (`CHATGPT_SEARCH`); a reader gets words. */
-function words(text: string): string {
-    let out = text;
-    for (const key of Object.keys(ENGINE_LABEL).sort((a, b) => b.length - a.length))
-        out = out.split(key).join(ENGINE_LABEL[key] ?? key);
-    return out.trim();
-}
 
 const state = (a: ActionCard) =>
     a.status === "done" ? `Done: ${(OUTCOME[a.outcome] ?? a.outcome).toLowerCase()}` : "Open";
@@ -36,8 +28,8 @@ export function actionBlocks(
             "Actions",
             actions,
             [
-                { title: "What to do", value: (a) => words(a.title) },
-                { title: "How", value: (a) => words(a.prescription) },
+                { title: "What to do", value: (a) => humanize(a.title, a.subtopic) },
+                { title: "How", value: (a) => humanize(a.prescription, a.subtopic) },
                 { title: "Type", value: (a) => ACTION_TYPE_LABEL[a.type] ?? a.type },
                 {
                     title: "Platform",
@@ -59,7 +51,7 @@ export function actionBlocks(
                     dataOnly: true,
                     value: (a) => (a.prompt_ids ?? []).map((id) => text.get(id) ?? id),
                 },
-                { title: "How it is measured", dataOnly: true, value: (a) => words(a.metric) },
+                { title: "How it is measured", dataOnly: true, value: (a) => humanize(a.metric) },
                 {
                     title: "Evidence: quotes",
                     dataOnly: true,
@@ -99,7 +91,7 @@ export function staffNoteBlocks(actions: ActionCard[]): ExportBlock[] {
             "Action owners and notes",
             noted,
             [
-                { title: "What to do", value: (a) => words(a.title) },
+                { title: "What to do", value: (a) => humanize(a.title, a.subtopic) },
                 { title: "Topic", value: (a) => a.subtopic.trim() },
                 { title: "Status", value: state },
                 { title: "Owner", value: (a) => a.owner },

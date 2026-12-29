@@ -20,6 +20,11 @@ export function asVerdict(v: string): HealthVerdict {
         : "invisible";
 }
 
+/** For a platform with no answers yet: nothing was looked at, so nothing is "invisible". */
+export function UnmeasuredTag() {
+    return <Tag style={{ marginInlineEnd: 0 }}>Not measured yet</Tag>;
+}
+
 export function VerdictTag({ verdict, losingTo }: { verdict: string; losingTo?: string | null }) {
     const s = STYLE[asVerdict(verdict)];
     return (

@@ -67,7 +67,7 @@ function VendorShareChart({ report }: { report: CostReport }) {
     return (
         <ChartCard<VendorShare>
             title="Spend by vendor"
-            basis={`${money4(total)} actual spend over ${num(report.calls)} calls.`}
+            basis={`${money4(report.total_actual_usd)} actual spend over ${num(report.calls)} calls.`}
             label="Actual spend split by vendor."
             empty="No call in this scope has cost anything yet."
             exportAs={{ shape: "donut", series: ["a"], rowColour: (r) => vendorColor(r.key) }}

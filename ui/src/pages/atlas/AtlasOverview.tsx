@@ -1,7 +1,11 @@
 import { Card, Col, Row, Space, Statistic, Tooltip, Typography } from "antd";
 import { pct, money, num } from "@/app/format";
-import { ENGINE_LABEL, ENGINE_SHORT } from "@/app/theme";
+import { ENGINE_COLOR, ENGINE_LABEL, ENGINE_SHORT } from "@/app/theme";
+import { useIsDark } from "@/app/ThemeProvider";
 import { DomainBars, TrendLine } from "@/components/charts/Charts";
+import { SectionHead } from "@/components/SectionHead";
+import { inkOn, seqColor } from "@/components/viz/palette";
+import { useWidth } from "@/components/viz/Frame";
 import { EngineDot } from "@/components/EngineTag";
 import {
     contentGaps,
@@ -84,11 +88,13 @@ export function AtlasOverview() {
 
     return (
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            <div style={{ textAlign: "right", marginBottom: -12 }}>
-                <ExportButton
-                    title="At a glance"
-                    blocks={() => [...kpiBlocks(scope), ...scoreboardBlocks(scope)]}
-                />
+            <div style={{ marginBottom: -8 }}>
+                <SectionHead title="At a glance">
+                    <ExportButton
+                        title="At a glance"
+                        blocks={() => [...kpiBlocks(scope), ...scoreboardBlocks(scope)]}
+                    />
+                </SectionHead>
             </div>
             <Row gutter={[12, 12]}>
                 <Col xs={24} md={8}>
@@ -101,7 +107,9 @@ export function AtlasOverview() {
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             {delta === null
                                 ? "no earlier run to compare"
-                                : `${delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} ${Math.abs(delta)} vs run of ${fmtDate(prevRun!.started_at)}`}
+                                : delta === 0
+                                  ? `unchanged since the run of ${fmtDate(prevRun!.started_at)}`
+                                  : `${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} vs run of ${fmtDate(prevRun!.started_at)}`}
                         </Typography.Text>
                     </Card>
                 </Col>
@@ -158,7 +166,10 @@ export function AtlasOverview() {
                             size="small"
                             hoverable
                             onClick={() => goView(`engines:${b.engine}`)}
-                            style={{ borderTop: `3px solid var(--pe-engine, #888)` }}
+                            style={{
+                                height: "100%",
+                                borderTop: `3px solid ${ENGINE_COLOR[b.engine] ?? "var(--ant-color-border)"}`,
+                            }}
                             styles={{ body: { padding: 12 } }}
                         >
                             <Space size={6}>
@@ -210,6 +221,7 @@ export function AtlasOverview() {
                 <Col xs={24} xl={14}>
                     <Card
                         size="small"
+                        style={{ height: "100%" }}
                         title="Citation rate by run"
                         extra={
                             <Space size={4}>
@@ -235,6 +247,7 @@ export function AtlasOverview() {
                 <Col xs={24} xl={10}>
                     <Card
                         size="small"
+                        style={{ height: "100%" }}
                         title="Citation rate by decision stage"
                         extra={
                             <Space size={4}>
@@ -319,7 +332,9 @@ export function AtlasOverview() {
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {num(sov.total)} answers in view.{" "}
-                    {gaps.length ? `${gaps.length} subtopics need a page.` : ""}{" "}
+                    {gaps.length
+                        ? `${gaps.length} subtopic${gaps.length === 1 ? " needs" : "s need"} a page.`
+                        : ""}{" "}
                     {citedAny[0] && (
                         <a onClick={() => openPrompt(citedAny[0]!.prompt_id)}>
                             Open the first cited prompt
@@ -340,6 +355,7 @@ function FragmentRow({
     cells: { engine: string; value: number | null; prompts: number }[];
     onClick: (engine: never) => void;
 }) {
+    const dark = useIsDark();
     return (
         <>
             <div
@@ -368,8 +384,11 @@ function FragmentRow({
                         background:
                             c.value === null
                                 ? "var(--ant-color-fill-tertiary)"
-                                : `rgba(31, 94, 255, ${0.12 + c.value * 0.75})`,
-                        color: c.value !== null && c.value > 0.5 ? "#fff" : "var(--ant-color-text)",
+                                : seqColor(c.value, dark),
+                        color:
+                            c.value === null
+                                ? "var(--ant-color-text)"
+                                : inkOn(seqColor(c.value, dark)),
                     }}
                 >
                     {c.value === null ? "·" : pct(c.value)}
@@ -380,33 +399,28 @@ function FragmentRow({
 }
 
 export function Sparkline({ values, engine }: { values: (number | null)[]; engine: string }) {
-    const pts = values.map((v, i) => ({ x: i, y: v ?? 0, has: v !== null }));
-    const w = 200;
+    const [ref, width] = useWidth<HTMLDivElement>(200);
     const h = 36;
-    const n = Math.max(1, pts.length - 1);
-    const path = pts
-        .map((p, i) => `${i === 0 ? "M" : "L"}${(p.x / n) * w},${h - 3 - p.y * (h - 6)}`)
+    const pad = 4;
+    const n = Math.max(1, values.length - 1);
+    const x = (i: number) => pad + (i / n) * (width - 2 * pad);
+    const y = (v: number) => h - pad - v * (h - 2 * pad);
+    // A run with no answer breaks the line; it is not a rate of zero.
+    const path = values
+        .map((v, i) =>
+            v === null ? "" : `${i === 0 || values[i - 1] === null ? "M" : "L"}${x(i)},${y(v)}`,
+        )
         .join(" ");
-    const last = pts[pts.length - 1];
-    const color =
-        {
-            GOOGLE_AI_OVERVIEW: "#2a78d6",
-            CHATGPT_SEARCH: "#eb6834",
-            PERPLEXITY: "#1baf7a",
-            GEMINI: "#7c6ce0",
-        }[engine] ?? "#888";
+    const last = values[values.length - 1];
+    const color = ENGINE_COLOR[engine] ?? "#888";
     return (
-        <svg
-            viewBox={`0 0 ${w} ${h}`}
-            style={{ width: "100%", height: 36, marginTop: 8 }}
-            aria-hidden
-        >
-            {pts.length > 1 && (
+        <div ref={ref} style={{ marginTop: 8 }} aria-hidden>
+            <svg width={width} height={h} style={{ display: "block" }}>
                 <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
-            )}
-            {last && (
-                <circle cx={(last.x / n) * w} cy={h - 3 - last.y * (h - 6)} r={3.5} fill={color} />
-            )}
-        </svg>
+                {last !== null && last !== undefined && (
+                    <circle cx={x(values.length - 1)} cy={y(last)} r={3.5} fill={color} />
+                )}
+            </svg>
+        </div>
     );
 }

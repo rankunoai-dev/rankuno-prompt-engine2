@@ -2,6 +2,7 @@
 import type { ActionCard, InsightChange, Insights, Project } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
 import { hostOf } from "@/app/format";
+import { actionTitle, humanize } from "@/lib/actionTypes";
 import { pagesForEngine } from "@/lib/pages";
 import { link, prose, rate, table, type ExportBlock } from "./doc";
 
@@ -43,7 +44,9 @@ export function healthBlocks(insights: Insights, project: Project): ExportBlock[
                 {
                     title: "Verdict",
                     value: (h) =>
-                        `${VERDICT[h.verdict] ?? h.verdict}${h.losing_to ? ` to ${h.losing_to}` : ""}`,
+                        h.samples
+                            ? `${VERDICT[h.verdict] ?? h.verdict}${h.losing_to ? ` to ${h.losing_to}` : ""}`
+                            : "Not measured",
                 },
                 {
                     title: "Cited",
@@ -210,8 +213,8 @@ export function topActionBlocks(actions: ActionCard[], open: number): ExportBloc
             "Top actions",
             actions,
             [
-                { title: "What to do", value: (a) => a.title },
-                { title: "How", value: (a) => a.prescription },
+                { title: "What to do", value: (a) => actionTitle(a) },
+                { title: "How", value: (a) => humanize(a.prescription, a.subtopic) },
                 {
                     title: "Platform",
                     value: (a) => (a.engine ? platform(a.engine) : "Every platform"),

@@ -17,9 +17,10 @@ import { Link } from "react-router-dom";
 import type { ActionCard } from "@/api/endpoints";
 import { useInsights, usePrompts, useUpdateAction } from "@/api/queries";
 import { fmtDateTime, hostOf, pct } from "@/app/format";
-import { ENGINE_COLOR, ENGINE_LABEL, ENGINE_SHORT } from "@/app/theme";
+import { ENGINE_COLOR, ENGINE_SHORT } from "@/app/theme";
 import { EngineTag } from "./EngineTag";
 import { ExactPages, fromInventory } from "./ExactPages";
+import { humanize } from "@/lib/actionTypes";
 import { pagesForAction } from "@/lib/pages";
 
 const OUTCOME: Record<string, { color: string; label: string }> = {
@@ -31,15 +32,6 @@ const OUTCOME: Record<string, { color: string; label: string }> = {
 
 /** Prompts listed on the card before the "show more" toggle. */
 const MAX_PROMPTS = 3;
-
-const ENGINE_KEYS = Object.keys(ENGINE_LABEL).sort((a, b) => b.length - a.length);
-
-/** Server copy carries enum names (`CHATGPT_SEARCH`) and untrimmed subtopics. */
-function humanize(text: string, subtopic: string): string {
-    let out = subtopic ? text.split(subtopic).join(subtopic.trim()) : text;
-    for (const key of ENGINE_KEYS) out = out.split(key).join(ENGINE_LABEL[key] ?? key);
-    return out;
-}
 
 function impactLevel(score: number, max: number): "high" | "medium" | "low" {
     const ratio = max > 0 ? score / max : 0;
@@ -210,7 +202,10 @@ export function ActionCardView({ action, projectId, defaultOpen = false, impactM
                     onClick={() => setEditing((v) => !v)}
                 >
                     {action.owner || action.note ? (
-                        <span className="pe-ellipsis pe-action-assignee">
+                        <span
+                            className="pe-ellipsis pe-action-assignee"
+                            title={`${action.owner ?? "Unassigned"}${action.note ? ` · ${action.note}` : ""}`}
+                        >
                             {action.owner ?? "Unassigned"}
                             {action.note ? ` · ${action.note}` : ""}
                         </span>

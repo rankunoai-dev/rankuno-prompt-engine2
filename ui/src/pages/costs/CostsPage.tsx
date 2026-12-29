@@ -25,6 +25,7 @@ import type { CostRecommendation, RunCost, VendorCost } from "@/api/endpoints";
 import { useCosts, useProjects } from "@/api/queries";
 import { money, num } from "@/app/format";
 import { ExportButton, ExportPage } from "@/components/export";
+import { SectionHead } from "@/components/SectionHead";
 import { costFigures, priceBlocks, runCostBlocks, vendorBlocks } from "@/lib/exports/costs";
 import { CostCharts } from "./CostCharts";
 
@@ -129,25 +130,27 @@ export function CostsPage() {
                 )}
                 {report && report.calls > 0 && (
                     <>
-                        <div style={{ textAlign: "right", marginBottom: -12 }}>
-                            <ExportButton title="Totals" blocks={() => costFigures(report)} />
+                        <div style={{ marginBottom: -8 }}>
+                            <SectionHead title="Totals">
+                                <ExportButton title="Totals" blocks={() => costFigures(report)} />
+                            </SectionHead>
                         </div>
                         <Row gutter={[12, 12]}>
-                            <Col xs={12} md={6}>
-                                <Card size="small">
+                            <Col xs={24} sm={8}>
+                                <Card size="small" style={{ height: "100%" }}>
                                     <Statistic title="Vendor calls" value={report.calls} />
                                 </Card>
                             </Col>
-                            <Col xs={12} md={6}>
-                                <Card size="small">
+                            <Col xs={24} sm={8}>
+                                <Card size="small" style={{ height: "100%" }}>
                                     <Statistic
                                         title="Estimated (ledger reservation)"
                                         value={money4(report.total_estimated_usd)}
                                     />
                                 </Card>
                             </Col>
-                            <Col xs={12} md={6}>
-                                <Card size="small">
+                            <Col xs={24} sm={8}>
+                                <Card size="small" style={{ height: "100%" }}>
                                     <Tooltip title="Vendor-reported where available, else modelled from list prices, else the estimate">
                                         <Statistic
                                             title="Actual"
@@ -156,12 +159,20 @@ export function CostsPage() {
                                     </Tooltip>
                                 </Card>
                             </Col>
-                            <Col xs={12} md={6}>
+                            <Col span={24}>
                                 <Card size="small">
-                                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                        By source
+                                    <Typography.Text type="secondary">
+                                        Calls by source
                                     </Typography.Text>
-                                    <div>
+                                    <div
+                                        style={{
+                                            display: "grid",
+                                            gridTemplateColumns:
+                                                "repeat(auto-fill, minmax(170px, 1fr))",
+                                            gap: "4px 32px",
+                                            marginTop: 6,
+                                        }}
+                                    >
                                         {Object.entries(report.by_source).map(([k, v]) => (
                                             <div
                                                 key={k}
@@ -172,7 +183,7 @@ export function CostsPage() {
                                                 }}
                                             >
                                                 <span>{k}</span>
-                                                <b className="pe-num">{v}</b>
+                                                <b className="pe-num">{num(v)}</b>
                                             </div>
                                         ))}
                                     </div>
@@ -200,8 +211,13 @@ export function CostsPage() {
                                 scroll={{ x: 1100 }}
                                 columns={[
                                     { title: "Vendor", dataIndex: "vendor" },
-                                    { title: "Calls", dataIndex: "calls", align: "right" },
-                                    { title: "OK", dataIndex: "ok", align: "right" },
+                                    {
+                                        title: "Calls",
+                                        dataIndex: "calls",
+                                        align: "right",
+                                        render: num,
+                                    },
+                                    { title: "OK", dataIndex: "ok", align: "right", render: num },
                                     {
                                         title: "Errors",
                                         align: "right",
@@ -224,8 +240,14 @@ export function CostsPage() {
                                         title: "Searches",
                                         dataIndex: "search_calls",
                                         align: "right",
+                                        render: num,
                                     },
-                                    { title: "Units", dataIndex: "units", align: "right" },
+                                    {
+                                        title: "Units",
+                                        dataIndex: "units",
+                                        align: "right",
+                                        render: num,
+                                    },
                                     {
                                         title: "Estimated",
                                         align: "right",
@@ -251,7 +273,7 @@ export function CostsPage() {
                                         title: "p50 / p95 latency",
                                         align: "right",
                                         render: (_, v) =>
-                                            `${Math.round(v.latency_p50_ms)} / ${Math.round(v.latency_p95_ms)} ms`,
+                                            `${num(Math.round(v.latency_p50_ms))} / ${num(Math.round(v.latency_p95_ms))} ms`,
                                     },
                                 ]}
                             />
@@ -291,6 +313,7 @@ export function CostsPage() {
                                     rowKey="setting"
                                     pagination={false}
                                     dataSource={report.recommendations}
+                                    scroll={{ x: 1050 }}
                                     columns={[
                                         {
                                             title: "Setting",
@@ -316,7 +339,7 @@ export function CostsPage() {
                                         {
                                             title: "Based on",
                                             render: (_, c) =>
-                                                `${c.basis_calls} ok calls · ${c.basis}`,
+                                                `${num(c.basis_calls)} ok calls · ${c.basis}`,
                                         },
                                     ]}
                                 />
@@ -355,6 +378,7 @@ export function CostsPage() {
                                     rowKey="run_id"
                                     pagination={{ pageSize: 10, hideOnSinglePage: true }}
                                     dataSource={report.runs}
+                                    scroll={{ x: 720 }}
                                     columns={[
                                         {
                                             title: "Run",

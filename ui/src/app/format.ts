@@ -71,6 +71,15 @@ export function intervalToMs(interval: string): number | null {
     return n * ({ h: 3_600_000, d: 86_400_000, w: 7 * 86_400_000 }[m[2] as "h" | "d" | "w"] ?? 0);
 }
 
+/** An interval as words that follow "runs": "daily", "every 2 days". */
+export function intervalText(interval: string): string {
+    const v = interval.trim().toLowerCase();
+    const m = v.match(/^(\d+)([hdw])$/);
+    if (!m) return v;
+    const unit = { h: "hour", d: "day", w: "week" }[m[2] as "h" | "d" | "w"];
+    return m[1] === "1" ? `every ${unit}` : `every ${m[1]} ${unit}s`;
+}
+
 export const isPresetInterval = (value: string, presets: { value: string }[]): boolean =>
     presets.some((p) => p.value === value);
 

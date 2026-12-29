@@ -13,10 +13,11 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import type { Project } from "@/api/endpoints";
 import { useInsights, usePositions, useResults } from "@/api/queries";
-import { relative } from "@/app/format";
+import { intervalText, relative } from "@/app/format";
 import { EngineTag } from "@/components/EngineTag";
-import { VerdictTag } from "@/components/VerdictTag";
+import { UnmeasuredTag, VerdictTag } from "@/components/VerdictTag";
 import { MiniBars, engineColor, engineName, orderEngines } from "@/components/viz";
+import { actionTitle } from "@/lib/actionTypes";
 import { summariseDue } from "@/lib/due";
 
 interface Props {
@@ -35,12 +36,13 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
     const runsSince = positions?.runs_since_last ?? 0;
     const window = project.consolidation_runs;
     const topAction = insights?.actions.find((a) => a.status === "open");
-    const health = insights?.health ?? [];
+    // A platform with no answers was not measured, so it has no verdict to count.
+    const health = (insights?.health ?? []).filter((h) => h.samples > 0);
     const winning = health.filter((h) => h.verdict === "winning").length;
     const losing = health.filter((h) => h.verdict === "losing");
     // One small column per platform that has answers; no answers, no column.
-    const measured = orderEngines(health.filter((h) => h.samples > 0).map((h) => h.engine)).map(
-        (e) => health.find((h) => h.engine === e)!,
+    const measured = orderEngines(health.map((h) => h.engine)).map((e) =>
+        health.find((h) => h.engine === e)!,
     );
     const overall = !health.length
         ? null
@@ -124,15 +126,15 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
             </div>
 
             <div>
-                {project.engines.map((e) => (
+                {orderEngines(project.engines).map((e) => (
                     <EngineTag key={e} engine={e} short />
                 ))}
             </div>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: 13 }}>
                 <span>
-                    <Typography.Text type="secondary">Every </Typography.Text>
-                    {project.interval}
+                    <Typography.Text type="secondary">Runs </Typography.Text>
+                    {intervalText(project.interval)}
                 </span>
                 <Tooltip
                     title={
@@ -143,13 +145,15 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
                 >
                     <span>
                         <Typography.Text type="secondary">Next crawl </Typography.Text>
-                        {!results
-                            ? "…"
-                            : due.dueNow
-                              ? `due now (${due.promptsDue} prompts)`
-                              : due.nextDueAt
-                                ? relative(due.nextDueAt.toISOString())
-                                : "no prompts"}
+                        {!project.enabled
+                            ? "paused"
+                            : !results
+                              ? "…"
+                              : due.dueNow
+                                ? `due now (${due.promptsDue} prompt${due.promptsDue === 1 ? "" : "s"})`
+                                : due.nextDueAt
+                                  ? relative(due.nextDueAt.toISOString())
+                                  : "no prompts"}
                     </span>
                 </Tooltip>
                 <Tooltip
@@ -192,7 +196,9 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
                         </Typography.Text>
                     </Space>
                 ) : (
-                    <Typography.Text type="secondary">No consolidation yet</Typography.Text>
+                    <div>
+                        <UnmeasuredTag />
+                    </div>
                 )}
                 {topAction && (
                     <Link
@@ -201,7 +207,9 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
                         style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: 13 }}
                     >
                         <StarFilled className="pe-star-on" style={{ marginTop: 3 }} />
-                        <span className="pe-ellipsis">{topAction.title}</span>
+                        <span className="pe-ellipsis" title={actionTitle(topAction)}>
+                            {actionTitle(topAction)}
+                        </span>
                     </Link>
                 )}
             </div>

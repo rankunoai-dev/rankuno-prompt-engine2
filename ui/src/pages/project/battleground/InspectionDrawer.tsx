@@ -132,7 +132,7 @@ export function InspectionDrawer({
             open={open}
             onClose={onClose}
             width={720}
-            destroyOnClose
+            destroyOnHidden
             extra={
                 result &&
                 engine && (

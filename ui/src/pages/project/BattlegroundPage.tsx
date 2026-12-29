@@ -282,6 +282,9 @@ export function BattlegroundPage() {
                                         aria-label={`${g.subtopic} matrix`}
                                         style={{
                                             width: "100%",
+                                            // Fixed, so the platforms line up from one topic to the next.
+                                            tableLayout: "fixed",
+                                            minWidth: 280 + engines.length * 140,
                                             borderCollapse: "separate",
                                             borderSpacing: "0 4px",
                                         }}
@@ -295,7 +298,7 @@ export function BattlegroundPage() {
                                                         fontSize: 12,
                                                         color: "var(--ant-color-text-tertiary)",
                                                         padding: "0 8px",
-                                                        minWidth: 280,
+                                                        width: engines.length > 4 ? "32%" : "42%",
                                                     }}
                                                 >
                                                     Prompt
@@ -327,7 +330,6 @@ export function BattlegroundPage() {
                                                             style={{
                                                                 padding: "0 8px",
                                                                 fontSize: 13,
-                                                                maxWidth: 420,
                                                             }}
                                                         >
                                                             {row.result.prompt.important && (

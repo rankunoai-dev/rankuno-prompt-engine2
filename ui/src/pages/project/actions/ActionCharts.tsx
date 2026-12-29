@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { Col, Row } from "antd";
 import type { ActionCard } from "@/api/endpoints";
 import { num, pct } from "@/app/format";
-import { ACTION_TYPE_LABEL } from "@/lib/actionTypes";
+import { ACTION_TYPE_LABEL, actionTitle } from "@/lib/actionTypes";
 import { ChartCard, Donut, ROLE, RankedBars, STATUS, Treemap, engineShort } from "@/components/viz";
 import {
     actionStates,
@@ -76,7 +76,7 @@ function TopActions({ actions, onOpen }: { actions: ActionCard[]; onOpen: (id: s
                 rowKey: (a) => a.id,
                 rows,
                 columns: [
-                    { title: "Action", key: "t", render: (a) => a.title },
+                    { title: "Action", key: "t", render: (a) => actionTitle(a) },
                     { title: "Type", key: "y", render: (a) => typeLabel(a.type) },
                     {
                         title: "Platform",
@@ -99,11 +99,11 @@ function TopActions({ actions, onOpen }: { actions: ActionCard[]; onOpen: (id: s
                 rows={rows.map((a) => ({
                     key: a.id,
                     label: (
-                        <span className="pe-viz-text" title={a.title}>
-                            {clip(a.title)}
+                        <span className="pe-viz-text" title={actionTitle(a)}>
+                            {clip(actionTitle(a))}
                         </span>
                     ),
-                    labelText: a.title,
+                    labelText: actionTitle(a),
                     value: a.impact_score,
                     color: ROLE.client,
                     detail: `${typeLabel(a.type)}${a.engine ? ` · ${engineShort(a.engine)}` : ""}`,

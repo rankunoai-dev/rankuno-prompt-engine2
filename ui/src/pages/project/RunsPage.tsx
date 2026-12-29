@@ -141,12 +141,22 @@ export function RunsPage() {
                         <Stat
                             label="Next scheduled crawl"
                             value={
-                                due.nextDueAt ? relative(due.nextDueAt.toISOString()) : "none due"
+                                !project.enabled
+                                    ? "paused"
+                                    : due.dueNow
+                                      ? "due now"
+                                      : due.nextDueAt
+                                        ? relative(due.nextDueAt.toISOString())
+                                        : "none due"
                             }
                             hint={
-                                due.nextDueAt
-                                    ? fmtDateTime(due.nextDueAt.toISOString())
-                                    : "all checks are up to date"
+                                !project.enabled
+                                    ? "The schedule is switched off for this project"
+                                    : due.dueNow
+                                      ? `${due.dueNow} checks are waiting for a run`
+                                      : due.nextDueAt
+                                        ? fmtDateTime(due.nextDueAt.toISOString())
+                                        : "all checks are up to date"
                             }
                         />
                         {activeJob && <Tag color="processing">{activeJob.state}</Tag>}
@@ -171,6 +181,7 @@ export function RunsPage() {
                         rowKey="id"
                         pagination={false}
                         dataSource={jobs ?? []}
+                        scroll={{ x: 900 }}
                         locale={{ emptyText: "No runs queued in this server session." }}
                         columns={[
                             {
@@ -276,6 +287,7 @@ export function RunsPage() {
                         rowKey="id"
                         pagination={false}
                         dataSource={crawls ?? []}
+                        scroll={{ x: 820 }}
                         locale={{ emptyText: "No crawl recorded yet." }}
                         columns={[
                             { title: "Started", render: (_, c) => fmtDateTime(c.started_at) },
@@ -325,6 +337,7 @@ export function RunsPage() {
                         rowKey="run_id"
                         pagination={{ pageSize: 10, hideOnSinglePage: true }}
                         dataSource={runs ?? []}
+                        scroll={{ x: 820 }}
                         locale={{
                             emptyText: "No completed pipeline run for this line of business yet.",
                         }}

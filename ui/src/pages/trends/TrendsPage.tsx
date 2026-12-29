@@ -25,6 +25,16 @@ import { TrendCharts } from "./TrendCharts";
 type Basis = "run" | "consolidated";
 type MetricChoice = TrendMetric | "both";
 
+/** One figure when every point rests on the same count, else each point's own. */
+function basisText(basis: Record<string, number>, unit: string): string {
+    const counts = Object.values(basis);
+    return counts.length > 1 && new Set(counts).size === 1
+        ? `${counts[0]} ${unit} at every one of the ${counts.length} points`
+        : Object.entries(basis)
+              .map(([label, n]) => `${label}: ${n} ${unit}`)
+              .join(" · ");
+}
+
 export function TrendsPage() {
     const [params, setParams] = useSearchParams();
     const { data: projects, isLoading: projectsLoading } = useProjects();
@@ -285,12 +295,10 @@ export function TrendsPage() {
                                 <Col span={24}>
                                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                                         Basis per point:{" "}
-                                        {Object.entries(series.basis)
-                                            .map(
-                                                ([label, n]) =>
-                                                    `${label}: ${n} ${basis === "run" ? "checks" : "samples"}`,
-                                            )
-                                            .join(" · ")}
+                                        {basisText(
+                                            series.basis,
+                                            basis === "run" ? "checks" : "samples",
+                                        )}
                                     </Typography.Text>
                                 </Col>
                                 {charts && (

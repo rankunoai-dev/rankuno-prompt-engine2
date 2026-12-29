@@ -26,8 +26,10 @@ import { ENGINE_LABEL } from "@/app/theme";
 import { ExportButton, ExportPage } from "@/components/export";
 import { ActionCardView } from "@/components/ActionCardView";
 import { EngineDot } from "@/components/EngineTag";
-import { VerdictTag } from "@/components/VerdictTag";
+import { UnmeasuredTag, VerdictTag } from "@/components/VerdictTag";
 import { ExactPages, fromInventory } from "@/components/ExactPages";
+import { SectionHead } from "@/components/SectionHead";
+import { orderEngines } from "@/components/viz";
 import { SentimentStrip } from "@/components/SentimentStrip";
 import {
     CHANGE_LABEL,
@@ -53,6 +55,9 @@ export function OverviewPage() {
     const open = insights.actions.filter((a) => a.status === "open");
     const top = open.slice(0, 3);
     const basis = insights.basis;
+    const health = orderEngines(insights.health.map((h) => h.engine)).map((e) =>
+        insights.health.find((h) => h.engine === e)!,
+    );
 
     const still = positions?.history.length
         ? "Nothing moved between the last two consolidations."
@@ -86,14 +91,14 @@ export function OverviewPage() {
                 )}
 
                 <section aria-label="Health">
-                    <div style={{ textAlign: "right" }}>
+                    <SectionHead title="Where you stand, by platform">
                         <ExportButton
                             title="Where you stand, by platform"
                             blocks={() => healthBlocks(insights, project)}
                         />
-                    </div>
+                    </SectionHead>
                     <Row gutter={[12, 12]}>
-                        {insights.health.map((h) => (
+                        {health.map((h) => (
                             <Col key={h.engine} xs={24} sm={12} xl={6}>
                                 <HealthTile
                                     h={h}
@@ -119,6 +124,7 @@ export function OverviewPage() {
                         <Card
                             title="What changed"
                             size="small"
+                            style={{ height: "100%" }}
                             extra={
                                 <ExportButton
                                     title="What changed"
@@ -141,6 +147,7 @@ export function OverviewPage() {
                         <Card
                             title={`Top actions${open.length ? ` (${Math.min(3, open.length)} of ${open.length})` : ""}`}
                             size="small"
+                            style={{ height: "100%" }}
                             extra={
                                 <Space size={4}>
                                     {open.length > 3 && (
@@ -158,7 +165,7 @@ export function OverviewPage() {
                             }
                         >
                             {top.length ? (
-                                <Space direction="vertical" size={16} style={{ width: "100%" }}>
+                                <div className="pe-actions-list">
                                     <AnimatePresence initial={false}>
                                         {top.map((a) => (
                                             <ActionCardView
@@ -171,7 +178,7 @@ export function OverviewPage() {
                                             />
                                         ))}
                                     </AnimatePresence>
-                                </Space>
+                                </div>
                             ) : (
                                 <Typography.Text type="secondary">
                                     No open action. Cards appear once a crawl finds a mention
@@ -198,6 +205,8 @@ function HealthTile({
 }) {
     const pages = pagesForEngine(insights, h.engine, competitors);
     const delta = h.delta_cited_rate;
+    // No answers is not a rate of zero (ADR 0036).
+    const measured = h.samples > 0;
     return (
         <Tooltip
             title={`${h.samples} samples over ${h.crawls} crawl${h.crawls === 1 ? "" : "s"} · ${h.prompts} prompts · volatility ${pct(h.volatility)}`}
@@ -210,16 +219,20 @@ function HealthTile({
                             {ENGINE_LABEL[h.engine] ?? h.engine}
                         </Typography.Text>
                     </Space>
-                    <VerdictTag verdict={h.verdict} losingTo={h.losing_to} />
-                    <Space size={16} wrap className="pe-num">
+                    {measured ? (
+                        <VerdictTag verdict={h.verdict} losingTo={h.losing_to} />
+                    ) : (
+                        <UnmeasuredTag />
+                    )}
+                    <Space size={16} wrap align="start" className="pe-num">
                         <Stat
                             label="cited"
-                            value={pct(h.cited_rate)}
+                            value={measured ? pct(h.cited_rate) : "—"}
                             band={pctRange(h.cited_rate_low, h.cited_rate_high)}
                         />
                         <Stat
                             label="mentioned"
-                            value={pct(h.mention_rate)}
+                            value={measured ? pct(h.mention_rate) : "—"}
                             band={pctRange(h.mention_rate_low, h.mention_rate_high)}
                         />
                         <Stat label="best rank" value={h.best_rank ? `#${h.best_rank}` : "—"} />

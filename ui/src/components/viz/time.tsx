@@ -30,7 +30,9 @@ function labelIndexes(count: number, plotWidth: number, labelWidth = 56): number
     const picks: number[] = [];
     for (let i = 0; i < count; i += step) picks.push(i);
     if (picks[picks.length - 1] !== count - 1) {
-        if (count - 1 - picks[picks.length - 1]! < step / 2) picks.pop();
+        // The last label always prints, so the one before it gives way when close.
+        const gap = ((count - 1 - picks[picks.length - 1]!) * plotWidth) / (count - 1);
+        if (gap < labelWidth) picks.pop();
         picks.push(count - 1);
     }
     return picks;

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button, InputNumber, Popover, Space, Typography } from "antd";
 import { EditOutlined } from "@ant-design/icons";
 import type { Engine, Project, TrackedPrompt, TrackedPromptUpdate } from "@/api/endpoints";
+import { intervalText } from "@/app/format";
 import { EngineCheckboxes } from "@/components/EngineCheckboxes";
 import { EngineDot } from "@/components/EngineTag";
 import { IntervalPicker } from "@/components/IntervalPicker";
@@ -34,7 +35,9 @@ export function OverridesEditor({ project, prompt, onSave }: Props) {
         <Space size={6} wrap>
             <span style={{ fontSize: 12 }}>
                 <Typography.Text type={prompt.interval ? undefined : "secondary"}>
-                    {prompt.interval ? `every ${prompt.interval}` : `inherits ${project.interval}`}
+                    {prompt.interval
+                        ? intervalText(prompt.interval)
+                        : `inherits ${project.interval}`}
                 </Typography.Text>
             </span>
             <span style={{ display: "inline-flex", gap: 3 }} title={platforms.join(", ")}>

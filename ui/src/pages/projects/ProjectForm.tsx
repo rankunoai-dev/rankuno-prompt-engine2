@@ -286,7 +286,7 @@ export function ProjectForm({ open, project, onClose, onSaved }: Props) {
             mode="tags"
             tokenSeparators={[",", "\n"]}
             placeholder={placeholder}
-            dropdownStyle={{ display: "none" }}
+            styles={{ popup: { root: { display: "none" } } }}
             suffixIcon={null}
         />
     );
@@ -297,7 +297,7 @@ export function ProjectForm({ open, project, onClose, onSaved }: Props) {
             open={open}
             onClose={onClose}
             width={640}
-            destroyOnClose
+            destroyOnHidden
             extra={
                 <Space>
                     <Button onClick={onClose}>Cancel</Button>
