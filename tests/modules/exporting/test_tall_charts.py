@@ -1,0 +1,92 @@
+"""Drawings with more rows than a page holds. A real ledger once broke the PDF."""
+
+from __future__ import annotations
+
+import io
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import pytest
+from openpyxl import load_workbook
+from pypdf import PdfReader
+
+from src.core.branding import Brand
+from src.modules.exporting.layout import Dress, chart_data, drawing_note
+from src.modules.exporting.render import render
+from src.modules.exporting.schemas import ChartBlock, ExportDocument, FileFormat
+
+DRESS = Dress(brand=Brand(), client="Acme", logo=None, made_at=datetime(2026, 12, 29, tzinfo=UTC))
+
+
+def _chart(shape: str, series: int, rows: int, *, dated: bool = False) -> dict[str, Any]:
+    first = date(2026, 9, 1)
+    names = [str(first + timedelta(days=i)) if dated else f"Site {i}" for i in range(rows)]
+    return {
+        "type": "chart",
+        "shape": shape,
+        "limit": 60,
+        "table": {
+            "type": "table",
+            "title": "Tall",
+            "columns": [
+                {"title": "Name", "kind": "date" if dated else "text"},
+                *({"title": f"S{i}", "kind": "number"} for i in range(series)),
+            ],
+            # Every third row has a figure.
+            "rows": [[n, *([0 if i % 3 else i + 3] * series)] for i, n in enumerate(names)],
+        },
+        "series": [{"column": i + 1} for i in range(series)],
+    }
+
+
+def _document(block: dict[str, Any]) -> ExportDocument:
+    return ExportDocument.model_validate({"title": "Costs", "blocks": [block]})
+
+
+@pytest.mark.parametrize("shape", ["bars", "stacked", "donut", "line"])
+@pytest.mark.parametrize("series", [1, 12])
+def test_the_most_a_chart_may_hold_still_makes_a_pdf(shape: str, series: int) -> None:
+    block = _chart(shape, series if shape != "donut" else 1, 60)
+    pdf = PdfReader(io.BytesIO(render(_document(block), FileFormat.PDF, DRESS)))
+    text = " ".join(page.extract_text() for page in pdf.pages)
+    assert "Site 59" in text  # the table still has every row
+
+
+def test_bars_cut_to_a_page_say_so() -> None:
+    pdf = PdfReader(io.BytesIO(render(_document(_chart("bars", 1, 60)), FileFormat.PDF, DRESS)))
+    assert "The drawing shows the first" in " ".join(p.extract_text() for p in pdf.pages)
+
+
+def test_days_with_nothing_are_not_drawn_and_the_newest_stay() -> None:
+    data = chart_data(ChartBlock.model_validate(_chart("stacked", 1, 300, dated=True)))
+    assert data is not None
+    assert len(data.categories) == 60
+    assert all(data.plots[0].values)
+    assert data.categories[-1] == "25 Jun 2027"
+    assert drawing_note(data) == "The drawing shows the newest 60 days that have a figure."
+
+
+def test_a_spreadsheet_chart_reads_every_day() -> None:
+    made = render(_document(_chart("stacked", 2, 100, dated=True)), FileFormat.XLSX, DRESS)
+    drawn = load_workbook(io.BytesIO(made))["Tall"]._charts[0]
+    assert drawn.barDir == "col"
+    cells = drawn.series[0].val.numRef.f.replace("$", "").split(":")
+    assert (
+        int(cells[1].lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ")) - int(cells[0].split("!")[1][1:]) == 99
+    )
+
+
+def test_quiet_days_are_counted_not_printed_but_unmeasured_days_stay() -> None:
+    block = _chart("stacked", 1, 9, dated=True)["table"]
+    block["rows"][1][1] = None
+    text = " ".join(
+        page.extract_text()
+        for page in PdfReader(io.BytesIO(render(_document(block), FileFormat.PDF, DRESS))).pages
+    )
+    assert "5 days with nothing but zeros not printed." in text.replace("\n", " ")
+    assert "2 Sep 2026" in text
+    assert "3 Sep 2026" not in text
+    book = load_workbook(io.BytesIO(render(_document(block), FileFormat.XLSX, DRESS)))
+    assert (
+        sum(isinstance(row[0], datetime) for row in book["Tall"].iter_rows(values_only=True)) == 9
+    )

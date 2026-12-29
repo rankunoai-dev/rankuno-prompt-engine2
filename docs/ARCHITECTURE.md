@@ -506,6 +506,29 @@ The kit's colours are CSS variables scoped to the class `pe-viz`, which
 The three older Atlas charts (`ui/src/components/charts/`) are still
 `@ant-design/plots` canvases.
 
+### Downloads from any page (ADR 0038) — `src/modules/exporting/`
+
+```
+page ─▶ ExportPage (title, filters, caveats)
+     ─▶ ExportButton / ChartCard, one per part ─▶ blocks from ui/src/lib/exports/
+     ─▶ POST /api/export?format=pdf|docx|xlsx|csv ─▶ exporting.render ─▶ file bytes, nothing stored
+```
+
+The screen says what the figures are; the server says how each format shows
+them. One `ExportDocument` holds headings, prose, figures, tables and charts. A
+chart names columns of the table it carries, so a drawing cannot disagree with
+the numbers under it.
+
+| Piece | Role |
+| :-- | :-- |
+| `exporting.schemas` | The document and its limits. A row of the wrong length, or a chart of a text column, is refused |
+| `exporting.layout` | What both page formats decide alike: columns kept off the page, page orientation, what a drawing holds and what it says it left out |
+| `exporting.pdf`, `word` | A branded page. Word charts are Word's own, not pictures |
+| `exporting.sheet`, `csv_file`, `flat` | Every row and column, as numbers and dates. A rate becomes share, count, base and range columns |
+| `control_plane.export_routes` | Takes a project id and looks its brand up; a file marked internal never carries a client's brand |
+| `ui/src/components/export/` | The buttons. "Download page" holds what the page's own buttons hold, in reading order |
+| `ui/src/lib/exports/fromViz.ts` | A chart card's table view as typed columns, so a card is described once |
+
 ### Prompt file import (ADR 0031) — `src/modules/control_plane/prompt_files.py`
 
 `extract_prompts(filename, data)` reduces `.xlsx`, `.xlsm`, `.docx`, `.csv`,

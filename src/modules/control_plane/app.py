@@ -26,6 +26,7 @@ from src.integrations.schemas import Engine
 from src.integrations.usage import get_usage_ledger
 from src.modules.control_plane.auth import BasicAuthMiddleware
 from src.modules.control_plane.crawler_routes import register_crawler_routes
+from src.modules.control_plane.export_routes import register_export_routes
 from src.modules.control_plane.jobs import JobManager, QueueFull
 from src.modules.control_plane.project_access import register_project_access
 from src.modules.control_plane.prompt_files import extract_prompts
@@ -618,6 +619,7 @@ def create_app(
         guard=guard,
         settings=store_settings,
     )
+    register_export_routes(app, store=store, reports=report_store)
     report_store.purge(active.report_retention_days)
 
     # Registered last: React Router deep links (`/projects/<id>/overview`) resolve

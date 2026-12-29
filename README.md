@@ -463,6 +463,11 @@ src/modules/prompt_tracking/
 src/modules/control_plane/
                    schemas, store, planner, sampling, runner, app (FastAPI), static/index.html,
                    crawler_routes, crawler_cards, sampling_routes, __main__ (server)
+src/modules/exporting/
+                   any part of any page as PDF, Word, Excel or CSV: schemas (the document
+                   a screen posts), layout, values, pdf, pdf_chart, word, word_chart, flat,
+                   sheet, sheet_chart, csv_file, render; served by
+                   control_plane/export_routes (ADR 0038)
 src/modules/crawler_logs/
                    bots (catalogue), normalise (url_key), ranges (+ ranges.json),
                    parser, ingest, store, funnel, schemas
