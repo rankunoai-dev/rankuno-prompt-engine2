@@ -39,11 +39,16 @@ def bucket_bounds(key: str) -> tuple[date, date]:
     """First and last day of a week or month.
 
     Raises:
-        ValueError: the week does not exist (`2026-W54`, or week 53 of a 52-week year).
+        ValueError: the week does not exist (`2026-W54`, or week 53 of a 52-week
+            year), or it ends after the last day a date can hold.
     """
     if "W" in key:
         first = date.fromisocalendar(int(key[:4]), int(key[6:]), 1)
-        return first, first + timedelta(days=6)
+        try:
+            return first, first + timedelta(days=6)
+        except OverflowError:
+            msg = f"week {key} ends after the last day a date can hold"
+            raise ValueError(msg) from None
     year, month = int(key[:4]), int(key[5:7])
     following = date(year + (month == 12), month % 12 + 1, 1)
     return date(year, month, 1), following - timedelta(days=1)
@@ -91,7 +96,10 @@ def resolve_period(
             msg = f"from ({date_from}) is after to ({date_to})"
             raise ValueError(msg)
         start = _midnight(date_from) if date_from else _FIRST
-        end = _midnight(date_to) + timedelta(days=1) if date_to else _LAST
+        end = _LAST
+        # The last day a date can hold has no day after it: that one reads to the end.
+        if date_to and date_to < date.max:
+            end = _midnight(date_to) + timedelta(days=1)
         name = f"{date_from or ''}..{date_to or ''}"
         return [row for row in every if start <= row[1] < end], name, months, weeks
     week = _WEEK.match((period or "").strip().lower())

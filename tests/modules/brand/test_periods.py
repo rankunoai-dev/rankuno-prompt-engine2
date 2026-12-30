@@ -92,6 +92,7 @@ def test_days_win_over_the_period_and_include_both_ends(conn: sqlite3.Connection
         ("2026-13", "period must be"),
         ("2025-W53", "there is no week 2025-W53"),
         ("2026-W00", "there is no week 2026-W00"),
+        ("9999-W52", "there is no week 9999-W52"),
     ],
 )
 def test_a_period_that_is_not_one_is_refused(
@@ -99,6 +100,19 @@ def test_a_period_that_is_not_one_is_refused(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         resolve_period(conn, LOB, period)
+
+
+def test_the_last_day_a_date_can_hold_reads_to_the_newest_run(conn: sqlite3.Connection) -> None:
+    """A date field accepts 9999-12-31; it has no day after it, and is no error."""
+    runs, name, _, _ = resolve_period(conn, LOB, None, date(2026, 12, 1), date.max)
+    assert (ids(runs), name) == ([RUN_B, RUN_C], "2026-12-01..9999-12-31")
+    assert ids(resolve_period(conn, LOB, None, None, date.max)[0]) == [RUN_NOV, RUN_B, RUN_C]
+
+
+def test_a_week_that_ends_after_the_last_day_is_not_a_week() -> None:
+    with pytest.raises(ValueError, match="ends after the last day"):
+        bucket_bounds("9999-W52")
+    assert bucket_bounds("9999-W51") == (date(9999, 12, 20), date(9999, 12, 26))
 
 
 def test_days_out_of_order_are_refused(conn: sqlite3.Connection) -> None:

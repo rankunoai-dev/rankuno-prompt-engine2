@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 
 from src.core.sqlite import connect
+from src.modules.brand.periods import Grain
 from src.modules.brand.rollup import build_brand_performance
 from src.modules.brand.schemas import BrandTrend, TrendBrand
 from src.modules.brand.trend import build_brand_trend
@@ -111,9 +112,9 @@ def test_the_client_comes_first_then_rivals_by_how_often_they_are_named(
 
 @pytest.mark.parametrize(("grain", "period"), [("month", "2026-12"), ("week", "2026-W51")])
 def test_a_point_is_the_page_for_that_period(
-    conn: sqlite3.Connection, grain: str, period: str
+    conn: sqlite3.Connection, grain: Grain, period: str
 ) -> None:
-    trend = build_brand_trend(conn, CLIENT, ALL, grain=grain)  # type: ignore[arg-type]
+    trend = build_brand_trend(conn, CLIENT, ALL, grain=grain)
     page = build_brand_performance(conn, CLIENT, ALL, period=period)
     at = [p.key for p in trend.points].index(period)
     assert trend.points[at].answers == page.scope.answers
