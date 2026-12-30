@@ -263,7 +263,7 @@ export function PromptsPage() {
         {
             title: "Intent · stage",
             key: "intent",
-            width: 170,
+            width: 150,
             render: (_, r) => (
                 <span className="pe-muted" style={{ fontSize: 12 }}>
                     {titleCase(r.intent)} · {titleCase(r.stage)}
@@ -273,7 +273,7 @@ export function PromptsPage() {
         {
             title: "Verdict",
             key: "verdict",
-            width: 170,
+            width: 150,
             sorter: (a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict],
             render: (_, r) => (
                 <Tooltip
@@ -295,7 +295,7 @@ export function PromptsPage() {
         {
             title: "Cited page",
             key: "citedPage",
-            width: 220,
+            width: 190,
             render: (_, r) => {
                 const urls = [
                     ...new Set(
@@ -319,8 +319,9 @@ export function PromptsPage() {
                                     href={u}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    title={u}
                                     className="pe-mono pe-ellipsis"
-                                    style={{ maxWidth: 200, display: "inline-block" }}
+                                    style={{ maxWidth: 172, display: "inline-block" }}
                                 >
                                     {shortUrl(u, 34)}
                                 </a>
@@ -346,7 +347,7 @@ export function PromptsPage() {
         {
             title: "Interval · platforms · samples",
             key: "overrides",
-            width: 300,
+            width: 260,
             render: (_, r) => (
                 <OverridesEditor
                     project={project}
@@ -358,7 +359,7 @@ export function PromptsPage() {
         {
             title: "Due",
             key: "due",
-            width: 90,
+            width: 80,
             render: (_, r) =>
                 r.dueOn.length ? (
                     <Tooltip title={`Due on ${r.dueOn.join(", ")}`}>
@@ -371,7 +372,7 @@ export function PromptsPage() {
         {
             title: "Updated",
             key: "updated",
-            width: 120,
+            width: 110,
             sorter: (a, b) => a.prompt.updated_at.localeCompare(b.prompt.updated_at),
             render: (_, r) => (
                 <Tooltip title={fmtDateTime(r.prompt.updated_at)}>
@@ -384,7 +385,7 @@ export function PromptsPage() {
         {
             title: "",
             key: "actions",
-            width: 150,
+            width: 90,
             render: (_, r) => (
                 <Space size={4}>
                     <Popconfirm
