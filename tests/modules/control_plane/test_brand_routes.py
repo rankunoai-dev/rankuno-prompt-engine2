@@ -1,4 +1,4 @@
-"""The brand performance route: the project's own prompts, filters, and no writes."""
+"""The brand performance routes: the project's own prompts, filters, and owner-only rulings."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ import sqlite3
 import pytest
 
 from src.integrations.schemas import Engine
-from src.modules.brand.schemas import BrandTheme, ThemePhrase
+from src.modules.brand.advice_store import AdviceStore
+from src.modules.brand.schemas import AdviceCard, AdviceFact, BrandTheme, ThemePhrase
 from src.modules.brand.theme_store import ThemeStore
 from src.modules.prompt_tracking.schemas import MentionJudgement
 from src.modules.prompt_tracking.sentiment import RUBRIC_VERSION, sentence_key
@@ -329,3 +330,150 @@ def test_a_ruling_that_cannot_be_applied_changes_nothing(
     res = client.put(_url(project) + f"/themes/{key}", json=body)
     assert res.status_code == status, res.text
     assert (themes.themes(project.id), themes.phrases(project.id)) == before
+
+
+# -- priorities and advice (ADR 0042) -------------------------------------------------
+
+
+def _advised(store, db, project, **given) -> AdviceStore:
+    """One hand-made card for the seeded month, as a pass would have stored it."""
+    _seed(db)
+    _track(store, db, project)
+    cards = AdviceStore(db.path)
+    fields: dict[str, object] = {
+        "project_id": project.id,
+        "advice_id": "a1",
+        "period": "2026-09",
+        "scope_hash": "an-older-scope",
+        "priority_key": "behind-leader",
+        "section": "performance",
+        "title": "Coupa is named in more answers",
+        "body": "GEP is named in 1 of 2 answers.",
+        "steps": ["Publish a comparison page."],
+        "facts": [
+            AdviceFact(fact_id="scope", statement="2 answers to 1 question."),
+            AdviceFact(
+                fact_id="named:GEP",
+                statement="GEP is named in 1 of 2 answers (50%).",
+                brand="GEP",
+                hits=1,
+                total=2,
+                value=0.5,
+            ),
+        ],
+        "model": "test-writer",
+        "created_at": AT,
+    }
+    cards.add(AdviceCard.model_validate(fields | given))
+    return cards
+
+
+def test_advice_before_a_pass_lists_what_was_counted(client, store, project, db) -> None:
+    _seed(db)
+    _track(store, db, project)
+    res = client.get(_url(project) + "/advice")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert (body["scope"]["answers"], body["scope"]["period"]) == (2, "2026-09")
+    assert (body["filtered"], body["cards"]) == (False, [])
+    assert len(body["scope_hash"]) == 16  # noqa: PLR2004
+    # Two answers settle nothing: no gap is listed, and the page says why.
+    assert body["priorities"] == []
+    assert any("too close to call" in note for note in body["notes"])
+    assert any("No advice has been written" in note for note in body["notes"])
+
+
+def test_a_stored_card_is_set_beside_todays_facts(client, store, project, db) -> None:
+    _advised(store, db, project)
+    body = client.get(_url(project) + "/advice").json()
+    (card,) = body["cards"]
+    assert (card["advice_id"], card["status"], card["model"]) == ("a1", "pending", "test-writer")
+    assert card["steps"] == ["Publish a comparison page."]
+    # Written for another set of answers, about a gap that is no longer listed.
+    assert (card["current"], card["closed"]) == (False, True)
+    assert [m["fact_id"] for m in card["moved"]] == ["scope", "named:GEP"]
+
+    scope_hash = body["scope_hash"]
+    _advised(
+        store, db, project, advice_id="a2", scope_hash=scope_hash, created_at=AT.replace(day=11)
+    )
+    (newest,) = client.get(_url(project) + "/advice").json()["cards"]
+    assert (newest["advice_id"], newest["current"]) == ("a2", True)
+
+
+def test_advice_is_left_out_while_a_filter_is_on(client, store, project, db) -> None:
+    _advised(store, db, project)
+    for params in ({"engine": "PERPLEXITY"}, {"topic": "Suites"}, {"names": "client"}):
+        body = client.get(_url(project) + "/advice", params=params).json()
+        assert (body["filtered"], body["cards"]) == (True, []), params
+        assert any("filter" in note for note in body["notes"]), params
+    other = client.get(_url(project) + "/advice", params={"period": "2026-W36"}).json()
+    assert (other["scope"]["answers"], other["cards"], other["priorities"]) == (0, [], [])
+
+
+@pytest.mark.parametrize(
+    ("params", "status"),
+    [
+        ({"period": "soon"}, 400),
+        ({"from": "2026-09-11", "to": "2026-09-10"}, 400),
+        ({"names": "everyone"}, 422),
+        ({"engine": "ALTAVISTA"}, 422),
+        ({"topic": "t" * 301}, 422),
+    ],
+)
+def test_bad_advice_input_is_refused(client, project, db, params, status) -> None:
+    _seed(db)
+    assert client.get(_url(project) + "/advice", params=params).status_code == status
+
+
+def test_advice_of_an_unknown_project_is_not_found(client) -> None:
+    assert client.get("/api/projects/nope/brand-performance/advice").status_code == 404
+    res = client.put("/api/projects/nope/brand-performance/advice/a1", json={"status": "approved"})
+    assert res.status_code == 404
+
+
+def test_reading_advice_writes_nothing(client, store, project, db) -> None:
+    _advised(store, db, project)
+    with sqlite3.connect(db.path) as conn:
+        before = list(conn.iterdump())
+    assert client.get(_url(project) + "/advice").status_code == 200
+    with sqlite3.connect(db.path) as conn:
+        assert list(conn.iterdump()) == before
+
+
+def test_a_card_can_be_approved_dismissed_and_put_back(client, store, project, db) -> None:
+    cards = _advised(store, db, project)
+    url = _url(project) + "/advice/a1"
+
+    res = client.put(url, json={"status": "approved", "decided_by": "ana"})
+    assert res.status_code == 200, res.text
+    assert (res.json()["status"], res.json()["decided_by"]) == ("approved", "ana")
+    assert res.json()["body"] == "GEP is named in 1 of 2 answers."
+    (shown,) = client.get(_url(project) + "/advice").json()["cards"]
+    assert shown["status"] == "approved"
+
+    assert client.put(url, json={"status": "dismissed"}).json()["status"] == "dismissed"
+    assert client.put(url, json={"status": "pending"}).json()["status"] == "pending"
+    kept = cards.card(project.id, "a1")
+    assert kept is not None
+    assert (kept.status, kept.title) == ("pending", "Coupa is named in more answers")
+
+
+@pytest.mark.parametrize(
+    ("advice_id", "body", "status"),
+    [
+        ("nope", {"status": "approved"}, 404),
+        ("a1", {}, 422),
+        ("a1", {"status": "published"}, 422),
+        ("a1", {"status": "approved", "decided_by": "a" * 81}, 422),
+        ("a1", {"status": "approved", "body": "Other words."}, 422),  # the text is not editable
+    ],
+)
+def test_a_card_ruling_that_cannot_be_applied_changes_nothing(
+    client, store, project, db, advice_id, body, status
+) -> None:
+    cards = _advised(store, db, project)
+    before = cards.cards(project.id)
+    res = client.put(_url(project) + f"/advice/{advice_id}", json=body)
+    assert res.status_code == status, res.text
+    assert cards.cards(project.id) == before

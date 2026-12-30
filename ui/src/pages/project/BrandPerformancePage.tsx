@@ -56,6 +56,7 @@ import {
 } from "@/lib/brandView";
 import { periodLabel } from "@/lib/brandTrend";
 import { BrandCharts, SourceBars, TopicGrid } from "./brands/BrandCharts";
+import { BrandAdviceSection } from "./brands/BrandAdvice";
 import { BrandThemesSection } from "./brands/BrandThemes";
 import { BrandTrends } from "./brands/BrandTrendCharts";
 
@@ -745,6 +746,7 @@ export function BrandPerformancePage() {
                         <Brands view={view} />
                         <BrandTrends projectId={project.id} filters={filters} pageEmpty={false} />
                         <BrandThemesSection projectId={project.id} filters={filters} />
+                        <BrandAdviceSection projectId={project.id} filters={filters} />
                         <Typography.Text strong>Questions</Typography.Text>
                         <Row gutter={[12, 12]}>
                             <Col span={24}>

@@ -11,6 +11,8 @@ import { HttpResponse, delay, http } from "msw";
 import type {
     ActionCard,
     ActionUpdate,
+    AdviceRuling,
+    BrandAdvice,
     AlertDestinationUpdate,
     AlertDestinationView,
     AlertRecord,
@@ -65,6 +67,7 @@ import atlasFixture from "./fixtures/atlas.json";
 import crawlerBotsFixture from "./fixtures/crawler_bots.json";
 import crawlerLogsFixture from "./fixtures/crawler_logs.json";
 import visibilityFixture from "./fixtures/visibility.json";
+import brandAdviceFixture from "./fixtures/brand_advice.json";
 import brandFixture from "./fixtures/brand_performance.json";
 import brandThemesFixture from "./fixtures/brand_themes.json";
 import brandTrendFixture from "./fixtures/brand_trend.json";
@@ -123,6 +126,17 @@ interface MockState {
         brand: string | null;
     }[];
     themeRulings: { themeKey: string; body: ThemeRuling }[];
+    /** Priorities and advice per project (ADR 0042). `null`: gaps, and no card written. */
+    brandAdvice: Record<string, BrandAdvice | null>;
+    brandAdviceCalls: {
+        period: string;
+        from: string | null;
+        to: string | null;
+        engines: string[];
+        topic: string | null;
+        names: string | null;
+    }[];
+    adviceRulings: { adviceId: string; body: AdviceRuling }[];
     alerts: Record<string, AlertDestinationView & { webhook: string | null; emails: string[] }>;
     alertEvents: Record<string, AlertRecord[]>;
 }
@@ -180,6 +194,9 @@ function fresh(): MockState {
         brandThemes: { [PROJECT_ID]: clone(brandThemesFixture as unknown as BrandThemes) },
         brandThemeCalls: [],
         themeRulings: [],
+        brandAdvice: { [PROJECT_ID]: clone(brandAdviceFixture as unknown as BrandAdvice) },
+        brandAdviceCalls: [],
+        adviceRulings: [],
         alerts: {},
         alertEvents: {},
     };
@@ -958,6 +975,74 @@ export const brandHandlers = [
             decided_by: body.decided_by ?? "",
             decided_at: "2026-09-15T09:00:00Z",
         } satisfies BrandTheme);
+    }),
+    /**
+     * Seven gaps and five cards for the first project: one approved, three not
+     * reviewed (one written before the latest answers, one about a gap no longer
+     * listed) and one dismissed. With a filter on, the cards are left out. Any
+     * other project has nothing stored.
+     */
+    http.get("/api/projects/:id/brand-performance/advice", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const base = clone(brandAdviceFixture as unknown as BrandAdvice);
+        if (id !== PROJECT_ID) {
+            return HttpResponse.json({
+                scope: { ...base.scope, runs: [], engines: [], prompts: 0, answers: 0 },
+                filtered: false,
+                scope_hash: "",
+                priorities: [],
+                cards: [],
+                notes: ["No stored answer matches this period and these filters."],
+            } satisfies BrandAdvice);
+        }
+        const call = {
+            period: query.get("period") ?? "latest",
+            from: query.get("from"),
+            to: query.get("to"),
+            engines: query.getAll("engine"),
+            topic: query.get("topic"),
+            names: query.get("names"),
+        };
+        mockState.brandAdviceCalls.push(call);
+        const unreviewed = base.notes[0]!;
+        if (call.engines.length > 0 || call.topic !== null || call.names !== null) {
+            return HttpResponse.json({
+                ...base,
+                filtered: true,
+                cards: [],
+                notes: [
+                    unreviewed,
+                    "Advice is written for a whole period, so it is left out while a filter is on. The priorities follow the filters.",
+                ],
+            } satisfies BrandAdvice);
+        }
+        const view = mockState.brandAdvice[id];
+        if (!view) {
+            return HttpResponse.json({
+                ...base,
+                cards: [],
+                notes: [
+                    unreviewed,
+                    "No advice has been written for this period. Writing it is a paid step an owner starts from the command line, and it prints its price first.",
+                ],
+            } satisfies BrandAdvice);
+        }
+        return HttpResponse.json(clone(view));
+    }),
+    http.put("/api/projects/:id/brand-performance/advice/:advice", async ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const adviceId = String(params.advice);
+        const card = mockState.brandAdvice[id]?.cards.find((c) => c.advice_id === adviceId);
+        if (!card) return notFound(adviceId);
+        const body = (await request.json()) as AdviceRuling;
+        mockState.adviceRulings.push({ adviceId, body });
+        card.status = body.status;
+        card.decided_by = body.decided_by ?? "";
+        card.decided_at = "2026-09-15T09:00:00Z";
+        return HttpResponse.json(clone(card));
     }),
 ];
 

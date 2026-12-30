@@ -175,6 +175,73 @@ describe("page downloads", () => {
         expect(drawn.type === "chart" && drawn.shape).toBe("stacked");
     });
 
+    it("priorities and advice go out with their page: each gap with its evidence, each card with its review", async () => {
+        renderApp(<App />, { route: at("brands") });
+        // Advice is its own request, so wait for it before saving the page.
+        await screen.findByLabelText("Download Priorities and advice", undefined, {
+            timeout: 45_000,
+        });
+        await choose(screen.getByLabelText(/^Download the .* page$/), "Excel");
+        await waitFor(() => expect(saved).toEqual(["report.xlsx"]));
+        const { body } = posted[0]!;
+        expectSendable(body);
+        const named = (title: string) => body.blocks.find((b) => tableOf(b)?.title === title);
+        const gaps = tableOf(named("Priorities")!)!;
+        expect(gaps.rows).toHaveLength(7);
+        // Sections in page order, the largest gap of each first.
+        expect(gaps.rows.map((row) => [row[0], row[1]])).toEqual([
+            ["Brand performance", 1],
+            ["Brand performance", 2],
+            ["What drives it", 1],
+            ["How the brand is described", 1],
+            ["How the brand is described", 2],
+            ["How the brand is described", 3],
+            ["What people ask", 1],
+        ]);
+        expect(gaps.rows[0]).toEqual([
+            "Brand performance",
+            1,
+            "GEP is named least on Google AI Overview",
+            4,
+            "answers",
+            "",
+            [
+                "GEP is named in 2 of 6 answers (33%) on Google AI Overview.",
+                "GEP is named in 4 of 6 answers (67%) on Perplexity.",
+                "GEP is named in 12 of 24 answers (50%).",
+            ],
+        ]);
+        // A gap resting on a theme nobody reviewed says so in its own column.
+        expect(gaps.rows[4]!.slice(2, 6)).toEqual([
+            "Ease of use: some answers criticise GEP",
+            4,
+            "sentences",
+            "Not reviewed",
+        ]);
+
+        const advice = tableOf(named("Advice")!)!;
+        expect(advice.rows).toHaveLength(5);
+        const about = (title: string) => advice.rows.find((row) => row[4] === title)!;
+        expect(about("Close the gap on Google AI Overview").slice(0, 4)).toEqual([
+            "Brand performance",
+            "GEP is named least on Google AI Overview",
+            "Approved",
+            "Written from these answers",
+        ]);
+        // A model's card nobody reviewed, written before the latest answers, says both.
+        expect(about("Address the learning-curve complaints").slice(2, 4)).toEqual([
+            "Not reviewed",
+            "Written before the latest answers",
+        ]);
+        // A card whose gap is gone is named by its key and marked.
+        expect(about("Coupa is named in more answers").slice(1, 4)).toEqual([
+            "behind-leader",
+            "Not reviewed",
+            "Its gap is no longer listed",
+        ]);
+        expect(about("Take the open question")[2]).toBe("Dismissed");
+    });
+
     it("the project list goes out as one table, marked internal", async () => {
         renderApp(<App />, { route: "/projects" });
         await choose(await screen.findByLabelText("Download the project list"), "CSV");

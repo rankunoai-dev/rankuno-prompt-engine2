@@ -1,4 +1,4 @@
-"""The paid verbs at the command line (ADR 0037, 0041): dry unless approved, honest exit codes."""
+"""The paid verbs at the command line (ADR 0037, 0041, 0042): dry unless approved."""
 
 from __future__ import annotations
 
@@ -11,12 +11,23 @@ from typing import Any
 import pytest
 
 from src.core.config import Settings
+from src.core.sqlite import connect
+from src.modules.brand.advice import chosen
+from src.modules.brand.advice_store import AdviceStore
+from src.modules.brand.priorities import build_brand_advice
+from src.modules.brand.schemas import Priority
 from src.modules.brand.theme_store import ThemeStore
 from src.modules.enrichment.page_reader import PageToRead, pending_pages
 from src.modules.enrichment.store import EnrichmentStore
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB
+from src.modules.research.store import ResearchStore
+from tests.modules.brand.test_advice import faithful
+from tests.modules.brand.test_priorities import criticised
 from tests.modules.brand.test_theme_sorter import FakeJudge as ThemeJudge
 from tests.modules.brand.test_theme_sorter import filed, judgement, names
+from tests.modules.brand.test_themes import ALL as MARKET_PROMPTS
+from tests.modules.brand.test_themes import PHRASES as MARKET_PHRASES
+from tests.modules.brand.test_themes import THEMES as MARKET_THEMES
 from tests.modules.enrichment.test_page_reader import FakeJudge as PageJudge
 from tests.modules.enrichment.test_page_reader import kinds, page
 from tests.modules.prompt_tracking.test_sentiment import (
@@ -382,3 +393,166 @@ def test_decide_theme_rules_without_a_model(
     assert "merged" in capsys.readouterr().out
     assert themed._decide_theme(_decide_args(pending=["service"])) == DONE
     assert _on_file(settings)[0]["service"] == "pending"
+
+
+# -- scripts/research.py advice --------------------------------------------------------
+
+WRITER = "mystery-model"  # no price card: every call costs the flat estimate, one cent
+
+
+@pytest.fixture
+def advised(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> ModuleType:
+    """The scored market with its themes on file, in the settings' own database."""
+    settings = settings.model_copy(update={"anthropic_report_model": WRITER})
+    criticised(settings.tracker_db_path)
+    themes = ThemeStore(settings.tracker_db_path)
+    themes.add_themes(MARKET_THEMES)
+    themes.file(MARKET_PHRASES)
+    module = _script("research")
+    projects = SimpleNamespace(
+        get_project=lambda _: SimpleNamespace(name="Acme", client=MARKET_CLIENT)
+    )
+    research = ResearchStore(settings.tracker_db_path)
+    monkeypatch.setattr(module, "get_settings", lambda: settings)
+    monkeypatch.setattr(module, "_load", lambda _: (projects, None, research, MARKET_PROMPTS))
+    return module
+
+
+def _gaps(settings: Settings) -> list[Priority]:
+    """The gaps a pass writes about, in the order it asks."""
+    with connect(settings.tracker_db_path) as conn:
+        view = build_brand_advice(
+            conn, MARKET_CLIENT, MARKET_PROMPTS, themes=MARKET_THEMES, phrases=MARKET_PHRASES
+        )
+    return chosen(view.priorities, 2, 8)
+
+
+def _advice_args(**given: Any) -> argparse.Namespace:
+    blank = {"period": None, "per_section": None, "budget": None, "approve_spend": False}
+    return argparse.Namespace(**{"project": THEME_PROJECT} | blank | given)
+
+
+def _rule_args(**given: Any) -> argparse.Namespace:
+    blank = dict.fromkeys(("approve", "dismiss", "pending", "by"))
+    return argparse.Namespace(**{"project": THEME_PROJECT} | blank | given)
+
+
+def _cards(settings: Settings) -> dict[str, str]:
+    cards = AdviceStore(settings.tracker_db_path).cards(THEME_PROJECT)
+    return {card.priority_key: card.status for card in cards}
+
+
+def test_advice_without_approval_asks_nothing_and_stores_nothing(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    judge = ThemeJudge()
+    monkeypatch.setattr(advised, "judge_client", lambda settings: judge)
+    assert advised._advice(_advice_args()) == DONE
+    out = capsys.readouterr().out
+    assert "How the brand is described" in out
+    assert out.count("(to write)") == 3  # noqa: PLR2004
+    assert f"3 call(s) to {WRITER}: at most $0.0300; hard cap $0.25." in out
+    assert "Nothing was spent. Re-run with --approve-spend to write them." in out
+    assert judge.calls == []
+    assert _cards(settings) == {}
+
+
+def test_advice_says_which_gaps_the_caps_leave_unwritten(
+    advised: ModuleType, settings: Settings, capsys
+) -> None:
+    assert advised._advice(_advice_args(per_section=1, budget=0.01)) == DONE
+    out = capsys.readouterr().out
+    assert (out.count("(to write)"), out.count("  (-)")) == (2, 1)
+    assert "2 call(s)" in out
+    assert "The cap is below the worst case" in out
+
+
+def test_advice_with_approval_and_no_key_stops_before_asking(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(advised, "judge_client", lambda settings: None)
+    assert advised._advice(_advice_args(approve_spend=True)) == NO_KEY
+    assert _cards(settings) == {}
+
+
+def test_advice_with_approval_writes_a_card_for_each_gap_once(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    gaps = _gaps(settings)
+    judge = ThemeJudge(*(faithful(gap) for gap in gaps))
+    monkeypatch.setattr(advised, "judge_client", lambda settings: judge)
+    assert advised._advice(_advice_args(approve_spend=True)) == DONE
+    assert len(judge.calls) == 3  # noqa: PLR2004 - one call a gap
+    assert {call["model"] for call in judge.calls} == {WRITER}
+    assert _cards(settings) == dict.fromkeys((gap.key for gap in gaps), "pending")
+    assert "not reviewed until an analyst rules" in capsys.readouterr().out
+    # A second approved pass finds a card for every gap and asks nothing.
+    assert advised._advice(_advice_args(approve_spend=True)) == DONE
+    assert len(judge.calls) == 3  # noqa: PLR2004 - still three
+    out = capsys.readouterr().out
+    assert out.count("(pending [") == 3  # noqa: PLR2004
+    assert "Nothing to write. Nothing was spent." in out
+
+
+def test_advice_says_so_in_the_exit_code_when_a_card_is_refused(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    first, *rest = _gaps(settings)
+    invented = faithful(first, body="Acme is named in 977 answers.")
+    judge = ThemeJudge(invented, *(faithful(gap) for gap in rest))
+    monkeypatch.setattr(advised, "judge_client", lambda settings: judge)
+    assert advised._advice(_advice_args(approve_spend=True)) == HELD
+    assert _cards(settings) == dict.fromkeys((gap.key for gap in rest), "pending")
+    out = capsys.readouterr().out
+    assert f"refused  {first.key}: 977 is in no fact the card cites" in out
+    assert "1 priority(ies) have no card and wait for the next pass." in out
+
+
+def test_advice_says_so_in_the_exit_code_when_the_cap_holds_cards_back(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    judge = ThemeJudge()
+    monkeypatch.setattr(advised, "judge_client", lambda settings: judge)
+    assert advised._advice(_advice_args(approve_spend=True, budget=0.0)) == HELD
+    assert judge.calls == []
+    assert _cards(settings) == {}
+    assert "Stopped: budget is zero." in capsys.readouterr().out
+
+
+def test_advice_for_a_period_with_nothing_to_say_spends_nothing(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    monkeypatch.setattr(advised, "judge_client", lambda settings: pytest.fail("no model here"))
+    assert advised._advice(_advice_args(period="2020-01", approve_spend=True)) == DONE
+    assert "Nothing to write. Nothing was spent." in capsys.readouterr().out
+    assert advised._advice(_advice_args(period="soon", approve_spend=True)) == HELD
+    assert _cards(settings) == {}
+
+
+def test_decide_advice_rules_without_a_model(
+    advised: ModuleType, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    gaps = _gaps(settings)
+    judge = ThemeJudge(*(faithful(gap) for gap in gaps))
+    monkeypatch.setattr(advised, "judge_client", lambda settings: judge)
+    assert advised._advice(_advice_args(approve_spend=True)) == DONE
+    monkeypatch.setattr(advised, "judge_client", lambda settings: pytest.fail("no model here"))
+    store = AdviceStore(settings.tracker_db_path)
+    ids = {card.priority_key: card.advice_id for card in store.cards(THEME_PROJECT)}
+    one, two, three = (ids[gap.key] for gap in gaps)
+
+    assert advised._decide_advice(_rule_args()) == HELD
+    assert advised._decide_advice(_rule_args(approve=["nope"])) == HELD
+    assert set(_cards(settings).values()) == {"pending"}
+    capsys.readouterr()
+
+    done = advised._decide_advice(_rule_args(approve=[one, "nope"], dismiss=[f" {two} "], by="ana"))
+    assert done == DONE
+    assert "'nope' is not an advice card of this project; skipped." in capsys.readouterr().out
+    assert [_cards(settings)[gap.key] for gap in gaps] == ["approved", "dismissed", "pending"]
+    kept = store.card(THEME_PROJECT, one)
+    assert kept is not None
+    assert (kept.decided_by, kept.title) == ("ana", gaps[0].title)
+
+    assert advised._decide_advice(_rule_args(pending=[one, three])) == DONE
+    assert [_cards(settings)[gap.key] for gap in gaps] == ["pending", "dismissed", "pending"]

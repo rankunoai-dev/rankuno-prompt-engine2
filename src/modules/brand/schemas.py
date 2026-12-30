@@ -1,4 +1,4 @@
-"""What the brand performance views return and store (ADR 0039, 0040, 0041)."""
+"""What the brand performance views return and store (ADR 0039, 0040, 0041, 0042)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,14 @@ from src.modules.reporting.visibility import VisibilityRate, VisibilityRun
 from src.modules.research.matrix import Bucket
 
 __all__ = [
+    "AdviceCard",
+    "AdviceFact",
+    "AdviceFactChange",
+    "AdviceRuling",
+    "AdviceSection",
+    "AdviceStatus",
+    "AdviceSummary",
+    "BrandAdvice",
     "BrandEngine",
     "BrandPerformance",
     "BrandRow",
@@ -24,6 +32,7 @@ __all__ = [
     "BrandTrend",
     "NamingOrder",
     "Polarity",
+    "Priority",
     "QuestionEngine",
     "QuestionKind",
     "QuestionRow",
@@ -465,4 +474,131 @@ class BrandThemes(StrictModel):
     quotes_for: str = Field(default="", description="The brand the quotes are about.")
     themes: list[ThemeRow] = Field(default_factory=list)
     coverage: ThemeCoverage = Field(default_factory=ThemeCoverage)
+    notes: list[str] = Field(default_factory=list)
+
+
+# -- priorities and advice (ADR 0042) -------------------------------------------------
+
+AdviceSection = Literal["performance", "drivers", "perception", "questions"]
+"""The four parts of the page a priority belongs to, in the order they are listed."""
+AdviceStatus = Literal["pending", "approved", "dismissed"]
+"""`pending` until an analyst rules: the words were written by a model."""
+
+
+class AdviceFact(StrictModel):
+    """One counted statement, written by code from a figure the page prints."""
+
+    fact_id: str = Field(description="Stable for the same figure, so a later read can compare.")
+    statement: str
+    brand: str = ""
+    platform: str = Field(
+        default="", description="The platform it is about. Empty: every platform in scope."
+    )
+    hits: int | None = None
+    total: int | None = None
+    value: float | None = Field(default=None, description="A figure that is not a count.")
+    rival_sentiment: bool = Field(
+        default=False,
+        description="Says how a rival is described. Kept out of a client's report (ADR 0032).",
+    )
+
+
+class Priority(StrictModel):
+    """A gap the tables show, with the counts behind it. No model writes any of it."""
+
+    key: str = Field(description="Stable for the same kind of gap, so advice can be matched.")
+    section: AdviceSection
+    rank: int = Field(default=0, description="Within its section; 1 is the largest gap.")
+    title: str
+    size: int = Field(description="The gap, as a count a reader can find in the tables.")
+    unit: Literal["answers", "sentences"]
+    facts: list[AdviceFact] = Field(default_factory=list)
+    unreviewed: bool = Field(
+        default=False, description="Rests on a theme whose name no analyst has reviewed."
+    )
+
+
+class AdviceFactChange(StrictModel):
+    """A fact an advice card was written from that reads differently today."""
+
+    fact_id: str
+    was: str
+    now: str = Field(default="", description="Empty when the figure is no longer counted.")
+
+
+class AdviceCard(StrictModel):
+    """One piece of advice a model wrote from numbered facts, as stored."""
+
+    project_id: str
+    advice_id: str
+    period: str
+    scope_hash: str = Field(description="A fingerprint of the answers it was written from.")
+    priority_key: str
+    section: AdviceSection
+    title: str
+    body: str
+    steps: list[str] = Field(default_factory=list)
+    facts: list[AdviceFact] = Field(
+        default_factory=list, description="The facts it cites, as they read when it was written."
+    )
+    status: AdviceStatus = "pending"
+    model: str = ""
+    rubric_version: str = ""
+    cost_usd: float = 0.0
+    created_at: datetime = Field(default_factory=_now)
+    decided_by: str = ""
+    decided_at: datetime | None = None
+    current: bool = Field(
+        default=True,
+        description="Set on read. False when the answers in scope are not the ones it was "
+        "written from.",
+    )
+    moved: list[AdviceFactChange] = Field(
+        default_factory=list, description="Set on read: its facts that read differently today."
+    )
+    closed: bool = Field(
+        default=False,
+        description="Set on read. True when the gap it is about is no longer in the list.",
+    )
+
+
+class AdviceRuling(StrictModel):
+    """An analyst's ruling on one advice card."""
+
+    status: AdviceStatus
+    decided_by: str = Field(default="", max_length=80)
+
+
+class AdviceSummary(StrictModel):
+    """What one advice pass did, and what it left for the next one."""
+
+    priorities: int = Field(default=0, description="Priorities the pass was to write about.")
+    already_written: int = 0
+    asked: int = 0
+    written: int = 0
+    rejected: int = Field(default=0, description="Paid for and refused by the checks.")
+    reasons: list[str] = Field(default_factory=list, description="Why, one line per refusal.")
+    failed: int = Field(default=0, description="Calls the vendor did not answer.")
+    calls: int = 0
+    spent_usd: float = 0.0
+    budget_usd: float = 0.0
+    held_for_budget: int = 0
+    held_for_outage: int = 0
+    skipped_reason: str = ""
+
+
+class BrandAdvice(StrictModel):
+    """What to work on first, and the advice written about it."""
+
+    scope: BrandScope
+    filtered: bool = Field(
+        default=False,
+        description="A filter is on. Priorities follow it; advice is written for the whole "
+        "period and is left out.",
+    )
+    scope_hash: str = ""
+    priorities: list[Priority] = Field(default_factory=list)
+    cards: list[AdviceCard] = Field(
+        default_factory=list, description="The newest card of each priority, for this period."
+    )
     notes: list[str] = Field(default_factory=list)

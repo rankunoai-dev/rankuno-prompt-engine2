@@ -228,6 +228,23 @@ class Settings(BaseSettings):
         "stops before the call that could pass it.",
     )
     theme_sort_batch_size: int = Field(default=60, ge=1, le=200)
+    advice_max_cards_per_run: int = Field(
+        default=8,
+        ge=0,
+        description="Most advice cards one pass asks the report model for. Zero disables the pass.",
+    )
+    advice_cards_per_section: int = Field(
+        default=2,
+        ge=1,
+        le=10,
+        description="How many of each section's largest gaps one advice pass writes about.",
+    )
+    advice_budget_usd: float = Field(
+        default=0.25,
+        ge=0.0,
+        description="Hard cap on what one advice pass may spend on the report model. The "
+        "pass stops before the call that could pass it.",
+    )
     serp_gl: str = Field(default="us", min_length=2, max_length=2)
     serp_hl: str = Field(default="en", min_length=2, max_length=5)
     serp_location: str = Field(default="United States")
@@ -372,6 +389,12 @@ class Settings(BaseSettings):
     reports_dir: Path = REPO_ROOT / "reports"
 
     # -- Executive reports and alerting (ADR 0024) -------------------------
+    cost_advice_call_usd: float = Field(
+        default=0.01,
+        ge=0.0,
+        description="Per advice card (one call to the report model); the ledger estimate, "
+        "and the price used when the model has no price card.",
+    )
     anthropic_report_model: str = Field(
         default="claude-sonnet-5",
         description="Model that writes the executive summary. Prose for a client, not "

@@ -3,11 +3,14 @@
  * and range, a brand nobody scored says so, and a cut list says how long it is.
  */
 import type {
+    AdviceCard,
+    BrandAdvice,
     BrandPerformance,
     BrandRow,
     BrandTally,
     BrandThemes,
     BrandTrend,
+    Priority,
     SourceRow,
     ThemeQuote,
     ThemeRow,
@@ -19,6 +22,14 @@ import type {
     VisibilityRate,
 } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
+import {
+    ADVICE_STATUS_LABEL,
+    FRESHNESS_LABEL,
+    SECTIONS,
+    SECTION_LABEL,
+    freshness,
+    movedText,
+} from "@/lib/brandAdvice";
 import { STATUS_LABEL, sentencesOf } from "@/lib/brandThemes";
 import { changeText, pointLabel } from "@/lib/brandTrend";
 import { OUTCOME, linkKind, ownerWord, words } from "@/lib/brandView";
@@ -393,6 +404,94 @@ export function themeBlocks(view: BrandThemes): ExportBlock[] {
             {
                 basis: "Stored sentences, word for word. The same sentence is listed once.",
                 empty: "No sentence to quote in this scope.",
+            },
+        ),
+    ];
+}
+
+/**
+ * Priorities and advice as two tables (ADR 0042). A priority carries the
+ * sentences it was counted from. A card says who reviewed it and whether the
+ * figures have moved since, so a model's wording cannot pass for an approved,
+ * current one.
+ */
+export function adviceBlocks(view: BrandAdvice): ExportBlock[] {
+    const order = (section: Priority["section"]) => SECTIONS.indexOf(section);
+    const gaps = [...view.priorities].sort(
+        (a, b) => order(a.section) - order(b.section) || a.rank - b.rank,
+    );
+    const titles = new Map(view.priorities.map((p) => [p.key, p.title]));
+    const cards = [...view.cards].sort(
+        (a, b) =>
+            order(a.section) - order(b.section) || a.priority_key.localeCompare(b.priority_key),
+    );
+    const blocks: ExportBlock[] = [
+        table<Priority>(
+            "Priorities",
+            gaps,
+            [
+                { title: "Section", value: (p) => SECTION_LABEL[p.section] },
+                { title: "Rank", kind: "number", note: "Within its section", value: (p) => p.rank },
+                { title: "Priority", value: (p) => p.title },
+                {
+                    title: "Gap",
+                    kind: "number",
+                    note: "The gap as a count the tables show",
+                    value: (p) => p.size,
+                },
+                { title: "Counted in", value: (p) => p.unit },
+                {
+                    title: "Theme review",
+                    note: "Not reviewed: it rests on a theme a model named and no analyst approved",
+                    value: (p) => (p.unreviewed ? "Not reviewed" : ""),
+                },
+                {
+                    title: "Evidence",
+                    kind: "list",
+                    value: (p) => p.facts.map((fact) => fact.statement),
+                },
+            ],
+            {
+                basis: "Gaps counted from the tables of this page, the largest first within each section.",
+                note: "A difference whose 95% ranges overlap is too close to call and is not listed. There is no overall score.",
+                empty: "No gap is large enough to list in this scope.",
+            },
+        ),
+    ];
+    if (view.filtered) return blocks;
+    return [
+        ...blocks,
+        table<AdviceCard>(
+            "Advice",
+            cards,
+            [
+                { title: "Section", value: (c) => SECTION_LABEL[c.section] },
+                { title: "About", value: (c) => titles.get(c.priority_key) ?? c.priority_key },
+                { title: "Review", value: (c) => ADVICE_STATUS_LABEL[c.status] },
+                { title: "Figures", value: (c) => FRESHNESS_LABEL[freshness(c)] },
+                { title: "Title", value: (c) => c.title },
+                { title: "Advice", value: (c) => c.body },
+                { title: "Steps", kind: "list", value: (c) => c.steps },
+                {
+                    title: "Facts it was written from",
+                    kind: "list",
+                    dataOnly: true,
+                    value: (c) => c.facts.map((fact) => fact.statement),
+                },
+                {
+                    title: "Changed since",
+                    kind: "list",
+                    dataOnly: true,
+                    value: (c) => c.moved.map(movedText),
+                },
+                { title: "Written by", dataOnly: true, value: (c) => c.model },
+                { title: "Written", kind: "datetime", dataOnly: true, value: (c) => c.created_at },
+                { title: "Ruled by", dataOnly: true, value: (c) => c.decided_by },
+            ],
+            {
+                basis: "Advice a model wrote from the facts listed with each card. Every figure in a card was checked against those facts before it was stored.",
+                note: "A card marked Not reviewed has not been approved by an analyst. A card written before the latest answers lists the facts that changed.",
+                empty: "No advice has been written for this period.",
             },
         ),
     ];

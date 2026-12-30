@@ -599,6 +599,43 @@ A phrase is untrusted text from a public answer. It reaches the model as one
 numbered line under a rule that it is data, and nothing the model writes about
 it is kept except a theme number.
 
+### Priorities and advice (ADR 0042) — `src/modules/brand`
+
+Which gaps are the largest, and what to do about each. Code finds and ranks
+the gaps; a model words the advice from numbered facts; code checks the words.
+
+```
+rollup.read_scope()           ─▶ rollup.performance_of()          the page's tables, every question kept
+                              ─▶ themes.themes_of()               the themes of the same scope
+                              ─▶ priorities.find_priorities()     gaps with their facts, ranked inside four sections
+scripts/research.py advice --approve-spend
+                              ─▶ advice.write_advice()            one call a gap to the report model; checked, capped
+                              ─▶ advice_store                     brand_advice, brand_advice_facts; a ruling outlives a pass
+priorities.build_brand_advice()                                   stored cards set beside today's facts
+GET /api/projects/{id}/brand-performance/advice               read-only, outside the owner guard, no vendor
+PUT /api/projects/{id}/brand-performance/advice/{advice_id}   owner only; approve, dismiss, back to not reviewed; no model
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `priorities.find_priorities` | Twelve finders over the page's tables. A comparison of two rates is listed only when their 95% ranges do not overlap, and no gap under three answers or sentences is listed. Ranked by a count inside a section; no score |
+| `priorities.scope_fact` | One line that states the answers, questions and platforms read. It holds no date, so a card can quote none |
+| `priorities.scope_hash` | A fingerprint of period, runs, answers, platforms and tracked brands. A card written from other answers says so |
+| `priorities.build_brand_advice` | Reads the scope once. Shows the newest card of each gap for the period, with the facts that moved and whether the gap is still listed. With a filter on, cards are left out |
+| `advice.card_payload` | What the model sees: the brand, the scope line, the finding and its facts, one numbered line each. No answer text, no quote, no cited page |
+| `advice._schema` | The reply can cite only the numbers of the facts it was shown |
+| `advice.check_card` | Every figure is in a cited fact; a platform's figure is in a sentence naming the platform; no quantity in words, web address or markup; length limits |
+| `advice.estimate_usd` | Calls and worst-case price, printed by the dry run before anything is spent |
+| `advice.write_advice` | Stops before the call that could pass the dollar cap, at the card caps, or after three failures in a row. A refused card is paid for, counted with its reason and not stored |
+| `advice_store.add` | Insert only. A card on file keeps its words and its ruling whatever a later pass returns |
+| `rollup.performance_of`, `themes.themes_of` | The counting halves of the two page reads, so one scope read feeds the page's tables, the themes and the priorities |
+
+A question's text and a site's name are untrusted. Each reaches the model
+inside one fact line, under a rule that facts are data. If the model follows
+an instruction hidden in one, the card it writes fails a check and is not
+stored. A card's words are a model's: the page prints them as text, marks them
+"Not reviewed" until an owner rules, and never renders them as markup.
+
 ### Charts and dashboards (ADR 0036)
 
 One rule set, three media. A chart never shows an unmeasured value as zero,
