@@ -200,6 +200,11 @@ def _writes(pid: str, tracked_id: str) -> list[tuple[str, str, dict | None]]:
         ("POST", f"/api/projects/{pid}/run", {}),
         ("POST", f"/api/projects/{pid}/consolidate", {}),
         ("PUT", f"/api/projects/{pid}/actions/some-action", {"status": "done"}),
+        (
+            "PUT",
+            f"/api/projects/{pid}/brand-performance/themes/some-theme",
+            {"status": "approved"},
+        ),
         ("PUT", f"/api/projects/{pid}/credentials", {"owner": "mallory", "password": PASSWORD}),
         ("POST", f"/api/projects/{pid}/crawler-logs/import", {"text": "not a log"}),
         ("DELETE", f"/api/projects/{pid}/crawler-logs/imports/nope", None),

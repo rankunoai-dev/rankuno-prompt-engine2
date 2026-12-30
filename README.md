@@ -438,6 +438,25 @@ the one before, and "Same questions only" keeps the questions asked in every
 period shown. The page's own period can be a month, a week (`2026-W51`), every
 run, or two days (`from`, `to`).
 
+The tab also says **what each brand is praised or criticised for**
+(`GET /api/projects/{id}/brand-performance/themes`, ADR 0041). The sentiment
+judge stores short phrases with every sentence it scores; a paid pass has the
+judge model name at most twelve themes for the project and file each phrase
+under one. Every count and every quote on the page is then read from stored
+sentences, never from the model. A theme is marked "Not reviewed" until an
+owner approves, renames, merges or dismisses it, on the page or from the
+command line. Rulings are free and call no model.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\research.py themes       --project <id>
+.\.venv\Scripts\python.exe scripts\research.py decide-theme --project <id> --approve pricing --rename "service=Service and support"
+```
+
+`themes` prints the number of calls and the worst-case price and spends
+nothing until repeated with `--approve-spend`. It stops before the call that
+could pass `THEME_SORT_BUDGET_USD`, and a later pass files only new phrases
+under the themes already on file.
+
 The Visibility tab splits citations by **kind of page** (ADR 0037): listicle, review
 site, product page, blog, academic, forum, video, PDF, news, support,
 reference, map listing, shopping listing, homepage, other. It gives the share
@@ -528,7 +547,11 @@ src/modules/brand/
                    order, who is linked, how each is described), rollup (brands,
                    questions, topics, sources), periods (weeks, months and the
                    page's period), trend (one point per period, ADR 0040),
-                   schemas; served by control_plane/brand_routes (ADR 0039)
+                   theme_sorter (the judge model names themes and files stored
+                   phrases, capped), theme_store (brand_themes, theme_phrases,
+                   rulings), themes (counts and quotes from stored sentences,
+                   ADR 0041), schemas; served by control_plane/brand_routes
+                   (ADR 0039)
 src/modules/reporting/
                    visibility (the overview rollup), visibility_inputs (what the paid
                    passes stored), citation_sheet (kinds of page, in the workbook),

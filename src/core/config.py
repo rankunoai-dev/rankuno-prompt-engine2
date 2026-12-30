@@ -215,6 +215,19 @@ class Settings(BaseSettings):
         "pass stops before the call that could pass it.",
     )
     page_reader_batch_size: int = Field(default=40, ge=1, le=100)
+    theme_sort_max_phrases_per_run: int = Field(
+        default=3000,
+        ge=0,
+        description="Most phrases one theme pass sends to the judge model; the rest wait "
+        "for the next pass. Zero disables the pass.",
+    )
+    theme_sort_budget_usd: float = Field(
+        default=0.25,
+        ge=0.0,
+        description="Hard cap on what one theme pass may spend on the judge model. The pass "
+        "stops before the call that could pass it.",
+    )
+    theme_sort_batch_size: int = Field(default=60, ge=1, le=200)
     serp_gl: str = Field(default="us", min_length=2, max_length=2)
     serp_hl: str = Field(default="en", min_length=2, max_length=5)
     serp_location: str = Field(default="United States")
@@ -313,6 +326,13 @@ class Settings(BaseSettings):
         ge=0.0,
         description="Per reader call (about 40 cited pages, address and title only); the "
         "ledger estimate, and the price used when the judge model has no price card.",
+    )
+    cost_theme_sort_call_usd: float = Field(
+        default=0.005,
+        ge=0.0,
+        description="Per theme-pass call (about 60 short phrases, or the one call that "
+        "proposes the themes); the ledger estimate, and the price used when the judge model "
+        "has no price card.",
     )
     cost_brand_discovery_call_usd: float = Field(
         default=0.0025,

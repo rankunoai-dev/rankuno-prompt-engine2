@@ -58,8 +58,9 @@ from src.modules.reporting.visibility import (
 from src.modules.reporting.workbook import NOT_ABOUT
 from src.modules.research.brands import SampleKey, brand_key
 from src.modules.research.matrix import Bucket, classify
+from src.modules.research.schemas import BrandDecision
 
-__all__ = ["build_brand_performance", "is_platform_link"]
+__all__ = ["build_brand_performance", "empty_reason", "is_platform_link", "read_scope"]
 
 _PLATFORM_LINKS: Final = {
     "google.com": frozenset({"search", "searchviewer", "maps", "goto", "url"}),
@@ -472,6 +473,69 @@ def _notes(
     return notes
 
 
+def read_scope(  # noqa: PLR0913 - the scope's filters, each named
+    conn: sqlite3.Connection,
+    client: ClientProfile,
+    prompt_ids: Collection[str],
+    decisions: Sequence[BrandDecision],
+    *,
+    period: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    engines: Collection[str] | None = None,
+    topic: str | None = None,
+    names: QuestionKind | None = None,
+) -> tuple[AnswerSet, BrandScope]:
+    """The answers of one period and set of filters, and the scope every view prints.
+
+    The page and its themes both start here, so they count the same answers.
+
+    Raises:
+        ValueError: `period` is none of the accepted forms, or the dates are out of order.
+    """
+    runs, period_name, months, weeks = resolve_period(conn, client.lob, period, date_from, date_to)
+    data = read_answers(
+        conn,
+        client,
+        decisions,
+        [run_id for run_id, _ in runs],
+        frozenset(prompt_ids),
+        engines=engines,
+        topic=topic,
+        names=names,
+    )
+    scope = BrandScope(
+        lob=client.lob,
+        brand=client.brand_name,
+        period=period_name,
+        available_periods=months,
+        available_weeks=weeks,
+        runs=[VisibilityRun(run_id=run_id, started_at=started) for run_id, started in runs],
+        engines=sorted({a.base.engine for a in data.answers}),
+        topics=data.topics,
+        prompts=len({a.question.prompt_id for a in data.answers}),
+        answers=len(data.answers),
+        empty_answers=sum(a.base.empty for a in data.answers),
+        unreadable_answers=data.unreadable,
+        other_prompts=data.other_prompts,
+    )
+    # Counted here, so every view of a scope states the same number of cited pages.
+    cited = [key for a in data.answers for key, _ in a.base.pages]
+    scope.platform_citations = sum(is_platform_link(key) for key in cited)
+    scope.citations = len(cited) - scope.platform_citations
+    return data, scope
+
+
+def empty_reason(data: AnswerSet) -> str:
+    """Why a scope holds no comparable answer, in words."""
+    if data.unreadable:
+        return (
+            f"All {data.unreadable} answers in this scope kept only a cut excerpt, so brands "
+            "cannot be compared in them. A new run stores the full text."
+        )
+    return "No stored answer matches this period and these filters."
+
+
 def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
     conn: sqlite3.Connection,
     client: ClientProfile,
@@ -506,43 +570,22 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         ValueError: `period` is none of the accepted forms, or the dates are out of order.
     """
     extra = enrichment or Enrichment()
-    runs, period_name, months, weeks = resolve_period(conn, client.lob, period, date_from, date_to)
-    data = read_answers(
+    data, scope = read_scope(
         conn,
         client,
+        prompt_ids,
         extra.decisions,
-        [run_id for run_id, _ in runs],
-        frozenset(prompt_ids),
+        period=period,
+        date_from=date_from,
+        date_to=date_to,
         engines=engines,
         topic=topic,
         names=names,
     )
-    scope = BrandScope(
-        lob=client.lob,
-        brand=client.brand_name,
-        period=period_name,
-        available_periods=months,
-        available_weeks=weeks,
-        runs=[VisibilityRun(run_id=run_id, started_at=started) for run_id, started in runs],
-        engines=sorted({a.base.engine for a in data.answers}),
-        topics=data.topics,
-        prompts=len({a.question.prompt_id for a in data.answers}),
-        answers=len(data.answers),
-        empty_answers=sum(a.base.empty for a in data.answers),
-        unreadable_answers=data.unreadable,
-        other_prompts=data.other_prompts,
-    )
     if not data.answers:
-        reason = (
-            f"All {data.unreadable} answers in this scope kept only a cut excerpt, so brands "
-            "cannot be compared in them. A new run stores the full text."
-            if data.unreadable
-            else "No stored answer matches this period and these filters."
-        )
-        return BrandPerformance(scope=scope, notes=[reason])
+        return BrandPerformance(scope=scope, notes=[empty_reason(data)])
 
     sources = _Sources(data, dict(extra.page_types))
-    scope.citations, scope.platform_citations = sources.citations, sources.platform
     brands = _brand_table(data, scope.engines)
     questions = _question_rows(data)
     domains, pages = sources.domains(), sources.pages()

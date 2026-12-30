@@ -133,6 +133,48 @@ describe("page downloads", () => {
         expect(tableOf(drawn)!.rows[2]!.slice(2)).toEqual([null, null, null, null]);
     });
 
+    it("the themes go out with their page: sentences counted by theme and quoted word for word", async () => {
+        renderApp(<App />, { route: at("brands") });
+        // Themes are their own request, so wait for them before saving the page.
+        await screen.findByLabelText("Download Themes", undefined, { timeout: 45_000 });
+        await choose(screen.getByLabelText(/^Download the .* page$/), "Excel");
+        await waitFor(() => expect(saved).toEqual(["report.xlsx"]));
+        const { body } = posted[0]!;
+        expectSendable(body);
+        const named = (title: string) => body.blocks.find((b) => tableOf(b)?.title === title);
+        const themes = tableOf(named("Themes by brand")!)!;
+        const line = (theme: string, brand: string) =>
+            themes.rows.find((row) => row[0] === theme && row[2] === brand);
+        expect(themes.rows).toHaveLength(9);
+        // A theme a model named and nobody reviewed says so on its own row.
+        expect(line("Ease of use", "GEP")!.slice(0, 8)).toEqual([
+            "Ease of use",
+            "Not reviewed",
+            "GEP",
+            "The brand",
+            2,
+            0,
+            4,
+            5,
+        ]);
+        expect(line("Location", "GEP")![1]).toBe("Dismissed");
+        // The client keeps a row where nothing is said of it; a silent rival has none.
+        expect(line("Pricing", "GEP")!.slice(4, 8)).toEqual([0, 0, 0, 0]);
+        expect(line("Pricing", "SAP Ariba")).toBeUndefined();
+
+        const quoted = tableOf(named("What is said about GEP")!)!;
+        expect(quoted.rows).toHaveLength(5);
+        expect(quoted.rows[0]!.slice(0, 5)).toEqual([
+            "Integration",
+            "Approved",
+            "positive",
+            "GEP connects to the main ERP systems without custom work.",
+            "ChatGPT Search",
+        ]);
+        const drawn = named("What is said about GEP, by theme")!;
+        expect(drawn.type === "chart" && drawn.shape).toBe("stacked");
+    });
+
     it("the project list goes out as one table, marked internal", async () => {
         renderApp(<App />, { route: "/projects" });
         await choose(await screen.findByLabelText("Download the project list"), "CSV");

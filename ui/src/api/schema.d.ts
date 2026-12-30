@@ -273,6 +273,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/brand-performance/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Themes
+         * @description What answers say about each brand, by theme. Reads only; counts are stored sentences.
+         */
+        get: operations["brand_themes_api_projects__project_id__brand_performance_themes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/brand-performance/themes/{theme_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rule Theme
+         * @description Approve, dismiss, rename or merge one theme. Spends nothing; calls no model.
+         */
+        put: operations["rule_theme_api_projects__project_id__brand_performance_themes__theme_key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/brand-performance/trend": {
         parameters: {
             query?: never;
@@ -1392,6 +1432,89 @@ export interface components {
              * @default 0
              */
             scored: number;
+        };
+        /**
+         * BrandTheme
+         * @description One theme of a project, as stored.
+         */
+        BrandTheme: {
+            /**
+             * Cost Usd
+             * @description Its share of the call that proposed it.
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /**
+             * Decided By
+             * @default
+             */
+            decided_by: string;
+            /**
+             * Label
+             * @description The name shown. An analyst can change it.
+             */
+            label: string;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Proposed Label
+             * @description The name the model wrote, kept for the record.
+             */
+            proposed_label: string;
+            /**
+             * Rubric Version
+             * @default
+             */
+            rubric_version: string;
+            /**
+             * Status
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "dismissed";
+            /** Theme Key */
+            theme_key: string;
+        };
+        /**
+         * BrandThemes
+         * @description What AI answers say about each brand, grouped into themes.
+         */
+        BrandThemes: {
+            /**
+             * Brands
+             * @description Tracked brands, client first.
+             */
+            brands?: string[];
+            /**
+             * Built
+             * @description False until a theme pass has run.
+             * @default false
+             */
+            built: boolean;
+            coverage?: components["schemas"]["ThemeCoverage"];
+            /** Notes */
+            notes?: string[];
+            /**
+             * Quotes For
+             * @description The brand the quotes are about.
+             * @default
+             */
+            quotes_for: string;
+            scope: components["schemas"]["BrandScope"];
+            /** Themes */
+            themes?: components["schemas"]["ThemeRow"][];
         };
         /**
          * BrandTopic
@@ -4244,6 +4367,181 @@ export interface components {
             type: "table";
         };
         /**
+         * ThemeCoverage
+         * @description How much of the scope the themes hold. Sentences are about tracked brands only.
+         */
+        ThemeCoverage: {
+            /**
+             * Dismissed
+             * @description Phrases under a dismissed theme.
+             * @default 0
+             */
+            dismissed: number;
+            /**
+             * In Themes
+             * @description Of them, under a theme that is not dismissed.
+             * @default 0
+             */
+            in_themes: number;
+            /**
+             * No Theme
+             * @description Phrases the model said fit no theme.
+             * @default 0
+             */
+            no_theme: number;
+            /**
+             * Phrases
+             * @description Distinct phrases on those sentences.
+             * @default 0
+             */
+            phrases: number;
+            /**
+             * Sentences
+             * @description Scored sentences, without name mix-ups.
+             * @default 0
+             */
+            sentences: number;
+            /**
+             * Sorted
+             * @description Phrases under a theme that is not dismissed.
+             * @default 0
+             */
+            sorted: number;
+            /**
+             * Unsorted
+             * @description Phrases no pass has asked about.
+             * @default 0
+             */
+            unsorted: number;
+            /**
+             * With Phrases
+             * @description Of them, carrying at least one phrase.
+             * @default 0
+             */
+            with_phrases: number;
+        };
+        /**
+         * ThemeQuote
+         * @description A stored sentence, word for word.
+         */
+        ThemeQuote: {
+            /**
+             * Answers
+             * @description Answers that carry this same sentence.
+             * @default 1
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /** Engine */
+            engine: string;
+            /**
+             * Phrases
+             * @description The phrases that put the sentence in this theme.
+             */
+            phrases?: string[];
+            /**
+             * Polarity
+             * @enum {string}
+             */
+            polarity: "positive" | "neutral" | "negative";
+            /** Prompt */
+            prompt: string;
+            /** Sentence */
+            sentence: string;
+        };
+        /**
+         * ThemeRow
+         * @description One theme over the scope.
+         */
+        ThemeRow: {
+            client: components["schemas"]["ThemeTally"];
+            /** Label */
+            label: string;
+            /**
+             * Phrases
+             * @description Distinct phrases of the scope filed here.
+             * @default 0
+             */
+            phrases: number;
+            /**
+             * Quotes
+             * @description About `quotes_for`. None for a dismissed theme.
+             */
+            quotes?: components["schemas"]["ThemeQuote"][];
+            /**
+             * Rivals
+             * @description Rivals with a sentence in this theme, most first.
+             */
+            rivals?: components["schemas"]["ThemeTally"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "dismissed";
+            /** Theme Key */
+            theme_key: string;
+            /**
+             * Top Phrases
+             * @description The most used, first.
+             */
+            top_phrases?: string[];
+        };
+        /**
+         * ThemeRuling
+         * @description An analyst's ruling on one theme. Give exactly one kind of change.
+         */
+        ThemeRuling: {
+            /**
+             * Decided By
+             * @default
+             */
+            decided_by: string;
+            /** Label */
+            label?: string | null;
+            /**
+             * Merge Into
+             * @description The key of the theme that takes this one's phrases. This theme is removed.
+             */
+            merge_into?: string | null;
+            /** Status */
+            status?: ("pending" | "approved" | "dismissed") | null;
+        };
+        /**
+         * ThemeTally
+         * @description The scored sentences of one theme about one brand.
+         */
+        ThemeTally: {
+            /**
+             * Answers
+             * @description Answers holding one of those sentences.
+             * @default 0
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+        };
+        /**
          * TrackedPrompt
          * @description A stored prompt.
          */
@@ -6052,6 +6350,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandPerformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_themes_api_projects__project_id__brand_performance_themes_get: {
+        parameters: {
+            query?: {
+                /** @description The tracked brand to quote; the client. */
+                brand?: string | null;
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. Dates win over `period`. */
+                from?: string | null;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                /** @description `latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`. */
+                period?: string | null;
+                /** @description Sentences quoted per theme and polarity. */
+                quotes?: number;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandThemes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rule_theme_api_projects__project_id__brand_performance_themes__theme_key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                theme_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeRuling"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandTheme"];
                 };
             };
             /** @description Validation Error */

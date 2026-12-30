@@ -2158,6 +2158,258 @@
         }
       }
     },
+    "/api/projects/{project_id}/brand-performance/themes": {
+      "get": {
+        "summary": "Brand Themes",
+        "description": "What answers say about each brand, by theme. Reads only; counts are stored sentences.",
+        "operationId": "brand_themes_api_projects__project_id__brand_performance_themes_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 8
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`.",
+              "title": "Period"
+            },
+            "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to read. Dates win over `period`.",
+              "title": "From"
+            },
+            "description": "First day to read. Dates win over `period`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to read.",
+              "title": "To"
+            },
+            "description": "Last day to read."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one topic.",
+              "title": "Topic"
+            },
+            "description": "Keep one topic."
+          },
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "rival",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep questions naming the client, a rival, or neither.",
+              "title": "Names"
+            },
+            "description": "Keep questions naming the client, a rival, or neither."
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The tracked brand to quote; the client.",
+              "title": "Brand"
+            },
+            "description": "The tracked brand to quote; the client."
+          },
+          {
+            "name": "quotes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10,
+              "minimum": 0,
+              "description": "Sentences quoted per theme and polarity.",
+              "default": 3,
+              "title": "Quotes"
+            },
+            "description": "Sentences quoted per theme and polarity."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandThemes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/brand-performance/themes/{theme_key}": {
+      "put": {
+        "summary": "Rule Theme",
+        "description": "Approve, dismiss, rename or merge one theme. Spends nothing; calls no model.",
+        "operationId": "rule_theme_api_projects__project_id__brand_performance_themes__theme_key__put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "theme_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Theme Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeRuling"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandTheme"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/reports": {
       "post": {
         "summary": "Create Report",
@@ -3945,6 +4197,137 @@
         ],
         "title": "BrandTally",
         "description": "One brand inside one question, site or page."
+      },
+      "BrandTheme": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "theme_key": {
+            "type": "string",
+            "title": "Theme Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "The name shown. An analyst can change it."
+          },
+          "proposed_label": {
+            "type": "string",
+            "title": "Proposed Label",
+            "description": "The name the model wrote, kept for the record."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "default": "pending"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "rubric_version": {
+            "type": "string",
+            "title": "Rubric Version",
+            "default": ""
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "description": "Its share of the call that proposed it.",
+            "default": 0.0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_by": {
+            "type": "string",
+            "title": "Decided By",
+            "default": ""
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "theme_key",
+          "label",
+          "proposed_label"
+        ],
+        "title": "BrandTheme",
+        "description": "One theme of a project, as stored."
+      },
+      "BrandThemes": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/BrandScope"
+          },
+          "brands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Brands",
+            "description": "Tracked brands, client first."
+          },
+          "built": {
+            "type": "boolean",
+            "title": "Built",
+            "description": "False until a theme pass has run.",
+            "default": false
+          },
+          "quotes_for": {
+            "type": "string",
+            "title": "Quotes For",
+            "description": "The brand the quotes are about.",
+            "default": ""
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeRow"
+            },
+            "type": "array",
+            "title": "Themes"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/ThemeCoverage"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "BrandThemes",
+        "description": "What AI answers say about each brand, grouped into themes."
       },
       "BrandTopic": {
         "properties": {
@@ -10339,6 +10722,280 @@
         ],
         "title": "TableBlock",
         "description": "Rows and columns, every row the screen holds rather than the visible page."
+      },
+      "ThemeCoverage": {
+        "properties": {
+          "sentences": {
+            "type": "integer",
+            "title": "Sentences",
+            "description": "Scored sentences, without name mix-ups.",
+            "default": 0
+          },
+          "with_phrases": {
+            "type": "integer",
+            "title": "With Phrases",
+            "description": "Of them, carrying at least one phrase.",
+            "default": 0
+          },
+          "in_themes": {
+            "type": "integer",
+            "title": "In Themes",
+            "description": "Of them, under a theme that is not dismissed.",
+            "default": 0
+          },
+          "phrases": {
+            "type": "integer",
+            "title": "Phrases",
+            "description": "Distinct phrases on those sentences.",
+            "default": 0
+          },
+          "sorted": {
+            "type": "integer",
+            "title": "Sorted",
+            "description": "Phrases under a theme that is not dismissed.",
+            "default": 0
+          },
+          "dismissed": {
+            "type": "integer",
+            "title": "Dismissed",
+            "description": "Phrases under a dismissed theme.",
+            "default": 0
+          },
+          "no_theme": {
+            "type": "integer",
+            "title": "No Theme",
+            "description": "Phrases the model said fit no theme.",
+            "default": 0
+          },
+          "unsorted": {
+            "type": "integer",
+            "title": "Unsorted",
+            "description": "Phrases no pass has asked about.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ThemeCoverage",
+        "description": "How much of the scope the themes hold. Sentences are about tracked brands only."
+      },
+      "ThemeQuote": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "polarity": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "neutral",
+              "negative"
+            ],
+            "title": "Polarity"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "phrases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Phrases",
+            "description": "The phrases that put the sentence in this theme."
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers that carry this same sentence.",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "polarity",
+          "sentence",
+          "engine",
+          "prompt"
+        ],
+        "title": "ThemeQuote",
+        "description": "A stored sentence, word for word."
+      },
+      "ThemeRow": {
+        "properties": {
+          "theme_key": {
+            "type": "string",
+            "title": "Theme Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "phrases": {
+            "type": "integer",
+            "title": "Phrases",
+            "description": "Distinct phrases of the scope filed here.",
+            "default": 0
+          },
+          "top_phrases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Top Phrases",
+            "description": "The most used, first."
+          },
+          "client": {
+            "$ref": "#/components/schemas/ThemeTally"
+          },
+          "rivals": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeTally"
+            },
+            "type": "array",
+            "title": "Rivals",
+            "description": "Rivals with a sentence in this theme, most first."
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeQuote"
+            },
+            "type": "array",
+            "title": "Quotes",
+            "description": "About `quotes_for`. None for a dismissed theme."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "theme_key",
+          "label",
+          "status",
+          "client"
+        ],
+        "title": "ThemeRow",
+        "description": "One theme over the scope."
+      },
+      "ThemeRuling": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "dismissed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "merge_into": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Into",
+            "description": "The key of the theme that takes this one's phrases. This theme is removed."
+          },
+          "decided_by": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Decided By",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ThemeRuling",
+        "description": "An analyst's ruling on one theme. Give exactly one kind of change."
+      },
+      "ThemeTally": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers holding one of those sentences.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner"
+        ],
+        "title": "ThemeTally",
+        "description": "The scored sentences of one theme about one brand."
       },
       "TrackedPrompt": {
         "properties": {

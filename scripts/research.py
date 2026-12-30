@@ -1,18 +1,20 @@
 r"""Competitor and prompt research over stored data, from the command line (ADR 0033, 0035).
 
-Eight verbs, all on what a project has already captured:
+Ten verbs, all on what a project has already captured:
 
     brands         list the brands the answers name, with each one's ruling
     discover       read stored answers for brands nobody configured (spends, capped)
     decide         rule on a brand: a rival, an alias of another, or ignored
     sentiment      score how stored answers frame the brand and its rivals (spends, capped)
+    themes         group what the scored sentences say into themes (spends, capped)
+    decide-theme   rule on a theme: approve, dismiss, rename, or merge into another
     prompts        list the prompts the stored Google pages suggest tracking next
     decide-prompt  rule on a suggested prompt: track it, or dismiss it
     volumes        look up search volume for suggested prompts (spends, capped)
     export         write the research workbook
 
-`discover`, `sentiment` and `volumes` are the only verbs that spend. Each
-prints what the pass can cost and stops unless `--approve-spend` is given.
+`discover`, `sentiment`, `themes` and `volumes` are the only verbs that spend.
+Each prints what the pass can cost and stops unless `--approve-spend` is given.
 `discover` stops before the call that could take it past `--budget` (default
 `BRAND_DISCOVERY_BUDGET_USD`); `volumes` before the lookup that could take it
 past `--max-units` (default `SEMRUSH_ENRICHMENT_MAX_UNITS`). `prompts` reads
@@ -25,6 +27,14 @@ project's rulings applied, asks only about sentences nobody has scored, and
 stops before the call that could take it past `--budget` (default
 `SENTIMENT_BACKFILL_BUDGET_USD`).
 
+`themes` works on the short phrases the sentiment judge left on each scored
+sentence (ADR 0041). The first pass asks the judge model to name the few
+themes they fall into; every pass files the phrases nobody has filed under one
+of them. Counts and quotes are never the model's: the Brand performance tab
+reads them from the stored sentences. Themes start `pending` and a client
+report shows only approved ones. It stops before the call that could take it
+past `--budget` (default `THEME_SORT_BUDGET_USD`).
+
 Usage (from the repository root, with the venv python):
     python scripts/research.py brands   --project cb2a739d20a2
     python scripts/research.py discover --project cb2a739d20a2 --approve-spend
@@ -33,6 +43,10 @@ Usage (from the repository root, with the venv python):
     python scripts/research.py sentiment --project cb2a739d20a2 --approve-spend
     python scripts/research.py decide   --project cb2a739d20a2 \
         --alias "citywide business systems" --into "citywide business machines"
+    python scripts/research.py themes   --project cb2a739d20a2
+    python scripts/research.py themes   --project cb2a739d20a2 --approve-spend
+    python scripts/research.py decide-theme --project cb2a739d20a2 --approve pricing \
+        --rename "support=Service and support" --merge cost --into pricing
     python scripts/research.py prompts  --project cb2a739d20a2 --novelty new --limit 30
     python scripts/research.py decide-prompt --project cb2a739d20a2 \
         --track "How much does a copier lease cost?"
@@ -47,6 +61,7 @@ import csv
 import io
 import sys
 from collections import Counter
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -54,9 +69,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from src.core.config import Settings, get_settings  # noqa: E402
+from src.core.sqlite import connect  # noqa: E402
 from src.integrations.openrouter import judge_client  # noqa: E402
 from src.integrations.semrush import SemrushClient  # noqa: E402
 from src.integrations.usage import usage_context  # noqa: E402
+from src.modules.brand.schemas import ThemeStatus  # noqa: E402
+from src.modules.brand.theme_sorter import (  # noqa: E402
+    brand_names,
+    clean_label,
+    estimate_usd,
+    pending_phrases,
+    sort_phrases,
+    stored_phrases,
+    theme_key,
+)
+from src.modules.brand.theme_store import ThemeStore  # noqa: E402
 from src.modules.control_plane.schemas import Project, TrackedPrompt  # noqa: E402
 from src.modules.control_plane.store import ProjectStore  # noqa: E402
 from src.modules.enrichment.keywords import candidates as volume_phrases  # noqa: E402
@@ -433,6 +460,143 @@ def _sentiment(args: argparse.Namespace) -> int:
     return 0 if not held and not summary.skipped_reason else 2
 
 
+def _themes(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    projects, _, research, prompt_ids = _load(args.project)
+    project = projects.get_project(args.project)
+    store = ThemeStore(settings.tracker_db_path)
+    with closing(connect(settings.tracker_db_path)) as conn:
+        phrases = stored_phrases(conn, prompt_ids)
+    themes = store.themes(args.project)
+    stored = store.phrases(args.project)
+    judge = judge_client(settings)
+    model = str(judge.model) if judge is not None else settings.anthropic_judge_model
+    budget = settings.theme_sort_budget_usd if args.budget is None else args.budget
+    todo, done = pending_phrases(phrases, stored, themes)
+    cap = settings.theme_sort_max_phrases_per_run
+    calls, worst = estimate_usd(
+        phrases, todo[:cap], settings, model, labels=[t.label for t in themes]
+    )
+    print(
+        f"{project.name}: {len(phrases)} distinct phrase(s) on scored sentences; "
+        f"{done} already filed, {len(todo)} to file."
+    )
+    if themes:
+        by_status = Counter(t.status for t in themes)
+        print(
+            f"{len(themes)} theme(s) on file ({by_status['approved']} approved, "
+            f"{by_status['pending']} not reviewed, {by_status['dismissed']} dismissed). "
+            "New phrases are filed under them; no theme is added."
+        )
+    elif todo:
+        print("No theme on file: the first call asks the model to name them.")
+    print(f"{calls} call(s) to {model}: at most ${worst:.4f}; hard cap ${budget:.2f}.")
+    if len(todo) > cap:
+        print(f"{len(todo) - cap} phrase(s) are over THEME_SORT_MAX_PHRASES_PER_RUN and wait.")
+    if worst > budget:
+        print("The cap is below the worst case: the pass may stop early and the rest wait.")
+    if not todo:
+        print("Nothing to file. Nothing was spent.")
+        return 0
+    if not args.approve_spend:
+        print("Nothing was spent. Re-run with --approve-spend to build them.")
+        return 0
+    if judge is None:
+        print("No judge model is configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY).")
+        return 1
+    summary = sort_phrases(
+        judge,
+        phrases,
+        settings,
+        project_id=args.project,
+        themes=themes,
+        stored=stored,
+        brands=brand_names(project.client, research.decisions(args.project)),
+        budget_usd=budget,
+        run_id=f"themes-{datetime.now(UTC):%Y%m%dT%H%M%S}",
+        save_themes=store.add_themes,
+        sink=store.file,
+        progress=lambda d, t: print(f"  {d}/{t}", flush=True),
+    )
+    print(summary.model_dump_json(indent=1))
+    counts = Counter(p.theme_key for p in store.phrases(args.project))
+    for theme in store.themes(args.project):
+        print(
+            f"  {counts[theme.theme_key]:>5}  {theme.status:9}  {theme.label}  [{theme.theme_key}]"
+        )
+    print(f"  {counts['']:>5}  no theme fits")
+    held = (
+        summary.held_for_budget
+        + summary.held_for_cap
+        + summary.held_for_outage
+        + summary.held_without_themes
+    )
+    if summary.skipped_reason:
+        print(f"Stopped: {summary.skipped_reason}.")
+    if held or summary.unsorted:
+        print(f"{held + summary.unsorted} phrase(s) were not filed and wait for the next pass.")
+    print("Themes are not reviewed until an analyst rules on them (decide-theme, or the tab).")
+    return 0 if not held and not summary.unsorted and not summary.skipped_reason else 2
+
+
+def _decide_theme(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    projects, _, research, _ = _load(args.project)
+    project = projects.get_project(args.project)
+    store = ThemeStore(settings.tracker_db_path)
+    known = {t.theme_key: t for t in store.themes(args.project)}
+
+    def find(raw: str) -> str | None:
+        key = raw.strip() if raw.strip() in known else theme_key(raw)
+        if key in known:
+            return key
+        by_label = [k for k, t in known.items() if t.label.casefold() == raw.strip().casefold()]
+        return by_label[0] if by_label else None
+
+    by = args.by or ""
+    changed = 0
+    if args.merge and not args.into:
+        print("--merge needs --into: the theme that takes its phrases.")
+        return 2
+    chosen: list[tuple[ThemeStatus, str]] = [("approved", raw) for raw in args.approve or []]
+    chosen += [("dismissed", raw) for raw in args.dismiss or []]
+    chosen += [("pending", raw) for raw in args.pending or []]
+    if not chosen and not args.rename and not args.merge:
+        print("Give --approve, --dismiss, --pending, --rename or --merge.")
+        return 2
+    for status, raw in chosen:
+        key = find(raw)
+        if key is None:
+            print(f"'{raw}' is not a theme of this project; skipped.")
+            continue
+        store.rule(args.project, key, status=status, decided_by=by)
+        print(f"{status:9} {known[key].label}")
+        changed += 1
+    brands = brand_names(project.client, research.decisions(args.project))
+    for pair in args.rename or []:
+        raw, _, wanted = pair.partition("=")
+        key = find(raw)
+        label = clean_label(wanted, brands)
+        if key is None or label is None:
+            print(
+                f"'{pair}' was skipped: give THEME=New name, 2 to 40 letters, digits or "
+                "spaces, not a tracked brand's name."
+            )
+            continue
+        store.rule(args.project, key, label=label, decided_by=by)
+        print(f"renamed   {known[key].label} -> {label}")
+        changed += 1
+    for raw in args.merge or []:
+        key, into = find(raw), find(args.into)
+        kept = store.merge(args.project, key, into, decided_by=by) if key and into else None
+        if kept is None:
+            print(f"'{raw}' was not merged: both themes must exist and differ.")
+            continue
+        print(f"merged    {known[key].label if key else raw} -> {kept.label}")
+        changed += 1
+    return 0 if changed else 2
+
+
 def _discover(args: argparse.Namespace) -> int:
     settings = get_settings()
     projects, db, research, prompt_ids = _load(args.project)
@@ -578,6 +742,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     sentiment.add_argument("--approve-spend", action="store_true")
     sentiment.set_defaults(run=_sentiment)
+
+    themes = verbs.add_parser("themes", help="Group what the scored sentences say into themes.")
+    themes.add_argument("--project", required=True)
+    themes.add_argument("--budget", type=float, help="Hard cap in USD for this pass.")
+    themes.add_argument("--approve-spend", action="store_true")
+    themes.set_defaults(run=_themes)
+
+    theme = verbs.add_parser("decide-theme", help="Rule on themes.")
+    theme.add_argument("--project", required=True)
+    theme.add_argument("--approve", action="append", help="Theme key or name; repeatable.")
+    theme.add_argument("--dismiss", action="append", help="Theme key or name; repeatable.")
+    theme.add_argument("--pending", action="append", help="Return a theme to not reviewed.")
+    theme.add_argument("--rename", action="append", help="THEME=New name; repeatable.")
+    theme.add_argument("--merge", action="append", help="Theme whose phrases move; repeatable.")
+    theme.add_argument("--into", help="With --merge: the theme that takes them.")
+    theme.add_argument("--by", help="Who ruled.")
+    theme.set_defaults(run=_decide_theme)
 
     decide = verbs.add_parser("decide", help="Rule on discovered brands.")
     decide.add_argument("--project", required=True)

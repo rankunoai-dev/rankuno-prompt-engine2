@@ -15,6 +15,7 @@ import {
     type ActionUpdate,
     type AlertDestinationUpdate,
     type BrandFilters,
+    type BrandThemeFilters,
     type BrandTrendFilters,
     type Engine,
     type ReportRecord,
@@ -22,6 +23,7 @@ import {
     type WorkbookRequest,
     type RunJob,
     type SamplingPolicy,
+    type ThemeRuling,
 } from "./endpoints";
 
 export const qk = {
@@ -63,6 +65,20 @@ export const qk = {
             [...f.engines].sort().join(","),
             f.topic ?? "",
             f.names ?? "",
+        ] as const,
+    brandThemes: (id: string, f: BrandThemeFilters) =>
+        [
+            "projects",
+            id,
+            "brand-performance",
+            "themes",
+            f.period,
+            f.from ?? "",
+            f.to ?? "",
+            [...f.engines].sort().join(","),
+            f.topic ?? "",
+            f.names ?? "",
+            f.brand ?? "",
         ] as const,
     brandTrend: (id: string, f: BrandTrendFilters) =>
         [
@@ -379,6 +395,29 @@ export function useBrandTrend(id: string | undefined, filters: BrandTrendFilters
         queryFn: ({ signal }) => endpoints.brandTrend(id!, filters, { signal }),
         enabled: !!id,
         placeholderData: (previous) => previous,
+    });
+}
+
+/** Counted from stored sentences on each request; the last view stays up while a filter loads. */
+export function useBrandThemes(id: string | undefined, filters: BrandThemeFilters) {
+    return useQuery({
+        queryKey: qk.brandThemes(id ?? "", filters),
+        queryFn: ({ signal }) => endpoints.brandThemes(id!, filters, { signal }),
+        enabled: !!id,
+        placeholderData: (previous) => previous,
+    });
+}
+
+/** Approve, dismiss, rename or merge a theme, then read the themes again. */
+export function useRuleTheme(projectId: string) {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: ({ themeKey, body }: { themeKey: string; body: ThemeRuling }) =>
+            endpoints.ruleTheme(projectId, themeKey, body),
+        onSuccess: () =>
+            client.invalidateQueries({
+                queryKey: ["projects", projectId, "brand-performance", "themes"],
+            }),
     });
 }
 

@@ -566,6 +566,39 @@ GET /api/projects/{id}/brand-performance/trend    read-only, outside the owner g
 A period is read by the same code as the page, so the newest point and the page
 for that period cannot disagree. The cost is one page read per period.
 
+### Themes (ADR 0041) — `src/modules/brand`
+
+What each brand is praised or criticised for. A model names the themes and
+files phrases; every count and quote is read from stored sentences.
+
+```
+mention_judgements.attributes ─▶ theme_sorter.stored_phrases()    the short phrases the sentiment judge kept
+scripts/research.py themes --approve-spend
+                              ─▶ theme_sorter.sort_phrases()      one call names the themes, the rest file phrases by number
+                              ─▶ theme_store                      brand_themes, theme_phrases; a ruling outlives a pass
+rollup.read_scope()           ─▶ themes.build_brand_themes()      the page's scope; sentences grouped by their phrases' theme
+GET /api/projects/{id}/brand-performance/themes               read-only, outside the owner guard, no vendor
+PUT /api/projects/{id}/brand-performance/themes/{theme_key}   owner only; approve, rename, merge, dismiss; no model
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `theme_sorter.clean_label` | A theme name is 2 to 40 plain characters and never a tracked brand's name; anything else is dropped |
+| `theme_sorter._assign_schema` | The filing reply can hold only the numbers of the phrases and themes it was shown |
+| `theme_sorter.estimate_usd` | Calls and worst-case price, printed by the dry run before anything is spent |
+| `theme_sorter.sort_phrases` | Stops before the call that could pass the dollar cap, at the phrase cap, or after three failures in a row. Each call's result is stored at once |
+| `theme_sorter.pending_phrases` | What is left to file: the most used first; a phrase filed under the current rubric is not asked again |
+| `theme_store.add_themes` | Insert only. A theme on file keeps its name and its ruling whatever a later pass returns |
+| `theme_store.merge` | Moves the phrases, adds the price paid, removes the source theme |
+| `themes.build_brand_themes` | One tally per theme and brand; a sentence counts once per theme and brand. Quotes are stored sentences, deduplicated, with the answers that carry each |
+| `themes._readable` | A quote without its markup: a link keeps its label, escapes and table bars go, no word changes |
+| `themes._quotable` | A heading or a bare name is counted and never quoted; whole sentences come before long clauses |
+| `rollup.read_scope` | The scope both the page and the themes read, cited pages included |
+
+A phrase is untrusted text from a public answer. It reaches the model as one
+numbered line under a rule that it is data, and nothing the model writes about
+it is kept except a theme number.
+
 ### Charts and dashboards (ADR 0036)
 
 One rule set, three media. A chart never shows an unmeasured value as zero,
