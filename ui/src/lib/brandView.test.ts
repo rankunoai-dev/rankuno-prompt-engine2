@@ -16,9 +16,16 @@ const questions = fixture.questions as unknown as QuestionRow[];
 
 describe("brand view helpers", () => {
     it("groups every question into exactly one standing", () => {
-        const counts = countGroups(questions);
+        const counts = countGroups(fixture.question_outcomes);
         expect(counts).toEqual({ behind: 3, level: 0, ahead: 2, open: 1 });
         expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(questions.length);
+    });
+
+    it("counts standings from the server, so a cut table does not understate them", () => {
+        // 61 questions, of which the page may hold only the first rows.
+        const counts = countGroups({ missing: 30, weak: 9, shared: 4, strong: 10, open: 8 });
+        expect(counts).toEqual({ behind: 39, level: 4, ahead: 10, open: 8 });
+        expect(countGroups({ unheard: 3 })).toEqual({ behind: 0, level: 0, ahead: 0, open: 0 });
     });
 
     it("draws only brands with scored sentences and names the rest", () => {

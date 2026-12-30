@@ -6,6 +6,9 @@
     "available_periods": [
       "2026-09"
     ],
+    "available_weeks": [
+      "2026-W37"
+    ],
     "runs": [
       {
         "run_id": "run-sep001",
@@ -1974,6 +1977,12 @@
     }
   ],
   "total_questions": 6,
+  "question_outcomes": {
+    "missing": 1,
+    "weak": 2,
+    "strong": 2,
+    "open": 1
+  },
   "total_domains": 7,
   "total_pages": 7,
   "notes": [

@@ -1,7 +1,8 @@
-"""What the brand performance view returns (ADR 0039)."""
+"""What the brand performance views return (ADR 0039, ADR 0040)."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import Field
@@ -18,12 +19,18 @@ __all__ = [
     "BrandSentiment",
     "BrandTally",
     "BrandTopic",
+    "BrandTrend",
     "NamingOrder",
     "QuestionEngine",
     "QuestionKind",
     "QuestionRow",
     "SourceOwner",
     "SourceRow",
+    "TrendBrand",
+    "TrendCell",
+    "TrendChange",
+    "TrendPoint",
+    "TrendScope",
     "UnreviewedBrands",
 ]
 
@@ -38,8 +45,16 @@ class BrandScope(StrictModel):
 
     lob: str
     brand: str
-    period: str = Field(description="`all`, or the month `YYYY-MM` the runs fall in.")
-    available_periods: list[str] = Field(default_factory=list)
+    period: str = Field(
+        description="`all`, the month `YYYY-MM` or week `YYYY-Www` the runs started in, or "
+        "the days `from..to`."
+    )
+    available_periods: list[str] = Field(
+        default_factory=list, description="Months that hold a run, newest first."
+    )
+    available_weeks: list[str] = Field(
+        default_factory=list, description="ISO weeks that hold a run, newest first."
+    )
     runs: list[VisibilityRun] = Field(default_factory=list)
     engines: list[str] = Field(default_factory=list)
     topics: list[str] = Field(
@@ -210,6 +225,89 @@ class BrandPerformance(StrictModel):
         description="An engine's own search and map links by kind. In no share or total.",
     )
     total_questions: int = 0
+    question_outcomes: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Questions by standing, counted over all of them and not only over the "
+            "rows kept, so a cut table cannot understate a count."
+        ),
+    )
     total_domains: int = 0
     total_pages: int = 0
+    notes: list[str] = Field(default_factory=list)
+
+
+# -- over time (ADR 0040) -------------------------------------------------------------
+
+
+class TrendPoint(StrictModel):
+    """One week or month on the time axis."""
+
+    key: str = Field(description="`2026-W51` or `2026-12`.")
+    start: date
+    end: date
+    runs: int = 0
+    answers: int = Field(default=0, description="Zero where no run started in the period: a gap.")
+    prompts: int = 0
+    engines: list[str] = Field(default_factory=list)
+
+
+class TrendCell(StrictModel):
+    """One brand in one period, counted as the brand table counts it."""
+
+    named: VisibilityRate
+    share: float | None = Field(
+        default=None, description="Its share of the period's tracked mentions."
+    )
+    order: NamingOrder
+    cited: VisibilityRate
+    favourable: VisibilityRate = Field(
+        description="Positive sentences over scored ones; no trials means not scored."
+    )
+
+
+class TrendBrand(StrictModel):
+    """A tracked brand across the periods."""
+
+    brand: str
+    owner: Literal["client", "competitor"]
+    named: int = Field(default=0, description="Answers naming it over all periods shown.")
+    points: list[TrendCell | None] = Field(
+        default_factory=list, description="One per period; null where the period is a gap."
+    )
+
+
+class TrendChange(StrictModel):
+    """A period that was not asked what the period before it was asked."""
+
+    index: int = Field(description="Position of the period on the time axis.")
+    prompts_added: int = 0
+    prompts_removed: int = 0
+    engines_added: list[str] = Field(default_factory=list)
+    engines_removed: list[str] = Field(default_factory=list)
+
+
+class TrendScope(StrictModel):
+    """What the trend was counted over."""
+
+    lob: str
+    brand: str
+    grain: Literal["week", "month"]
+    matched: bool = Field(
+        default=False, description="Only questions answered in every period shown are counted."
+    )
+    engines: list[str] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list)
+    answers: int = 0
+    prompts: int = 0
+    unreadable_answers: int = 0
+
+
+class BrandTrend(StrictModel):
+    """Every tracked brand, period by period."""
+
+    scope: TrendScope
+    points: list[TrendPoint] = Field(default_factory=list)
+    brands: list[TrendBrand] = Field(default_factory=list)
+    changes: list[TrendChange] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

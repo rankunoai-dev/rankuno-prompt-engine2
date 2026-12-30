@@ -22,9 +22,11 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Sequence
+from datetime import date
 from typing import Final, Literal
 
 from src.modules.brand.answers import AnswerSet, BrandAnswer, read_answers
+from src.modules.brand.periods import resolve_period
 from src.modules.brand.schemas import (
     BrandEngine,
     BrandPerformance,
@@ -52,7 +54,6 @@ from src.modules.reporting.visibility import (
     _owns,
     _page_kinds,
     _rate,
-    _resolve_scope,
 )
 from src.modules.reporting.workbook import NOT_ABOUT
 from src.modules.research.brands import SampleKey, brand_key
@@ -477,6 +478,8 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
     prompt_ids: Collection[str],
     *,
     period: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     engines: Collection[str] | None = None,
     topic: str | None = None,
     names: QuestionKind | None = None,
@@ -489,7 +492,9 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         conn: A connection to the tracker database. Only read.
         client: The project's brand, domains and rivals.
         prompt_ids: The prompts the project tracks.
-        period: `latest` (default), `all`, or a month `YYYY-MM`.
+        period: `latest` (default), `all`, a month `YYYY-MM` or a week `YYYY-Www`.
+        date_from: First day to read. Dates win over `period`.
+        date_to: Last day to read.
         engines: Platforms to keep; `None` keeps every platform sampled.
         topic: Keep one topic.
         names: Keep questions that name the client, a rival, or neither.
@@ -498,10 +503,10 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         enrichment: What the paid passes have stored; nothing here starts one.
 
     Raises:
-        ValueError: `period` is none of the three accepted forms.
+        ValueError: `period` is none of the accepted forms, or the dates are out of order.
     """
     extra = enrichment or Enrichment()
-    runs, period_name, months = _resolve_scope(conn, client.lob, period)
+    runs, period_name, months, weeks = resolve_period(conn, client.lob, period, date_from, date_to)
     data = read_answers(
         conn,
         client,
@@ -517,6 +522,7 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         brand=client.brand_name,
         period=period_name,
         available_periods=months,
+        available_weeks=weeks,
         runs=[VisibilityRun(run_id=run_id, started_at=started) for run_id, started in runs],
         engines=sorted({a.base.engine for a in data.answers}),
         topics=data.topics,
@@ -552,6 +558,7 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         pages=sources.table(pages, cap),
         platform_links=sources.platform_links(),
         total_questions=len(questions),
+        question_outcomes=dict(Counter(q.outcome.value for q in questions)),
         total_domains=len(domains),
         total_pages=len(pages),
         notes=_notes(scope, data, brands, _missing_spellings(data, extra, read)),

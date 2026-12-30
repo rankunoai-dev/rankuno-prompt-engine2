@@ -428,6 +428,16 @@ the sites and pages the answers cite. Share of mentions is a plain share and
 naming order is a separate column. A rival nobody has scored for sentiment says
 "not scored". The route only reads and calls no vendor.
 
+The same tab shows those figures **over time**
+(`GET /api/projects/{id}/brand-performance/trend`, ADR 0040): one point per week
+or month for the client and every tracked rival. Each point is counted by the
+page's own code over the runs that started in that period, so a point and the
+page for that period agree. A period nobody ran in is a gap in the line, never
+a zero. A dashed line marks a period whose questions or platforms differ from
+the one before, and "Same questions only" keeps the questions asked in every
+period shown. The page's own period can be a month, a week (`2026-W51`), every
+run, or two days (`from`, `to`).
+
 The Visibility tab splits citations by **kind of page** (ADR 0037): listicle, review
 site, product page, blog, academic, forum, video, PDF, news, support,
 reference, map listing, shopping listing, homepage, other. It gives the share
@@ -516,8 +526,9 @@ src/modules/enrichment/
 src/modules/brand/
                    answers (one record per stored answer: who is named, in what
                    order, who is linked, how each is described), rollup (brands,
-                   questions, topics, sources), schemas; served by
-                   control_plane/brand_routes (ADR 0039)
+                   questions, topics, sources), periods (weeks, months and the
+                   page's period), trend (one point per period, ADR 0040),
+                   schemas; served by control_plane/brand_routes (ADR 0039)
 src/modules/reporting/
                    visibility (the overview rollup), visibility_inputs (what the paid
                    passes stored), citation_sheet (kinds of page, in the workbook),

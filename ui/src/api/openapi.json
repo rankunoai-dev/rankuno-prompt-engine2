@@ -1828,16 +1828,54 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "maxLength": 7
+                  "maxLength": 8
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`.",
+              "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`.",
               "title": "Period"
             },
-            "description": "`latest` (the newest month with a run), `all`, or a month `YYYY-MM`."
+            "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to read. Dates win over `period`.",
+              "title": "From"
+            },
+            "description": "First day to read. Dates win over `period`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to read.",
+              "title": "To"
+            },
+            "description": "Last day to read."
           },
           {
             "name": "engine",
@@ -1922,6 +1960,187 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BrandPerformance"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/brand-performance/trend": {
+      "get": {
+        "summary": "Brand Trend",
+        "description": "Every tracked brand period by period. Reads only; a period without a run is a gap.",
+        "operationId": "brand_trend_api_projects__project_id__brand_performance_trend_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "week",
+                "month"
+              ],
+              "type": "string",
+              "description": "One point per `week` or `month`.",
+              "default": "week",
+              "title": "Grain"
+            },
+            "description": "One point per `week` or `month`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to read.",
+              "title": "From"
+            },
+            "description": "First day to read."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to read.",
+              "title": "To"
+            },
+            "description": "Last day to read."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one topic.",
+              "title": "Topic"
+            },
+            "description": "Keep one topic."
+          },
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "rival",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep questions naming the client, a rival, or neither.",
+              "title": "Names"
+            },
+            "description": "Keep questions naming the client, a rival, or neither."
+          },
+          {
+            "name": "matched",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Count only the questions answered in every period shown.",
+              "default": false,
+              "title": "Matched"
+            },
+            "description": "Count only the questions answered in every period shown."
+          },
+          {
+            "name": "points",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 104,
+              "minimum": 1,
+              "default": 26,
+              "title": "Points"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandTrend"
                 }
               }
             }
@@ -3434,6 +3653,14 @@
             "title": "Total Questions",
             "default": 0
           },
+          "question_outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Question Outcomes",
+            "description": "Questions by standing, counted over all of them and not only over the rows kept, so a cut table cannot understate a count."
+          },
           "total_domains": {
             "type": "integer",
             "title": "Total Domains",
@@ -3533,14 +3760,23 @@
           "period": {
             "type": "string",
             "title": "Period",
-            "description": "`all`, or the month `YYYY-MM` the runs fall in."
+            "description": "`all`, the month `YYYY-MM` or week `YYYY-Www` the runs started in, or the days `from..to`."
           },
           "available_periods": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Available Periods"
+            "title": "Available Periods",
+            "description": "Months that hold a run, newest first."
+          },
+          "available_weeks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Weeks",
+            "description": "ISO weeks that hold a run, newest first."
           },
           "runs": {
             "items": {
@@ -3752,6 +3988,48 @@
         ],
         "title": "BrandTopic",
         "description": "One topic of the question set, split by intent."
+      },
+      "BrandTrend": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/TrendScope"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/TrendBrand"
+            },
+            "type": "array",
+            "title": "Brands"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TrendChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "BrandTrend",
+        "description": "Every tracked brand, period by period."
       },
       "Bucket": {
         "type": "string",
@@ -10385,6 +10663,245 @@
         "type": "object",
         "title": "TrackedPromptUpdate",
         "description": "Partial update; only supplied fields change. Overrides can be cleared as a whole."
+      },
+      "TrendBrand": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "named": {
+            "type": "integer",
+            "title": "Named",
+            "description": "Answers naming it over all periods shown.",
+            "default": 0
+          },
+          "points": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrendCell"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "One per period; null where the period is a gap."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner"
+        ],
+        "title": "TrendBrand",
+        "description": "A tracked brand across the periods."
+      },
+      "TrendCell": {
+        "properties": {
+          "named": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "Its share of the period's tracked mentions."
+          },
+          "order": {
+            "$ref": "#/components/schemas/NamingOrder"
+          },
+          "cited": {
+            "$ref": "#/components/schemas/VisibilityRate"
+          },
+          "favourable": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Positive sentences over scored ones; no trials means not scored."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "named",
+          "order",
+          "cited",
+          "favourable"
+        ],
+        "title": "TrendCell",
+        "description": "One brand in one period, counted as the brand table counts it."
+      },
+      "TrendChange": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "Position of the period on the time axis."
+          },
+          "prompts_added": {
+            "type": "integer",
+            "title": "Prompts Added",
+            "default": 0
+          },
+          "prompts_removed": {
+            "type": "integer",
+            "title": "Prompts Removed",
+            "default": 0
+          },
+          "engines_added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines Added"
+          },
+          "engines_removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines Removed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index"
+        ],
+        "title": "TrendChange",
+        "description": "A period that was not asked what the period before it was asked."
+      },
+      "TrendPoint": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "`2026-W51` or `2026-12`."
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Zero where no run started in the period: a gap.",
+            "default": 0
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts",
+            "default": 0
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "start",
+          "end"
+        ],
+        "title": "TrendPoint",
+        "description": "One week or month on the time axis."
+      },
+      "TrendScope": {
+        "properties": {
+          "lob": {
+            "type": "string",
+            "title": "Lob"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "grain": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ],
+            "title": "Grain"
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched",
+            "description": "Only questions answered in every period shown are counted.",
+            "default": false
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "default": 0
+          },
+          "prompts": {
+            "type": "integer",
+            "title": "Prompts",
+            "default": 0
+          },
+          "unreadable_answers": {
+            "type": "integer",
+            "title": "Unreadable Answers",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lob",
+          "brand",
+          "grain"
+        ],
+        "title": "TrendScope",
+        "description": "What the trend was counted over."
       },
       "TrustShare": {
         "properties": {

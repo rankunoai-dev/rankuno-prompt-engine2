@@ -273,6 +273,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/brand-performance/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Trend
+         * @description Every tracked brand period by period. Reads only; a period without a run is a gap.
+         */
+        get: operations["brand_trend_api_projects__project_id__brand_performance_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/branding/logo": {
         parameters: {
             query?: never;
@@ -1176,6 +1196,13 @@ export interface components {
              * @description An engine's own search and map links by kind. In no share or total.
              */
             platform_links?: components["schemas"]["SourceRow"][];
+            /**
+             * Question Outcomes
+             * @description Questions by standing, counted over all of them and not only over the rows kept, so a cut table cannot understate a count.
+             */
+            question_outcomes?: {
+                [key: string]: number;
+            };
             /** Questions */
             questions?: components["schemas"]["QuestionRow"][];
             scope: components["schemas"]["BrandScope"];
@@ -1233,8 +1260,16 @@ export interface components {
              * @default 0
              */
             answers: number;
-            /** Available Periods */
+            /**
+             * Available Periods
+             * @description Months that hold a run, newest first.
+             */
             available_periods?: string[];
+            /**
+             * Available Weeks
+             * @description ISO weeks that hold a run, newest first.
+             */
+            available_weeks?: string[];
             /** Brand */
             brand: string;
             /**
@@ -1261,7 +1296,7 @@ export interface components {
             other_prompts: number;
             /**
              * Period
-             * @description `all`, or the month `YYYY-MM` the runs fall in.
+             * @description `all`, the month `YYYY-MM` or week `YYYY-Www` the runs started in, or the days `from..to`.
              */
             period: string;
             /**
@@ -1382,6 +1417,21 @@ export interface components {
             share: number;
             /** Topic */
             topic: string;
+        };
+        /**
+         * BrandTrend
+         * @description Every tracked brand, period by period.
+         */
+        BrandTrend: {
+            /** Brands */
+            brands?: components["schemas"]["TrendBrand"][];
+            /** Changes */
+            changes?: components["schemas"]["TrendChange"][];
+            /** Notes */
+            notes?: string[];
+            /** Points */
+            points?: components["schemas"]["TrendPoint"][];
+            scope: components["schemas"]["TrendScope"];
         };
         /**
          * Bucket
@@ -4311,6 +4361,150 @@ export interface components {
             subtopic?: string | null;
         };
         /**
+         * TrendBrand
+         * @description A tracked brand across the periods.
+         */
+        TrendBrand: {
+            /** Brand */
+            brand: string;
+            /**
+             * Named
+             * @description Answers naming it over all periods shown.
+             * @default 0
+             */
+            named: number;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Points
+             * @description One per period; null where the period is a gap.
+             */
+            points?: (components["schemas"]["TrendCell"] | null)[];
+        };
+        /**
+         * TrendCell
+         * @description One brand in one period, counted as the brand table counts it.
+         */
+        TrendCell: {
+            cited: components["schemas"]["VisibilityRate"];
+            /** @description Positive sentences over scored ones; no trials means not scored. */
+            favourable: components["schemas"]["VisibilityRate"];
+            named: components["schemas"]["VisibilityRate"];
+            order: components["schemas"]["NamingOrder"];
+            /**
+             * Share
+             * @description Its share of the period's tracked mentions.
+             */
+            share?: number | null;
+        };
+        /**
+         * TrendChange
+         * @description A period that was not asked what the period before it was asked.
+         */
+        TrendChange: {
+            /** Engines Added */
+            engines_added?: string[];
+            /** Engines Removed */
+            engines_removed?: string[];
+            /**
+             * Index
+             * @description Position of the period on the time axis.
+             */
+            index: number;
+            /**
+             * Prompts Added
+             * @default 0
+             */
+            prompts_added: number;
+            /**
+             * Prompts Removed
+             * @default 0
+             */
+            prompts_removed: number;
+        };
+        /**
+         * TrendPoint
+         * @description One week or month on the time axis.
+         */
+        TrendPoint: {
+            /**
+             * Answers
+             * @description Zero where no run started in the period: a gap.
+             * @default 0
+             */
+            answers: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Key
+             * @description `2026-W51` or `2026-12`.
+             */
+            key: string;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /**
+         * TrendScope
+         * @description What the trend was counted over.
+         */
+        TrendScope: {
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Grain
+             * @enum {string}
+             */
+            grain: "week" | "month";
+            /** Lob */
+            lob: string;
+            /**
+             * Matched
+             * @description Only questions answered in every period shown are counted.
+             * @default false
+             */
+            matched: boolean;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /** Topics */
+            topics?: string[];
+            /**
+             * Unreadable Answers
+             * @default 0
+             */
+            unreadable_answers: number;
+        };
+        /**
          * TrustShare
          * @description What kind of sites an engine cites for this project.
          */
@@ -5831,11 +6025,15 @@ export interface operations {
             query?: {
                 /** @description Keep only these platforms; repeat the parameter. */
                 engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. Dates win over `period`. */
+                from?: string | null;
                 limit?: number;
                 /** @description Keep questions naming the client, a rival, or neither. */
                 names?: ("client" | "rival" | "none") | null;
-                /** @description `latest` (the newest month with a run), `all`, or a month `YYYY-MM`. */
+                /** @description `latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`. */
                 period?: string | null;
+                /** @description Last day to read. */
+                to?: string | null;
                 /** @description Keep one topic. */
                 topic?: string | null;
             };
@@ -5854,6 +6052,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandPerformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_trend_api_projects__project_id__brand_performance_trend_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. */
+                from?: string | null;
+                /** @description One point per `week` or `month`. */
+                grain?: "week" | "month";
+                /** @description Count only the questions answered in every period shown. */
+                matched?: boolean;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                points?: number;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandTrend"];
                 };
             };
             /** @description Validation Error */

@@ -12,6 +12,7 @@ import {
     Card,
     Col,
     Empty,
+    Input,
     Row,
     Segmented,
     Select,
@@ -53,11 +54,15 @@ import {
     words,
     type OutcomeGroup,
 } from "@/lib/brandView";
+import { periodLabel } from "@/lib/brandTrend";
 import { BrandCharts, SourceBars, TopicGrid } from "./brands/BrandCharts";
+import { BrandTrends } from "./brands/BrandTrendCharts";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
 const LATEST = "latest";
+/** Not a period the server knows: it opens the two day fields. */
+const CUSTOM = "custom";
 const NOWRAP = { whiteSpace: "nowrap" } as const;
 
 const NAMES: { value: QuestionKind | typeof ALL; label: string }[] = [
@@ -66,17 +71,6 @@ const NAMES: { value: QuestionKind | typeof ALL; label: string }[] = [
     { value: "client", label: "Name you" },
     { value: "rival", label: "Name a rival" },
 ];
-
-function monthLabel(period: string): string {
-    if (period === ALL) return "All runs";
-    const [year, month] = period.split("-").map(Number);
-    if (!year || !month) return period;
-    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-    });
-}
 
 const Small = ({ children }: { children: ReactNode }) => (
     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -323,7 +317,7 @@ function PlatformRows({ row }: { row: QuestionRow }) {
 
 function Questions({ view }: { view: BrandPerformance }) {
     const [group, setGroup] = useState<OutcomeGroup | typeof ALL>(ALL);
-    const counts = countGroups(view.questions);
+    const counts = countGroups(view.question_outcomes);
     const rows =
         group === ALL
             ? view.questions
@@ -384,7 +378,7 @@ function Questions({ view }: { view: BrandPerformance }) {
                         value={group}
                         onChange={(value) => setGroup(value as OutcomeGroup | typeof ALL)}
                         options={[
-                            { value: ALL, label: `All (${num(view.questions.length)})` },
+                            { value: ALL, label: `All (${num(view.total_questions)})` },
                             ...(Object.keys(GROUP_LABEL) as OutcomeGroup[]).map((key) => ({
                                 value: key,
                                 label: `${GROUP_LABEL[key]} (${num(counts[key])})`,
@@ -437,7 +431,7 @@ function Sources({ view }: { view: BrandPerformance }) {
                             <a
                                 href={`https://${key}`}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 style={{ wordBreak: "break-all" }}
                             >
                                 {key}
@@ -543,11 +537,30 @@ export function BrandPerformancePage() {
     const { project } = useOutletContext<{ project: Project }>();
     const [filters, setFilters] = useState<BrandFilters>({
         period: LATEST,
+        from: null,
+        to: null,
         engines: [],
         topic: null,
         names: null,
     });
+    // The two day fields as typed. They reach the filters only while they make a span.
+    const [days, setDays] = useState<{ from: string; to: string } | null>(null);
     const set = (change: Partial<BrandFilters>) => setFilters((now) => ({ ...now, ...change }));
+    const backwards = !!days && !!days.from && !!days.to && days.from > days.to;
+    const setDay = (change: { from?: string; to?: string }) => {
+        const next = { from: "", to: "", ...days, ...change };
+        setDays(next);
+        if (!(next.from && next.to && next.from > next.to))
+            set({ from: next.from || null, to: next.to || null });
+    };
+    const setPeriod = (period: string) => {
+        if (period === CUSTOM) {
+            setDays({ from: "", to: "" });
+            return;
+        }
+        setDays(null);
+        set({ period, from: null, to: null });
+    };
     const { data: view, isLoading, error } = useBrandPerformance(project.id, filters);
 
     if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
@@ -571,7 +584,7 @@ export function BrandPerformancePage() {
             subtitle={project.name}
             projectId={project.id}
             scope={[
-                { label: "Period", value: monthLabel(scope.period) },
+                { label: "Period", value: periodLabel(scope.period) },
                 {
                     label: "Platforms",
                     value: filters.engines.length
@@ -586,19 +599,72 @@ export function BrandPerformancePage() {
         >
             <Space direction="vertical" size={12} style={{ width: "100%" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-                    <Select
-                        aria-label="Period"
-                        value={filters.period === LATEST ? scope.period : filters.period}
-                        onChange={(period) => set({ period })}
-                        style={{ minWidth: 170 }}
-                        options={[
-                            ...scope.available_periods.map((month) => ({
-                                value: month,
-                                label: monthLabel(month),
-                            })),
-                            { value: ALL, label: monthLabel(ALL) },
-                        ]}
-                    />
+                    <span data-testid="period-select">
+                        <Select
+                            aria-label="Period"
+                            value={
+                                days
+                                    ? CUSTOM
+                                    : filters.period === LATEST
+                                      ? scope.period
+                                      : filters.period
+                            }
+                            onChange={setPeriod}
+                            style={{ minWidth: 230 }}
+                            options={[
+                                {
+                                    label: "Months",
+                                    options: scope.available_periods.map((month) => ({
+                                        value: month,
+                                        label: periodLabel(month),
+                                    })),
+                                },
+                                {
+                                    label: "Weeks",
+                                    options: scope.available_weeks.map((week) => ({
+                                        value: week,
+                                        label: periodLabel(week),
+                                    })),
+                                },
+                                {
+                                    label: "More",
+                                    options: [
+                                        { value: ALL, label: periodLabel(ALL) },
+                                        { value: CUSTOM, label: "Between two days" },
+                                    ],
+                                },
+                            ]}
+                        />
+                    </span>
+                    {days && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <Input
+                                type="date"
+                                aria-label="First day"
+                                value={days.from}
+                                max={days.to || undefined}
+                                status={backwards ? "error" : undefined}
+                                onChange={(e) => setDay({ from: e.target.value })}
+                                style={{ width: 150 }}
+                            />
+                            <Typography.Text type="secondary">to</Typography.Text>
+                            <Input
+                                type="date"
+                                aria-label="Last day"
+                                value={days.to}
+                                min={days.from || undefined}
+                                status={backwards ? "error" : undefined}
+                                onChange={(e) => setDay({ to: e.target.value })}
+                                style={{ width: 150 }}
+                            />
+                            {backwards && (
+                                <Typography.Text type="danger" data-testid="days-error">
+                                    The first day is after the last, so the days are not applied
+                                    yet.
+                                </Typography.Text>
+                            )}
+                        </span>
+                    )}
                     <Select
                         aria-label="Platforms"
                         mode="multiple"
@@ -665,12 +731,16 @@ export function BrandPerformancePage() {
                     />
                 )}
                 {empty ? (
-                    <Empty description="No stored answer to compare in this period with these filters." />
+                    <>
+                        <Empty description="No stored answer to compare in this period with these filters." />
+                        <BrandTrends projectId={project.id} filters={filters} pageEmpty />
+                    </>
                 ) : (
                     <>
                         <Typography.Text strong>Brand comparison</Typography.Text>
                         <BrandCharts view={view} />
                         <Brands view={view} />
+                        <BrandTrends projectId={project.id} filters={filters} pageEmpty={false} />
                         <Typography.Text strong>Questions</Typography.Text>
                         <Row gutter={[12, 12]}>
                             <Col span={24}>

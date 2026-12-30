@@ -6,10 +6,16 @@ import type {
     BrandPerformance,
     BrandRow,
     BrandTally,
+    BrandTrend,
     SourceRow,
+    TrendBrand,
+    TrendCell,
+    TrendChange,
+    TrendPoint,
     VisibilityRate,
 } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
+import { changeText, pointLabel } from "@/lib/brandTrend";
 import { OUTCOME, linkKind, ownerWord, words } from "@/lib/brandView";
 import { link, rate, table, type Cell, type ExportBlock, type Field } from "./doc";
 
@@ -207,3 +213,98 @@ export const sourceBlocks = (view: BrandPerformance): ExportBlock[] => [
           ]
         : []),
 ];
+
+interface PeriodLine {
+    point: TrendPoint;
+    change: TrendChange | undefined;
+}
+interface BrandLine {
+    point: TrendPoint;
+    brand: TrendBrand;
+    cell: TrendCell;
+}
+
+/**
+ * The trend as a file (ADR 0040): what each period held, then every tracked
+ * brand in every period that has an answer. A period nobody ran in is in the
+ * first table with no run, and in no row of the second: it has no figure.
+ */
+export function trendBlocks(trend: BrandTrend): ExportBlock[] {
+    const { grain, matched } = trend.scope;
+    const unit = grain === "week" ? "Week starting" : "Month";
+    const when = (r: { point: TrendPoint }) => pointLabel(r.point, grain, true);
+    const periods: PeriodLine[] = trend.points.map((point, index) => ({
+        point,
+        change: trend.changes.find((c) => c.index === index),
+    }));
+    const lines: BrandLine[] = trend.points.flatMap((point, index) =>
+        trend.brands.flatMap((brand) => {
+            const cell = brand.points[index];
+            return cell ? [{ point, brand, cell }] : [];
+        }),
+    );
+    const scope = matched ? " Same questions only." : "";
+    return [
+        table<PeriodLine>(
+            "Periods read",
+            periods,
+            [
+                { title: unit, value: when },
+                { title: "Period", dataOnly: true, value: (r) => r.point.key },
+                { title: "First day", dataOnly: true, value: (r) => r.point.start },
+                { title: "Last day", dataOnly: true, value: (r) => r.point.end },
+                { title: "Runs", kind: "number", value: (r) => r.point.runs },
+                { title: "Answers", kind: "number", value: (r) => r.point.answers },
+                { title: "Questions", kind: "number", value: (r) => r.point.prompts },
+                { title: "Platforms", kind: "list", value: (r) => r.point.engines.map(platform) },
+                {
+                    title: "Changed from the period before",
+                    blank: "same questions and platforms",
+                    value: (r) => (r.change ? changeText(r.change) : null),
+                },
+            ],
+            {
+                basis: `One row per ${grain}.${scope}`,
+                note: `A ${grain} with no run is a gap: it has no figure below, which is not a zero.`,
+                empty: "No period holds an answer in this scope.",
+            },
+        ),
+        table<BrandLine>(
+            "Brands over time",
+            lines,
+            [
+                { title: unit, value: when },
+                { title: "Brand", value: (r) => r.brand.brand },
+                { title: "Whose", value: (r) => whose(r.brand) },
+                { title: "Named in", kind: "rate", value: (r) => pooled(r.cell.named) },
+                {
+                    title: "Share of mentions",
+                    kind: "percent",
+                    decimals: 1,
+                    note: "Its answers over the same count for every tracked brand; adds to 100% in a period",
+                    value: (r) => r.cell.share,
+                },
+                {
+                    title: "Average place",
+                    kind: "number",
+                    decimals: 1,
+                    note: "Among the tracked brands of the answers naming it; 1 is first",
+                    value: (r) => r.cell.order.mean,
+                },
+                { title: "Named first", kind: "number", value: (r) => r.cell.order.first },
+                { title: "Links to its site", kind: "rate", value: (r) => pooled(r.cell.cited) },
+                {
+                    title: "Favourable",
+                    kind: "rate",
+                    blank: NOT_SCORED,
+                    note: "Positive sentences over all scored sentences about the brand",
+                    value: (r) => pooled(r.cell.favourable),
+                },
+            ],
+            {
+                basis: `Every tracked brand in every ${grain} that holds an answer.${scope}`,
+                empty: "No period holds an answer in this scope.",
+            },
+        ),
+    ];
+}

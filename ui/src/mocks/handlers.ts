@@ -19,6 +19,7 @@ import type {
     CrawlerImportResult,
     CrawlerLogView,
     BrandPerformance,
+    BrandTrend,
     VisibilityOverview,
     AtlasDataset,
     ReportRecord,
@@ -62,6 +63,7 @@ import crawlerBotsFixture from "./fixtures/crawler_bots.json";
 import crawlerLogsFixture from "./fixtures/crawler_logs.json";
 import visibilityFixture from "./fixtures/visibility.json";
 import brandFixture from "./fixtures/brand_performance.json";
+import brandTrendFixture from "./fixtures/brand_trend.json";
 
 export const PROJECT_ID = "e42161487b61";
 export const PROJECT_2_ID = "44848df7cc57";
@@ -88,7 +90,23 @@ interface MockState {
     /** Crawler-log view per project (ADR 0022). */
     crawlerLogs: Record<string, CrawlerLogView>;
     visibilityCalls: { period: string; engines: string[] }[];
-    brandCalls: { period: string; engines: string[]; topic: string | null; names: string | null }[];
+    brandCalls: {
+        period: string;
+        from: string | null;
+        to: string | null;
+        engines: string[];
+        topic: string | null;
+        names: string | null;
+    }[];
+    brandTrendCalls: {
+        grain: string;
+        matched: boolean;
+        from: string | null;
+        to: string | null;
+        engines: string[];
+        topic: string | null;
+        names: string | null;
+    }[];
     alerts: Record<string, AlertDestinationView & { webhook: string | null; emails: string[] }>;
     alertEvents: Record<string, AlertRecord[]>;
 }
@@ -142,6 +160,7 @@ function fresh(): MockState {
         },
         visibilityCalls: [],
         brandCalls: [],
+        brandTrendCalls: [],
         alerts: {},
         alertEvents: {},
     };
@@ -752,11 +771,67 @@ export const brandHandlers = [
         }
         mockState.brandCalls.push({
             period: query.get("period") ?? "latest",
+            from: query.get("from"),
+            to: query.get("to"),
             engines: query.getAll("engine"),
             topic: query.get("topic"),
             names: query.get("names"),
         });
         return HttpResponse.json(view);
+    }),
+    /**
+     * Six weeks for the first project, one of them with no run. Asked by
+     * month, the same answers fall in two months. Any other project has
+     * nothing stored.
+     */
+    http.get("/api/projects/:id/brand-performance/trend", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const view = clone(brandTrendFixture as unknown as BrandTrend);
+        const grain = query.get("grain") === "month" ? "month" : "week";
+        const matched = query.get("matched") === "true";
+        const scope = { ...view.scope, grain, matched } as BrandTrend["scope"];
+        if (id !== PROJECT_ID) {
+            return HttpResponse.json({
+                scope: { ...scope, engines: [], topics: [], answers: 0, prompts: 0 },
+                points: [],
+                brands: [],
+                changes: [],
+                notes: ["No stored answer matches these dates and filters."],
+            } satisfies BrandTrend);
+        }
+        mockState.brandTrendCalls.push({
+            grain,
+            matched,
+            from: query.get("from"),
+            to: query.get("to"),
+            engines: query.getAll("engine"),
+            topic: query.get("topic"),
+            names: query.get("names"),
+        });
+        const notes = matched
+            ? [
+                  view.notes[0]!,
+                  "Same questions only: 4 questions were asked in every period shown; 2 others are left out of every point.",
+              ]
+            : view.notes;
+        if (grain === "week") return HttpResponse.json({ ...view, scope, notes });
+        // Weeks 35 and 37 stand in for August and September.
+        const months = [
+            { at: 3, key: "2026-08", start: "2026-08-01", end: "2026-08-31" },
+            { at: 5, key: "2026-09", start: "2026-09-01", end: "2026-09-30" },
+        ];
+        return HttpResponse.json({
+            scope,
+            points: months.map(({ at, ...month }) => ({ ...view.points[at]!, ...month })),
+            brands: view.brands.map((b) => ({
+                ...b,
+                points: months.map(({ at }) => b.points[at]!),
+            })),
+            changes: [{ ...view.changes[0]!, index: 1 }],
+            notes: notes.slice(1),
+        } satisfies BrandTrend);
     }),
 ];
 

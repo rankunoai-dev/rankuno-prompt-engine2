@@ -107,6 +107,8 @@ describe("brand performance tab", () => {
         await screen.findByTestId("tracked-brands");
         expect(mockState.brandCalls.at(-1)).toEqual({
             period: "latest",
+            from: null,
+            to: null,
             engines: [],
             topic: null,
             names: null,

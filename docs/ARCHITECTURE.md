@@ -540,8 +540,31 @@ GET /api/projects/{id}/brand-performance        read-only, outside the owner gua
 | `rollup._notes` | What a reader must know before quoting: what was left out, how much rival sentiment is scored, a brand whose spellings miss most of its mentions |
 | `reporting.visibility._scored_sentences` | The scored sentences of a set of answers, shared with the Visibility tab |
 
-Counters carry true totals when a table is cut at the row limit. Nothing is
-stored: a ruling or a new run shows on the next read.
+Counters carry true totals when a table is cut at the row limit, and so do the
+counts of questions by standing (`question_outcomes`). Nothing is stored: a
+ruling or a new run shows on the next read.
+
+### Brand performance over time (ADR 0040) — `src/modules/brand`
+
+```
+runs ─▶ periods.bucket_of()              the ISO week or month a run started in (UTC)
+     ─▶ answers.read_answers()           once per period, never one read cut into periods
+     ─▶ rollup._brand_table()            the page's own table, so a point equals the page
+     ─▶ trend.build_brand_trend()        points, a line of cells per brand, changes, notes
+GET /api/projects/{id}/brand-performance/trend    read-only, outside the owner guard, no vendor
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `periods.resolve_period` | The page's period: `latest`, `all`, a month, a week (`2026-W51`), or `from` and `to`, which win |
+| `periods.buckets_between` | Every period from the first to the last, so an empty one is on the axis as a gap |
+| `trend.build_brand_trend` | The newest periods (26 by default, 104 at most), each read on its own. A cell is `None` where the period holds no answer |
+| `trend._changes` | Questions and platforms added or dropped since the last period that holds an answer |
+| `trend._same_questions` | `matched`: only the questions asked in every period shown |
+| `trend._notes` | Gaps, changed questions or platforms, answers left out, older periods not shown |
+
+A period is read by the same code as the page, so the newest point and the page
+for that period cannot disagree. The cost is one page read per period.
 
 ### Charts and dashboards (ADR 0036)
 

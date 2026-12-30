@@ -20,6 +20,7 @@ So Flynn's is named 3 times, CARR 2, LDI 2: seven mentions, eleven citations.
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -280,6 +281,11 @@ def test_a_cut_table_still_says_how_long_it_is(conn: sqlite3.Connection) -> None
     assert (len(view.domains), view.total_domains) == (1, 5)
     assert (len(view.pages), view.total_pages) == (1, 7)
     assert (len(view.questions), view.total_questions) == (1, 4)
+    # The standings are counted over all four questions, not over the one row kept.
+    whole = build_brand_performance(conn, CLIENT, ALL)
+    assert view.question_outcomes == whole.question_outcomes
+    assert sum(view.question_outcomes.values()) == 4
+    assert whole.question_outcomes == dict(Counter(q.outcome.value for q in whole.questions))
 
 
 # -- what is left out, and said ------------------------------------------------------

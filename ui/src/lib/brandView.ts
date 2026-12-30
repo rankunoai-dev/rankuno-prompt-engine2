@@ -24,9 +24,16 @@ export const GROUP_LABEL: Record<OutcomeGroup, string> = {
     open: "No brand named",
 };
 
-export function countGroups(questions: QuestionRow[]): Record<OutcomeGroup, number> {
+/**
+ * Questions by standing, from the server's own counts: those cover every
+ * question, where the rows on screen may be only the first of them.
+ */
+export function countGroups(outcomes: Record<string, number>): Record<OutcomeGroup, number> {
     const counts: Record<OutcomeGroup, number> = { behind: 0, level: 0, ahead: 0, open: 0 };
-    for (const q of questions) counts[OUTCOME[q.outcome].group] += 1;
+    for (const [outcome, n] of Object.entries(outcomes)) {
+        const group = OUTCOME[outcome as Outcome]?.group;
+        if (group) counts[group] += n;
+    }
     return counts;
 }
 
