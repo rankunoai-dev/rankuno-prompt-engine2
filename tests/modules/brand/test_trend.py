@@ -282,3 +282,16 @@ def test_no_run_is_an_empty_trend_with_a_reason(conn: sqlite3.Connection) -> Non
     trend = build_brand_trend(conn, CLIENT.model_copy(update={"lob": "Nothing"}), ALL)
     assert (trend.points, trend.brands, trend.changes) == ([], [], [])
     assert trend.notes == ["No stored answer matches these dates and filters."]
+
+
+@pytest.mark.parametrize("grain", ["week", "month"])
+def test_a_run_with_an_unreadable_start_is_in_no_period(tmp_path: Path, grain: Grain) -> None:
+    """Read as year 1, it used to stretch the axis over two thousand years."""
+    store = seed(tmp_path / "u.sqlite")
+    with sqlite3.connect(store.path) as raw:
+        raw.execute("UPDATE runs SET started_at = 'not a date' WHERE run_id = ?", (RUN_NOV,))
+    with connect(store.path) as conn:
+        trend = build_brand_trend(conn, CLIENT, ALL, grain=grain, points=104)
+    assert [p.key for p in trend.points] == (WEEKS[2:] if grain == "week" else ["2026-12"])
+    assert "1 run has no readable start time, so it is in no period." in trend.notes
+    assert not any("older" in note for note in trend.notes)

@@ -374,6 +374,7 @@ function Questions({ view }: { view: BrandPerformance }) {
             extra={
                 <Space wrap>
                     <Segmented
+                        aria-label="Filter questions by standing"
                         size="small"
                         value={group}
                         onChange={(value) => setGroup(value as OutcomeGroup | typeof ALL)}
@@ -488,6 +489,7 @@ function Sources({ view }: { view: BrandPerformance }) {
             extra={
                 <Space wrap>
                     <Segmented
+                        aria-label="Show sites or pages"
                         size="small"
                         value={tab}
                         onChange={(value) => setTab(value as "sites" | "pages")}

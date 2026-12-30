@@ -152,6 +152,18 @@ def _notes(  # noqa: PLR0913 - each is one fact the page states
     return notes
 
 
+def _undated_note(count: int) -> list[str]:
+    """Runs that cannot be placed in time are left out, and the page says how many."""
+    if not count:
+        return []
+    verb = (
+        "has no readable start time, so it is"
+        if count == 1
+        else "have no readable start time, so they are"
+    )
+    return [f"{_n(count, 'run')} {verb} in no period."]
+
+
 def build_brand_trend(  # noqa: PLR0913 - the scope's filters, each named
     conn: sqlite3.Connection,
     client: ClientProfile,
@@ -188,7 +200,11 @@ def build_brand_trend(  # noqa: PLR0913 - the scope's filters, each named
     """
     extra = enrichment or Enrichment()
     tracked = frozenset(prompt_ids)
-    runs, _, _, _ = resolve_period(conn, client.lob, PERIOD_ALL, date_from, date_to)
+    found, _, _, _ = resolve_period(conn, client.lob, PERIOD_ALL, date_from, date_to)
+    # An unreadable stamp is read as year 1. Placed in time, it would open the
+    # axis two thousand years early.
+    runs = [row for row in found if row[1].year > 1]
+    undated = _undated_note(len(found) - len(runs))
     in_period: dict[str, list[str]] = defaultdict(list)
     for run_id, started in runs:
         in_period[bucket_of(started, grain)].append(run_id)
@@ -238,7 +254,7 @@ def build_brand_trend(  # noqa: PLR0913 - the scope's filters, each named
             if unreadable
             else "No stored answer matches these dates and filters."
         )
-        return BrandTrend(scope=scope, notes=[reason])
+        return BrandTrend(scope=scope, notes=[reason, *undated])
 
     # The axis runs from the first period with an answer in scope to the last.
     filled = [key for key in keys if key in by_bucket]
@@ -293,5 +309,5 @@ def build_brand_trend(  # noqa: PLR0913 - the scope's filters, each named
             for brand in (labels[0], *rivals)
         ],
         changes=changes,
-        notes=_notes(grain, marks, changes, same, unreadable, cut),
+        notes=[*_notes(grain, marks, changes, same, unreadable, cut), *undated],
     )
