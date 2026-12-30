@@ -69,12 +69,14 @@ class ClientAuthMiddleware:
         basic_user: str | None = None,
         basic_password: str | None = None,
     ) -> None:
+        """Wire the token store and optional Basic-auth credentials."""
         self._app = app
         self._users = users
         self._basic_user = basic_user
         self._basic_password = basic_password
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Authenticate the request and stash the user on the ASGI scope."""
         if scope.get("type") != "http":
             await self._app(scope, receive, send)
             return

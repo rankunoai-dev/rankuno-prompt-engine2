@@ -56,6 +56,8 @@ TOKEN_BYTES: Final = 32
 
 
 class ClientRole:
+    """Role constants for the three-tier account hierarchy."""
+
     CLIENT: Final = "client"
     ANALYST: Final = "analyst"
     MASTER: Final = "master"
@@ -73,7 +75,7 @@ class LoginResponse(StrictModel):
     """Returned on successful login."""
 
     token: str
-    user: "ClientUserPublic"
+    user: ClientUserPublic
     expires_at: datetime
 
 
@@ -104,6 +106,7 @@ class ClientUser(StrictModel):
     updated_at: datetime
 
     def public(self) -> ClientUserPublic:
+        """Strip internal fields for the API response."""
         return ClientUserPublic(
             id=self.id,
             username=self.username,
@@ -188,6 +191,7 @@ class UserStore:
     """User accounts and sessions, backed by the tracker SQLite file."""
 
     def __init__(self, path: Path) -> None:
+        """Open (or create) the user store in the given SQLite file."""
         self._path = path
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
@@ -216,11 +220,13 @@ class UserStore:
         return row[0] > 0
 
     def list_users(self) -> list[ClientUser]:
+        """Every user, newest first."""
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM client_users ORDER BY created_at DESC").fetchall()
         return [self._user_from_row(r) for r in rows]
 
     def get_user(self, user_id: str) -> ClientUser:
+        """Fetch one user by id; raises `KeyError` if missing."""
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM client_users WHERE id = ?", (user_id,)).fetchone()
         if row is None:
@@ -228,6 +234,7 @@ class UserStore:
         return self._user_from_row(row)
 
     def get_user_by_username(self, username: str) -> ClientUser | None:
+        """Case-insensitive lookup; returns ``None`` when not found."""
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM client_users WHERE username = ? COLLATE NOCASE",
@@ -365,10 +372,9 @@ class UserStore:
     def logout_all(self, user_id: str) -> int:
         """Invalidate all sessions of a user. Returns the count."""
         with self._connect() as conn:
-            count = conn.execute(
+            return conn.execute(
                 "DELETE FROM client_sessions WHERE user_id = ?", (user_id,)
             ).rowcount
-        return count
 
     def cleanup_expired(self) -> int:
         """Remove expired sessions. Called periodically."""
