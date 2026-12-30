@@ -12,7 +12,8 @@ src/modules/control_plane ──▶ src/modules/crawler_logs ──▶ src/modul
 
 `core` imports nothing from the other two; `integrations` never imports `modules`.
 `research` and `enrichment` sit beside `prompt_tracking`: they import it,
-`integrations` and `core`, and nothing above. `reporting` reads both.
+`integrations` and `core`, and nothing above. `reporting` reads both. `brand`
+reads `reporting` and `research`, and nothing imports it but `control_plane`.
 Inside `modules`, `crawler_logs` may import `prompt_tracking` (it reads
 `TimeSeriesDB`) and never `control_plane`; `control_plane` is the only package
 that imports everything.
@@ -516,6 +517,54 @@ scripts/research.py sentiment --approve-spend  ─▶ research.mentions ─▶ s
 `reporting` reads `enrichment` and `research`; `sentiment_backfill` stays in
 `prompt_tracking` and is handed its sentences by the script, so
 `prompt_tracking` still imports neither.
+
+### Brand performance (ADR 0039) — `src/modules/brand`
+
+Every tracked brand side by side, for the project's own tracked prompts.
+
+```
+stored answers ─▶ workbook.collect()            the same pairs the Visibility tab reads
+               ─▶ visibility._read_answer()     who is named and linked: one reader for both tabs
+               ─▶ brand.answers.read_answers()  + place each brand is first named, + scored sentences
+               ─▶ brand.rollup                  brands, questions, topics, sites, pages
+GET /api/projects/{id}/brand-performance        read-only, outside the owner guard, no vendor
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `answers.read_answers` | One `BrandAnswer` per stored answer. Drops prompts the project does not track and answers kept only as a cut excerpt, and counts both |
+| `answers._naming_order` | Place among tracked brands by where each one's first listed spelling starts |
+| `rollup._brand_table` | Named in, share of mentions, naming order, linked, sentiment, per platform. A brand at zero stays |
+| `rollup._question_rows` | Each question with its outcome (`research.matrix.classify`), the leading rival and every brand's count; losing questions first |
+| `rollup._Sources` | Sites and pages with owner, kind and share of citations. `is_platform_link` keeps a platform's own links apart |
+| `rollup._notes` | What a reader must know before quoting: what was left out, how much rival sentiment is scored, a brand whose spellings miss most of its mentions |
+| `reporting.visibility._scored_sentences` | The scored sentences of a set of answers, shared with the Visibility tab |
+
+Counters carry true totals when a table is cut at the row limit, and so do the
+counts of questions by standing (`question_outcomes`). Nothing is stored: a
+ruling or a new run shows on the next read.
+
+### Brand performance over time (ADR 0040) — `src/modules/brand`
+
+```
+runs ─▶ periods.bucket_of()              the ISO week or month a run started in (UTC)
+     ─▶ answers.read_answers()           once per period, never one read cut into periods
+     ─▶ rollup._brand_table()            the page's own table, so a point equals the page
+     ─▶ trend.build_brand_trend()        points, a line of cells per brand, changes, notes
+GET /api/projects/{id}/brand-performance/trend    read-only, outside the owner guard, no vendor
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `periods.resolve_period` | The page's period: `latest`, `all`, a month, a week (`2026-W51`), or `from` and `to`, which win |
+| `periods.buckets_between` | Every period from the first to the last, so an empty one is on the axis as a gap |
+| `trend.build_brand_trend` | The newest periods (26 by default, 104 at most), each read on its own. A cell is `None` where the period holds no answer |
+| `trend._changes` | Questions and platforms added or dropped since the last period that holds an answer |
+| `trend._same_questions` | `matched`: only the questions asked in every period shown |
+| `trend._notes` | Gaps, changed questions or platforms, answers left out, older periods not shown |
+
+A period is read by the same code as the page, so the newest point and the page
+for that period cannot disagree. The cost is one page read per period.
 
 ### Charts and dashboards (ADR 0036)
 

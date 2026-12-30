@@ -253,6 +253,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/brand-performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Performance
+         * @description Every tracked brand compared, with the questions and sources behind it.
+         */
+        get: operations["brand_performance_api_projects__project_id__brand_performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/brand-performance/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Trend
+         * @description Every tracked brand period by period. Reads only; a period without a run is a gap.
+         */
+        get: operations["brand_trend_api_projects__project_id__brand_performance_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/branding/logo": {
         parameters: {
             query?: never;
@@ -1122,6 +1162,283 @@ export interface components {
              */
             show_spend: boolean;
         };
+        /**
+         * BrandEngine
+         * @description One brand on one platform.
+         */
+        BrandEngine: {
+            /** Engine */
+            engine: string;
+            named: components["schemas"]["VisibilityRate"];
+            order: components["schemas"]["NamingOrder"];
+            sentiment: components["schemas"]["BrandSentiment"];
+            /**
+             * Share
+             * @description Of this platform's mentions.
+             */
+            share?: number | null;
+        };
+        /**
+         * BrandPerformance
+         * @description Tracked brands, questions and sources over one set of answers.
+         */
+        BrandPerformance: {
+            /** Brands */
+            brands?: components["schemas"]["BrandRow"][];
+            /** Domains */
+            domains?: components["schemas"]["SourceRow"][];
+            /** Notes */
+            notes?: string[];
+            /** Pages */
+            pages?: components["schemas"]["SourceRow"][];
+            /**
+             * Platform Links
+             * @description An engine's own search and map links by kind. In no share or total.
+             */
+            platform_links?: components["schemas"]["SourceRow"][];
+            /**
+             * Question Outcomes
+             * @description Questions by standing, counted over all of them and not only over the rows kept, so a cut table cannot understate a count.
+             */
+            question_outcomes?: {
+                [key: string]: number;
+            };
+            /** Questions */
+            questions?: components["schemas"]["QuestionRow"][];
+            scope: components["schemas"]["BrandScope"];
+            /** Topics */
+            topics?: components["schemas"]["BrandTopic"][];
+            /**
+             * Total Domains
+             * @default 0
+             */
+            total_domains: number;
+            /**
+             * Total Pages
+             * @default 0
+             */
+            total_pages: number;
+            /**
+             * Total Questions
+             * @default 0
+             */
+            total_questions: number;
+            unreviewed?: components["schemas"]["UnreviewedBrands"];
+        };
+        /**
+         * BrandRow
+         * @description One tracked brand over the whole scope.
+         */
+        BrandRow: {
+            /** Brand */
+            brand: string;
+            /** @description Answers linking one of the brand's own pages. */
+            cited: components["schemas"]["VisibilityRate"];
+            /** Engines */
+            engines?: components["schemas"]["BrandEngine"][];
+            named: components["schemas"]["VisibilityRate"];
+            order: components["schemas"]["NamingOrder"];
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            sentiment: components["schemas"]["BrandSentiment"];
+            /**
+             * Share
+             * @description Answers naming it over the same count summed for every tracked brand. The shares add to 1.
+             */
+            share?: number | null;
+        };
+        /**
+         * BrandScope
+         * @description The answers every table on the page was counted over.
+         */
+        BrandScope: {
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Available Periods
+             * @description Months that hold a run, newest first.
+             */
+            available_periods?: string[];
+            /**
+             * Available Weeks
+             * @description ISO weeks that hold a run, newest first.
+             */
+            available_weeks?: string[];
+            /** Brand */
+            brand: string;
+            /**
+             * Citations
+             * @description Cited pages, once per answer, without platform links.
+             * @default 0
+             */
+            citations: number;
+            /**
+             * Empty Answers
+             * @description Answers the platform returned with no text; kept in every total.
+             * @default 0
+             */
+            empty_answers: number;
+            /** Engines */
+            engines?: string[];
+            /** Lob */
+            lob: string;
+            /**
+             * Other Prompts
+             * @description Prompts with answers in this line of business that the project does not track. In no figure.
+             * @default 0
+             */
+            other_prompts: number;
+            /**
+             * Period
+             * @description `all`, the month `YYYY-MM` or week `YYYY-Www` the runs started in, or the days `from..to`.
+             */
+            period: string;
+            /**
+             * Platform Citations
+             * @description Links to an engine's own search results or maps, once per answer.
+             * @default 0
+             */
+            platform_citations: number;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /** Runs */
+            runs?: components["schemas"]["VisibilityRun"][];
+            /**
+             * Topics
+             * @description Every topic on offer, whatever the topic filter is.
+             */
+            topics?: string[];
+            /**
+             * Unreadable Answers
+             * @description Answers stored as a cut excerpt only. A rival cannot be looked for in them, so they are in no figure.
+             * @default 0
+             */
+            unreadable_answers: number;
+        };
+        /**
+         * BrandSentiment
+         * @description The scored sentences about one brand.
+         */
+        BrandSentiment: {
+            /**
+             * Answers
+             * @description Answers holding a scored sentence about it.
+             * @default 0
+             */
+            answers: number;
+            /** @description Positive sentences over all scored ones. No trials means not scored. */
+            favourable: components["schemas"]["VisibilityRate"];
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /**
+             * Not About
+             * @description The name meant something else. In no share.
+             * @default 0
+             */
+            not_about: number;
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+        };
+        /**
+         * BrandTally
+         * @description One brand inside one question, site or page.
+         */
+        BrandTally: {
+            /**
+             * Answers
+             * @description Answers of the row naming the brand.
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /**
+             * Order
+             * @description Mean naming order in those answers.
+             */
+            order?: number | null;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+            /**
+             * Scored
+             * @description Scored sentences about it in those answers.
+             * @default 0
+             */
+            scored: number;
+        };
+        /**
+         * BrandTopic
+         * @description One topic of the question set, split by intent.
+         */
+        BrandTopic: {
+            /** Answers */
+            answers: number;
+            client: components["schemas"]["VisibilityRate"];
+            /**
+             * Intents
+             * @description Questions per intent.
+             */
+            intents?: {
+                [key: string]: number;
+            };
+            /** Prompts */
+            prompts: number;
+            /**
+             * Share
+             * @description Of the questions in scope.
+             */
+            share: number;
+            /** Topic */
+            topic: string;
+        };
+        /**
+         * BrandTrend
+         * @description Every tracked brand, period by period.
+         */
+        BrandTrend: {
+            /** Brands */
+            brands?: components["schemas"]["TrendBrand"][];
+            /** Changes */
+            changes?: components["schemas"]["TrendChange"][];
+            /** Notes */
+            notes?: string[];
+            /** Points */
+            points?: components["schemas"]["TrendPoint"][];
+            scope: components["schemas"]["TrendScope"];
+        };
+        /**
+         * Bucket
+         * @description Where the client stands against the rival named most.
+         * @enum {string}
+         */
+        Bucket: "open" | "missing" | "weak" | "shared" | "strong" | "unique";
         /**
          * ChartBlock
          * @description A drawing of some columns of a table, with that table printed under it.
@@ -2358,6 +2675,29 @@ export interface components {
             term: string;
         };
         /**
+         * NamingOrder
+         * @description How early a brand is named among the tracked brands of the same answer.
+         */
+        NamingOrder: {
+            /**
+             * First
+             * @description Answers naming it before every other tracked brand.
+             * @default 0
+             */
+            first: number;
+            /**
+             * Mean
+             * @description 1 is named first. None if never placed.
+             */
+            mean?: number | null;
+            /**
+             * Placed
+             * @description Answers the mean is taken over.
+             * @default 0
+             */
+            placed: number;
+        };
+        /**
          * NarrativeSource
          * @description Who wrote the prose.
          * @enum {string}
@@ -3068,6 +3408,57 @@ export interface components {
          */
         ProseStyle: "body" | "bullets" | "quote";
         /**
+         * QuestionEngine
+         * @description One question on one platform.
+         */
+        QuestionEngine: {
+            /** Answers */
+            answers: number;
+            /** Brands */
+            brands?: components["schemas"]["BrandTally"][];
+            /** Engine */
+            engine: string;
+            outcome: components["schemas"]["Bucket"];
+        };
+        /**
+         * QuestionRow
+         * @description One tracked question, pooled over its platforms.
+         */
+        QuestionRow: {
+            /** Answers */
+            answers: number;
+            /** Brands */
+            brands?: components["schemas"]["BrandTally"][];
+            client: components["schemas"]["VisibilityRate"];
+            /** Engines */
+            engines?: components["schemas"]["QuestionEngine"][];
+            /** Intent */
+            intent: string;
+            /**
+             * Names
+             * @enum {string}
+             */
+            names: "client" | "rival" | "none";
+            /** @description The client against the rival named most (ADR 0033). */
+            outcome: components["schemas"]["Bucket"];
+            /** Prompt */
+            prompt: string;
+            /** Prompt Id */
+            prompt_id: string;
+            /**
+             * Settled
+             * @description The two 95% ranges do not overlap.
+             */
+            settled: boolean;
+            /**
+             * Top Rival
+             * @default
+             */
+            top_rival: string;
+            /** Topic */
+            topic: string;
+        };
+        /**
          * RangesSnapshot
          * @description When the bundled IP ranges were taken, per vendor.
          */
@@ -3676,6 +4067,67 @@ export interface components {
             worst?: components["schemas"]["EvidenceQuote"][];
         };
         /**
+         * SourceRow
+         * @description A cited site, or a cited page.
+         */
+        SourceRow: {
+            /** Answers */
+            answers: number;
+            /**
+             * Brands
+             * @description Brands named in the answers citing it.
+             */
+            brands?: components["schemas"]["BrandTally"][];
+            /**
+             * Citations
+             * @description Its cited pages, each once per answer.
+             */
+            citations: number;
+            /** Domain */
+            domain: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Key
+             * @description The domain, or the page's address without its scheme.
+             */
+            key: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor" | "platform" | "other";
+            /**
+             * Owner Brand
+             * @description The tracked brand whose site it is.
+             * @default
+             */
+            owner_brand: string;
+            /**
+             * Page Type
+             * @description Pages only: the kind of page (ADR 0037).
+             * @default
+             */
+            page_type: string;
+            /**
+             * Pages
+             * @default 1
+             */
+            pages: number;
+            /** Prompts */
+            prompts: number;
+            /**
+             * Share
+             * @description Of all citations. None for a platform's own links.
+             */
+            share?: number | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
          * SourceSnippet
          * @description The passage of a source the engine surfaced, with its date when known.
          */
@@ -3909,6 +4361,150 @@ export interface components {
             subtopic?: string | null;
         };
         /**
+         * TrendBrand
+         * @description A tracked brand across the periods.
+         */
+        TrendBrand: {
+            /** Brand */
+            brand: string;
+            /**
+             * Named
+             * @description Answers naming it over all periods shown.
+             * @default 0
+             */
+            named: number;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Points
+             * @description One per period; null where the period is a gap.
+             */
+            points?: (components["schemas"]["TrendCell"] | null)[];
+        };
+        /**
+         * TrendCell
+         * @description One brand in one period, counted as the brand table counts it.
+         */
+        TrendCell: {
+            cited: components["schemas"]["VisibilityRate"];
+            /** @description Positive sentences over scored ones; no trials means not scored. */
+            favourable: components["schemas"]["VisibilityRate"];
+            named: components["schemas"]["VisibilityRate"];
+            order: components["schemas"]["NamingOrder"];
+            /**
+             * Share
+             * @description Its share of the period's tracked mentions.
+             */
+            share?: number | null;
+        };
+        /**
+         * TrendChange
+         * @description A period that was not asked what the period before it was asked.
+         */
+        TrendChange: {
+            /** Engines Added */
+            engines_added?: string[];
+            /** Engines Removed */
+            engines_removed?: string[];
+            /**
+             * Index
+             * @description Position of the period on the time axis.
+             */
+            index: number;
+            /**
+             * Prompts Added
+             * @default 0
+             */
+            prompts_added: number;
+            /**
+             * Prompts Removed
+             * @default 0
+             */
+            prompts_removed: number;
+        };
+        /**
+         * TrendPoint
+         * @description One week or month on the time axis.
+         */
+        TrendPoint: {
+            /**
+             * Answers
+             * @description Zero where no run started in the period: a gap.
+             * @default 0
+             */
+            answers: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Key
+             * @description `2026-W51` or `2026-12`.
+             */
+            key: string;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /**
+         * TrendScope
+         * @description What the trend was counted over.
+         */
+        TrendScope: {
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /** Brand */
+            brand: string;
+            /** Engines */
+            engines?: string[];
+            /**
+             * Grain
+             * @enum {string}
+             */
+            grain: "week" | "month";
+            /** Lob */
+            lob: string;
+            /**
+             * Matched
+             * @description Only questions answered in every period shown are counted.
+             * @default false
+             */
+            matched: boolean;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts: number;
+            /** Topics */
+            topics?: string[];
+            /**
+             * Unreadable Answers
+             * @default 0
+             */
+            unreadable_answers: number;
+        };
+        /**
          * TrustShare
          * @description What kind of sites an engine cites for this project.
          */
@@ -3920,6 +4516,33 @@ export interface components {
             engine: components["schemas"]["Engine"];
             /** Share */
             share: number;
+        };
+        /**
+         * UnreviewedBrands
+         * @description Names a reader found that no analyst has ruled on. In no share.
+         */
+        UnreviewedBrands: {
+            /**
+             * Answers Read
+             * @default 0
+             */
+            answers_read: number;
+            /**
+             * Brands
+             * @default 0
+             */
+            brands: number;
+            /**
+             * Mentions
+             * @description Answers naming each, summed over the brands.
+             * @default 0
+             */
+            mentions: number;
+            /**
+             * Names
+             * @description The most widely named.
+             */
+            names?: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -5384,6 +6007,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_performance_api_projects__project_id__brand_performance_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. Dates win over `period`. */
+                from?: string | null;
+                limit?: number;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                /** @description `latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`. */
+                period?: string | null;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandPerformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_trend_api_projects__project_id__brand_performance_trend_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. */
+                from?: string | null;
+                /** @description One point per `week` or `month`. */
+                grain?: "week" | "month";
+                /** @description Count only the questions answered in every period shown. */
+                matched?: boolean;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                points?: number;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandTrend"];
                 };
             };
             /** @description Validation Error */

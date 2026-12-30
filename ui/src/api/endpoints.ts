@@ -57,6 +57,40 @@ export type VisibilityBrand = Complete<Schemas["VisibilityBrand"]>;
 export type VisibilityCitationMix = Complete<Schemas["VisibilityCitationMix"]>;
 export type VisibilityPageType = Complete<Schemas["VisibilityPageType"]>;
 export type VisibilitySentiment = Complete<Schemas["VisibilitySentiment"]>;
+// Brand performance (ADR 0039).
+export type BrandPerformance = Complete<Schemas["BrandPerformance"]>;
+export type BrandRow = Complete<Schemas["BrandRow"]>;
+export type BrandTally = Complete<Schemas["BrandTally"]>;
+export type BrandTopic = Complete<Schemas["BrandTopic"]>;
+export type QuestionRow = Complete<Schemas["QuestionRow"]>;
+export type QuestionEngine = Complete<Schemas["QuestionEngine"]>;
+export type SourceRow = Complete<Schemas["SourceRow"]>;
+export type QuestionKind = Schemas["QuestionRow"]["names"];
+// Brand performance over time (ADR 0040).
+export type BrandTrend = Complete<Schemas["BrandTrend"]>;
+export type TrendBrand = Complete<Schemas["TrendBrand"]>;
+export type TrendCell = Complete<Schemas["TrendCell"]>;
+export type TrendPoint = Complete<Schemas["TrendPoint"]>;
+export type TrendChange = Complete<Schemas["TrendChange"]>;
+export type TrendGrain = Schemas["TrendScope"]["grain"];
+/**
+ * The page's filters; an empty list or `null` keeps everything. `from` and
+ * `to` are days (2026-12-01); either one set wins over `period`.
+ */
+export interface BrandFilters {
+    period: string;
+    from: string | null;
+    to: string | null;
+    engines: string[];
+    topic: string | null;
+    names: QuestionKind | null;
+}
+/** The trend reads every period, so it takes days but no `period`. */
+export interface BrandTrendFilters extends Omit<BrandFilters, "period"> {
+    grain: TrendGrain;
+    /** Count only the questions asked in every period shown. */
+    matched: boolean;
+}
 export type ProjectAccess = Complete<Schemas["ProjectAccess"]>;
 export type ProjectCredentials = Schemas["ProjectCredentials"];
 export type ProjectCreate = Schemas["ProjectCreate"];
@@ -339,6 +373,25 @@ export const endpoints = {
         const qs = new URLSearchParams({ period });
         for (const engine of engines) qs.append("engine", engine);
         return http.get<VisibilityOverview>(`${p(id)}/visibility?${qs.toString()}`, o);
+    },
+    brandPerformance: (id: string, f: BrandFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period: f.period });
+        if (f.from) qs.set("from", f.from);
+        if (f.to) qs.set("to", f.to);
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        return http.get<BrandPerformance>(`${p(id)}/brand-performance?${qs.toString()}`, o);
+    },
+    brandTrend: (id: string, f: BrandTrendFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ grain: f.grain });
+        if (f.from) qs.set("from", f.from);
+        if (f.to) qs.set("to", f.to);
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        if (f.matched) qs.set("matched", "true");
+        return http.get<BrandTrend>(`${p(id)}/brand-performance/trend?${qs.toString()}`, o);
     },
     /** Small, pre-filtered logs go as JSON; see `uploadCrawlerLog` for big ones. */
     importCrawlerLog: (id: string, text: string, note: string) =>

@@ -11,6 +11,7 @@ import { ProjectLockBadge } from "@/app/ProjectUnlock";
 const TABS = [
     { key: "overview", label: "Overview" },
     { key: "visibility", label: "Visibility" },
+    { key: "brands", label: "Brand performance" },
     { key: "battleground", label: "Battleground" },
     { key: "prompts", label: "Prompts" },
     { key: "runs", label: "Runs & spend" },

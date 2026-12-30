@@ -1,0 +1,725 @@
+{
+  "scope": {
+    "lob": "supply chain and procurement software",
+    "brand": "GEP",
+    "grain": "week",
+    "matched": false,
+    "engines": [
+      "CHATGPT_SEARCH",
+      "GOOGLE_AI_OVERVIEW",
+      "PERPLEXITY"
+    ],
+    "topics": [
+      "Analytics",
+      "Basics",
+      "Pricing",
+      "Suites"
+    ],
+    "answers": 96,
+    "prompts": 6,
+    "unreadable_answers": 0
+  },
+  "points": [
+    {
+      "key": "2026-W32",
+      "start": "2026-08-03",
+      "end": "2026-08-09",
+      "runs": 1,
+      "answers": 16,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ]
+    },
+    {
+      "key": "2026-W33",
+      "start": "2026-08-10",
+      "end": "2026-08-16",
+      "runs": 1,
+      "answers": 16,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ]
+    },
+    {
+      "key": "2026-W34",
+      "start": "2026-08-17",
+      "end": "2026-08-23",
+      "runs": 0,
+      "answers": 0,
+      "prompts": 0,
+      "engines": []
+    },
+    {
+      "key": "2026-W35",
+      "start": "2026-08-24",
+      "end": "2026-08-30",
+      "runs": 1,
+      "answers": 16,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ]
+    },
+    {
+      "key": "2026-W36",
+      "start": "2026-08-31",
+      "end": "2026-09-06",
+      "runs": 1,
+      "answers": 24,
+      "prompts": 6,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ]
+    },
+    {
+      "key": "2026-W37",
+      "start": "2026-09-07",
+      "end": "2026-09-13",
+      "runs": 1,
+      "answers": 24,
+      "prompts": 6,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ]
+    }
+  ],
+  "brands": [
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "named": 41,
+      "points": [
+        {
+          "named": {
+            "hits": 5,
+            "total": 16,
+            "rate": 0.3125,
+            "low": 0.1416,
+            "high": 0.556
+          },
+          "share": 0.2778,
+          "order": {
+            "mean": 2.0,
+            "placed": 5,
+            "first": 2
+          },
+          "cited": {
+            "hits": 2,
+            "total": 16,
+            "rate": 0.125,
+            "low": 0.035,
+            "high": 0.3602
+          },
+          "favourable": {
+            "hits": 3,
+            "total": 5,
+            "rate": 0.6,
+            "low": 0.2307,
+            "high": 0.8824
+          }
+        },
+        {
+          "named": {
+            "hits": 6,
+            "total": 16,
+            "rate": 0.375,
+            "low": 0.1848,
+            "high": 0.6136
+          },
+          "share": 0.3,
+          "order": {
+            "mean": 1.8,
+            "placed": 6,
+            "first": 3
+          },
+          "cited": {
+            "hits": 3,
+            "total": 16,
+            "rate": 0.1875,
+            "low": 0.0659,
+            "high": 0.4301
+          },
+          "favourable": {
+            "hits": 4,
+            "total": 6,
+            "rate": 0.6667,
+            "low": 0.3,
+            "high": 0.9032
+          }
+        },
+        null,
+        {
+          "named": {
+            "hits": 7,
+            "total": 16,
+            "rate": 0.4375,
+            "low": 0.231,
+            "high": 0.6682
+          },
+          "share": 0.3333,
+          "order": {
+            "mean": 1.7,
+            "placed": 7,
+            "first": 4
+          },
+          "cited": {
+            "hits": 3,
+            "total": 16,
+            "rate": 0.1875,
+            "low": 0.0659,
+            "high": 0.4301
+          },
+          "favourable": {
+            "hits": 4,
+            "total": 7,
+            "rate": 0.5714,
+            "low": 0.2505,
+            "high": 0.8418
+          }
+        },
+        {
+          "named": {
+            "hits": 11,
+            "total": 24,
+            "rate": 0.4583,
+            "low": 0.2789,
+            "high": 0.6493
+          },
+          "share": 0.3235,
+          "order": {
+            "mean": 1.6,
+            "placed": 11,
+            "first": 7
+          },
+          "cited": {
+            "hits": 6,
+            "total": 24,
+            "rate": 0.25,
+            "low": 0.12,
+            "high": 0.449
+          },
+          "favourable": {
+            "hits": 6,
+            "total": 10,
+            "rate": 0.6,
+            "low": 0.3127,
+            "high": 0.8318
+          }
+        },
+        {
+          "named": {
+            "hits": 12,
+            "total": 24,
+            "rate": 0.5,
+            "low": 0.3143,
+            "high": 0.6857
+          },
+          "share": 0.3333,
+          "order": {
+            "mean": 1.5,
+            "placed": 12,
+            "first": 8
+          },
+          "cited": {
+            "hits": 7,
+            "total": 24,
+            "rate": 0.2917,
+            "low": 0.1491,
+            "high": 0.4917
+          },
+          "favourable": {
+            "hits": 7,
+            "total": 11,
+            "rate": 0.6364,
+            "low": 0.3538,
+            "high": 0.8483
+          }
+        }
+      ]
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "named": 49,
+      "points": [
+        {
+          "named": {
+            "hits": 9,
+            "total": 16,
+            "rate": 0.5625,
+            "low": 0.3318,
+            "high": 0.769
+          },
+          "share": 0.5,
+          "order": {
+            "mean": 1.4,
+            "placed": 9,
+            "first": 7
+          },
+          "cited": {
+            "hits": 4,
+            "total": 16,
+            "rate": 0.25,
+            "low": 0.1018,
+            "high": 0.495
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 8,
+            "total": 16,
+            "rate": 0.5,
+            "low": 0.28,
+            "high": 0.72
+          },
+          "share": 0.4,
+          "order": {
+            "mean": 1.5,
+            "placed": 8,
+            "first": 6
+          },
+          "cited": {
+            "hits": 4,
+            "total": 16,
+            "rate": 0.25,
+            "low": 0.1018,
+            "high": 0.495
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        null,
+        {
+          "named": {
+            "hits": 8,
+            "total": 16,
+            "rate": 0.5,
+            "low": 0.28,
+            "high": 0.72
+          },
+          "share": 0.381,
+          "order": {
+            "mean": 1.5,
+            "placed": 8,
+            "first": 5
+          },
+          "cited": {
+            "hits": 5,
+            "total": 16,
+            "rate": 0.3125,
+            "low": 0.1416,
+            "high": 0.556
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 12,
+            "total": 24,
+            "rate": 0.5,
+            "low": 0.3143,
+            "high": 0.6857
+          },
+          "share": 0.3529,
+          "order": {
+            "mean": 1.6,
+            "placed": 12,
+            "first": 7
+          },
+          "cited": {
+            "hits": 7,
+            "total": 24,
+            "rate": 0.2917,
+            "low": 0.1491,
+            "high": 0.4917
+          },
+          "favourable": {
+            "hits": 2,
+            "total": 3,
+            "rate": 0.6667,
+            "low": 0.2077,
+            "high": 0.9385
+          }
+        },
+        {
+          "named": {
+            "hits": 12,
+            "total": 24,
+            "rate": 0.5,
+            "low": 0.3143,
+            "high": 0.6857
+          },
+          "share": 0.3333,
+          "order": {
+            "mean": 1.6,
+            "placed": 12,
+            "first": 6
+          },
+          "cited": {
+            "hits": 8,
+            "total": 24,
+            "rate": 0.3333,
+            "low": 0.1797,
+            "high": 0.5329
+          },
+          "favourable": {
+            "hits": 3,
+            "total": 4,
+            "rate": 0.75,
+            "low": 0.3006,
+            "high": 0.9544
+          }
+        }
+      ]
+    },
+    {
+      "brand": "SAP Ariba",
+      "owner": "competitor",
+      "named": 23,
+      "points": [
+        {
+          "named": {
+            "hits": 4,
+            "total": 16,
+            "rate": 0.25,
+            "low": 0.1018,
+            "high": 0.495
+          },
+          "share": 0.2222,
+          "order": {
+            "mean": 2.5,
+            "placed": 4,
+            "first": 1
+          },
+          "cited": {
+            "hits": 1,
+            "total": 16,
+            "rate": 0.0625,
+            "low": 0.0111,
+            "high": 0.2833
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 4,
+            "total": 16,
+            "rate": 0.25,
+            "low": 0.1018,
+            "high": 0.495
+          },
+          "share": 0.2,
+          "order": {
+            "mean": 2.4,
+            "placed": 4,
+            "first": 1
+          },
+          "cited": {
+            "hits": 1,
+            "total": 16,
+            "rate": 0.0625,
+            "low": 0.0111,
+            "high": 0.2833
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        null,
+        {
+          "named": {
+            "hits": 3,
+            "total": 16,
+            "rate": 0.1875,
+            "low": 0.0659,
+            "high": 0.4301
+          },
+          "share": 0.1429,
+          "order": {
+            "mean": 2.6,
+            "placed": 3,
+            "first": 1
+          },
+          "cited": {
+            "hits": 1,
+            "total": 16,
+            "rate": 0.0625,
+            "low": 0.0111,
+            "high": 0.2833
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 6,
+            "total": 24,
+            "rate": 0.25,
+            "low": 0.12,
+            "high": 0.449
+          },
+          "share": 0.1765,
+          "order": {
+            "mean": 2.5,
+            "placed": 6,
+            "first": 2
+          },
+          "cited": {
+            "hits": 2,
+            "total": 24,
+            "rate": 0.0833,
+            "low": 0.0232,
+            "high": 0.2585
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 6,
+            "total": 24,
+            "rate": 0.25,
+            "low": 0.12,
+            "high": 0.449
+          },
+          "share": 0.1667,
+          "order": {
+            "mean": 2.5,
+            "placed": 6,
+            "first": 2
+          },
+          "cited": {
+            "hits": 2,
+            "total": 24,
+            "rate": 0.0833,
+            "low": 0.0232,
+            "high": 0.2585
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        }
+      ]
+    },
+    {
+      "brand": "Ivalua",
+      "owner": "competitor",
+      "named": 16,
+      "points": [
+        {
+          "named": {
+            "hits": 0,
+            "total": 16,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.1936
+          },
+          "share": 0.0,
+          "order": {
+            "mean": null,
+            "placed": 0,
+            "first": 0
+          },
+          "cited": {
+            "hits": 0,
+            "total": 16,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.1936
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 2,
+            "total": 16,
+            "rate": 0.125,
+            "low": 0.035,
+            "high": 0.3602
+          },
+          "share": 0.1,
+          "order": {
+            "mean": 3.0,
+            "placed": 2,
+            "first": 0
+          },
+          "cited": {
+            "hits": 0,
+            "total": 16,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.1936
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        null,
+        {
+          "named": {
+            "hits": 3,
+            "total": 16,
+            "rate": 0.1875,
+            "low": 0.0659,
+            "high": 0.4301
+          },
+          "share": 0.1429,
+          "order": {
+            "mean": 2.8,
+            "placed": 3,
+            "first": 0
+          },
+          "cited": {
+            "hits": 1,
+            "total": 16,
+            "rate": 0.0625,
+            "low": 0.0111,
+            "high": 0.2833
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 5,
+            "total": 24,
+            "rate": 0.2083,
+            "low": 0.0924,
+            "high": 0.4047
+          },
+          "share": 0.1471,
+          "order": {
+            "mean": 2.7,
+            "placed": 5,
+            "first": 1
+          },
+          "cited": {
+            "hits": 1,
+            "total": 24,
+            "rate": 0.0417,
+            "low": 0.0074,
+            "high": 0.2024
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        },
+        {
+          "named": {
+            "hits": 6,
+            "total": 24,
+            "rate": 0.25,
+            "low": 0.12,
+            "high": 0.449
+          },
+          "share": 0.1667,
+          "order": {
+            "mean": 2.6,
+            "placed": 6,
+            "first": 1
+          },
+          "cited": {
+            "hits": 2,
+            "total": 24,
+            "rate": 0.0833,
+            "low": 0.0232,
+            "high": 0.2585
+          },
+          "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          }
+        }
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "index": 4,
+      "prompts_added": 2,
+      "prompts_removed": 0,
+      "engines_added": [
+        "PERPLEXITY"
+      ],
+      "engines_removed": []
+    }
+  ],
+  "notes": [
+    "1 week between the first and the last holds no answer in this scope. It is drawn as a gap, not as zero.",
+    "The questions asked changed between periods, so some movement is the question set, not the brand. Same questions only compares like with like.",
+    "The platforms sampled changed between periods. Filter to one platform to compare like with like."
+  ]
+}

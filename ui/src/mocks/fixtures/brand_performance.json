@@ -1,0 +1,1992 @@
+{
+  "scope": {
+    "lob": "supply chain and procurement software",
+    "brand": "GEP",
+    "period": "2026-09",
+    "available_periods": [
+      "2026-09"
+    ],
+    "available_weeks": [
+      "2026-W37"
+    ],
+    "runs": [
+      {
+        "run_id": "run-sep001",
+        "started_at": "2026-09-10T09:00:00Z"
+      }
+    ],
+    "engines": [
+      "CHATGPT_SEARCH",
+      "GOOGLE_AI_OVERVIEW",
+      "PERPLEXITY"
+    ],
+    "topics": [
+      "Analytics",
+      "Basics",
+      "Pricing",
+      "Suites"
+    ],
+    "prompts": 6,
+    "answers": 24,
+    "empty_answers": 0,
+    "unreadable_answers": 0,
+    "other_prompts": 0,
+    "citations": 36,
+    "platform_citations": 1
+  },
+  "brands": [
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "named": {
+        "hits": 12,
+        "total": 24,
+        "rate": 0.5,
+        "low": 0.3143,
+        "high": 0.6857
+      },
+      "share": 0.3333,
+      "order": {
+        "mean": 1.67,
+        "placed": 12,
+        "first": 8
+      },
+      "cited": {
+        "hits": 8,
+        "total": 24,
+        "rate": 0.3333,
+        "low": 0.1797,
+        "high": 0.5329
+      },
+      "sentiment": {
+        "positive": 7,
+        "neutral": 3,
+        "negative": 1,
+        "not_about": 0,
+        "answers": 11,
+        "favourable": {
+          "hits": 7,
+          "total": 11,
+          "rate": 0.6364,
+          "low": 0.3538,
+          "high": 0.8483
+        }
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "named": {
+            "hits": 6,
+            "total": 12,
+            "rate": 0.5,
+            "low": 0.2538,
+            "high": 0.7462
+          },
+          "share": 0.3158,
+          "order": {
+            "mean": 1.83,
+            "placed": 6,
+            "first": 4
+          },
+          "sentiment": {
+            "positive": 5,
+            "neutral": 1,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 6,
+            "favourable": {
+              "hits": 5,
+              "total": 6,
+              "rate": 0.8333,
+              "low": 0.4365,
+              "high": 0.9699
+            }
+          }
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "named": {
+            "hits": 2,
+            "total": 6,
+            "rate": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "share": 0.2222,
+          "order": {
+            "mean": 1.5,
+            "placed": 2,
+            "first": 1
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 1,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 1,
+            "favourable": {
+              "hits": 0,
+              "total": 1,
+              "rate": 0.0,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "PERPLEXITY",
+          "named": {
+            "hits": 4,
+            "total": 6,
+            "rate": 0.6667,
+            "low": 0.3,
+            "high": 0.9032
+          },
+          "share": 0.5,
+          "order": {
+            "mean": 1.5,
+            "placed": 4,
+            "first": 3
+          },
+          "sentiment": {
+            "positive": 2,
+            "neutral": 1,
+            "negative": 1,
+            "not_about": 0,
+            "answers": 4,
+            "favourable": {
+              "hits": 2,
+              "total": 4,
+              "rate": 0.5,
+              "low": 0.15,
+              "high": 0.85
+            }
+          }
+        }
+      ]
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "named": {
+        "hits": 12,
+        "total": 24,
+        "rate": 0.5,
+        "low": 0.3143,
+        "high": 0.6857
+      },
+      "share": 0.3333,
+      "order": {
+        "mean": 1.75,
+        "placed": 12,
+        "first": 6
+      },
+      "cited": {
+        "hits": 6,
+        "total": 24,
+        "rate": 0.25,
+        "low": 0.12,
+        "high": 0.449
+      },
+      "sentiment": {
+        "positive": 3,
+        "neutral": 1,
+        "negative": 0,
+        "not_about": 0,
+        "answers": 4,
+        "favourable": {
+          "hits": 3,
+          "total": 4,
+          "rate": 0.75,
+          "low": 0.3006,
+          "high": 0.9544
+        }
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "named": {
+            "hits": 7,
+            "total": 12,
+            "rate": 0.5833,
+            "low": 0.3195,
+            "high": 0.8067
+          },
+          "share": 0.3684,
+          "order": {
+            "mean": 1.57,
+            "placed": 7,
+            "first": 4
+          },
+          "sentiment": {
+            "positive": 3,
+            "neutral": 1,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 4,
+            "favourable": {
+              "hits": 3,
+              "total": 4,
+              "rate": 0.75,
+              "low": 0.3006,
+              "high": 0.9544
+            }
+          }
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "named": {
+            "hits": 3,
+            "total": 6,
+            "rate": 0.5,
+            "low": 0.1876,
+            "high": 0.8124
+          },
+          "share": 0.3333,
+          "order": {
+            "mean": 1.67,
+            "placed": 3,
+            "first": 2
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "PERPLEXITY",
+          "named": {
+            "hits": 2,
+            "total": 6,
+            "rate": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "share": 0.25,
+          "order": {
+            "mean": 2.5,
+            "placed": 2,
+            "first": 0
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "brand": "SAP Ariba",
+      "owner": "competitor",
+      "named": {
+        "hits": 6,
+        "total": 24,
+        "rate": 0.25,
+        "low": 0.12,
+        "high": 0.449
+      },
+      "share": 0.1667,
+      "order": {
+        "mean": 1.67,
+        "placed": 6,
+        "first": 2
+      },
+      "cited": {
+        "hits": 3,
+        "total": 24,
+        "rate": 0.125,
+        "low": 0.0434,
+        "high": 0.31
+      },
+      "sentiment": {
+        "positive": 0,
+        "neutral": 0,
+        "negative": 0,
+        "not_about": 0,
+        "answers": 0,
+        "favourable": {
+          "hits": 0,
+          "total": 0,
+          "rate": null,
+          "low": null,
+          "high": null
+        }
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "named": {
+            "hits": 3,
+            "total": 12,
+            "rate": 0.25,
+            "low": 0.0889,
+            "high": 0.5323
+          },
+          "share": 0.1579,
+          "order": {
+            "mean": 1.67,
+            "placed": 3,
+            "first": 1
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "named": {
+            "hits": 2,
+            "total": 6,
+            "rate": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "share": 0.2222,
+          "order": {
+            "mean": 2.0,
+            "placed": 2,
+            "first": 0
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "PERPLEXITY",
+          "named": {
+            "hits": 1,
+            "total": 6,
+            "rate": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "share": 0.125,
+          "order": {
+            "mean": 1.0,
+            "placed": 1,
+            "first": 1
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "brand": "Ivalua",
+      "owner": "competitor",
+      "named": {
+        "hits": 6,
+        "total": 24,
+        "rate": 0.25,
+        "low": 0.12,
+        "high": 0.449
+      },
+      "share": 0.1667,
+      "order": {
+        "mean": 2.17,
+        "placed": 6,
+        "first": 1
+      },
+      "cited": {
+        "hits": 2,
+        "total": 24,
+        "rate": 0.0833,
+        "low": 0.0232,
+        "high": 0.2585
+      },
+      "sentiment": {
+        "positive": 0,
+        "neutral": 0,
+        "negative": 0,
+        "not_about": 0,
+        "answers": 0,
+        "favourable": {
+          "hits": 0,
+          "total": 0,
+          "rate": null,
+          "low": null,
+          "high": null
+        }
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "named": {
+            "hits": 3,
+            "total": 12,
+            "rate": 0.25,
+            "low": 0.0889,
+            "high": 0.5323
+          },
+          "share": 0.1579,
+          "order": {
+            "mean": 2.33,
+            "placed": 3,
+            "first": 0
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "named": {
+            "hits": 2,
+            "total": 6,
+            "rate": 0.3333,
+            "low": 0.0968,
+            "high": 0.7
+          },
+          "share": 0.2222,
+          "order": {
+            "mean": 2.0,
+            "placed": 2,
+            "first": 1
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        },
+        {
+          "engine": "PERPLEXITY",
+          "named": {
+            "hits": 1,
+            "total": 6,
+            "rate": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
+          },
+          "share": 0.125,
+          "order": {
+            "mean": 2.0,
+            "placed": 1,
+            "first": 0
+          },
+          "sentiment": {
+            "positive": 0,
+            "neutral": 0,
+            "negative": 0,
+            "not_about": 0,
+            "answers": 0,
+            "favourable": {
+              "hits": 0,
+              "total": 0,
+              "rate": null,
+              "low": null,
+              "high": null
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unreviewed": {
+    "brands": 1,
+    "mentions": 2,
+    "answers_read": 3,
+    "names": [
+      "Zycus"
+    ]
+  },
+  "questions": [
+    {
+      "prompt_id": "pr-cost005",
+      "prompt": "How much does procurement software cost?",
+      "topic": "Pricing",
+      "intent": "TRANSACTIONAL",
+      "names": "none",
+      "answers": 4,
+      "client": {
+        "hits": 0,
+        "total": 4,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.4899
+      },
+      "outcome": "missing",
+      "settled": false,
+      "top_rival": "Coupa",
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 1
+        }
+      ],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "missing",
+          "brands": [
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 1
+            }
+          ]
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "open",
+          "brands": []
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "open",
+          "brands": []
+        }
+      ]
+    },
+    {
+      "prompt_id": "pr-alt0004",
+      "prompt": "What are the best Coupa alternatives?",
+      "topic": "Suites",
+      "intent": "COMMERCIAL",
+      "names": "rival",
+      "answers": 4,
+      "client": {
+        "hits": 2,
+        "total": 4,
+        "rate": 0.5,
+        "low": 0.15,
+        "high": 0.85
+      },
+      "outcome": "weak",
+      "settled": false,
+      "top_rival": "Ivalua",
+      "brands": [
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 4,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 4,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 2
+        }
+      ],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "weak",
+          "brands": [
+            {
+              "brand": "SAP Ariba",
+              "owner": "competitor",
+              "answers": 2,
+              "order": 1.5,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 2,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Ivalua",
+              "owner": "competitor",
+              "answers": 2,
+              "order": 2.5,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 4.0,
+              "positive": 0,
+              "scored": 1
+            }
+          ]
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "missing",
+          "brands": [
+            {
+              "brand": "Ivalua",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "SAP Ariba",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 3.0,
+              "positive": 0,
+              "scored": 0
+            }
+          ]
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "shared",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 1
+            },
+            {
+              "brand": "Ivalua",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 3.0,
+              "positive": 0,
+              "scored": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "prompt_id": "pr-best001",
+      "prompt": "What is the best procurement software?",
+      "topic": "Suites",
+      "intent": "COMMERCIAL",
+      "names": "none",
+      "answers": 4,
+      "client": {
+        "hits": 2,
+        "total": 4,
+        "rate": 0.5,
+        "low": 0.15,
+        "high": 0.85
+      },
+      "outcome": "weak",
+      "settled": false,
+      "top_rival": "Coupa",
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 4,
+          "order": 1.25,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 2,
+          "order": 3.0,
+          "positive": 1,
+          "scored": 2
+        }
+      ],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "weak",
+          "brands": [
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 2,
+              "order": 1.0,
+              "positive": 2,
+              "scored": 2
+            },
+            {
+              "brand": "Ivalua",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "SAP Ariba",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 3.0,
+              "positive": 1,
+              "scored": 1
+            }
+          ]
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "missing",
+          "brands": [
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "SAP Ariba",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Ivalua",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 3.0,
+              "positive": 0,
+              "scored": 0
+            }
+          ]
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "shared",
+          "brands": [
+            {
+              "brand": "SAP Ariba",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 3.0,
+              "positive": 0,
+              "scored": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "prompt_id": "pr-spend06",
+      "prompt": "Which spend analysis tools are worth buying?",
+      "topic": "Analytics",
+      "intent": "COMMERCIAL",
+      "names": "none",
+      "answers": 4,
+      "client": {
+        "hits": 4,
+        "total": 4,
+        "rate": 1.0,
+        "low": 0.5101,
+        "high": 1.0
+      },
+      "outcome": "strong",
+      "settled": false,
+      "top_rival": "Coupa",
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 4,
+          "order": 1.25,
+          "positive": 3,
+          "scored": 3
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 1.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "strong",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 2,
+              "order": 1.0,
+              "positive": 2,
+              "scored": 2
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            }
+          ]
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "shared",
+          "brands": [
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 0
+            },
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 0,
+              "scored": 0
+            }
+          ]
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "unique",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 1,
+              "scored": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "prompt_id": "pr-gep0003",
+      "prompt": "Is GEP SMART a good procurement suite?",
+      "topic": "Suites",
+      "intent": "COMMERCIAL",
+      "names": "client",
+      "answers": 4,
+      "client": {
+        "hits": 4,
+        "total": 4,
+        "rate": 1.0,
+        "low": 0.5101,
+        "high": 1.0
+      },
+      "outcome": "strong",
+      "settled": false,
+      "top_rival": "Coupa",
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 4,
+          "order": 1.0,
+          "positive": 3,
+          "scored": 4
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 2.0,
+          "positive": 1,
+          "scored": 1
+        }
+      ],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "strong",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 2,
+              "order": 1.0,
+              "positive": 2,
+              "scored": 2
+            },
+            {
+              "brand": "Coupa",
+              "owner": "competitor",
+              "answers": 1,
+              "order": 2.0,
+              "positive": 1,
+              "scored": 1
+            }
+          ]
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "unique",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 0,
+              "scored": 1
+            }
+          ]
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "unique",
+          "brands": [
+            {
+              "brand": "GEP",
+              "owner": "client",
+              "answers": 1,
+              "order": 1.0,
+              "positive": 1,
+              "scored": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "prompt_id": "pr-s2p0002",
+      "prompt": "What is source to pay?",
+      "topic": "Basics",
+      "intent": "INFORMATIONAL",
+      "names": "none",
+      "answers": 4,
+      "client": {
+        "hits": 0,
+        "total": 4,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.4899
+      },
+      "outcome": "open",
+      "settled": false,
+      "top_rival": "",
+      "brands": [],
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "answers": 2,
+          "outcome": "open",
+          "brands": []
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "answers": 1,
+          "outcome": "open",
+          "brands": []
+        },
+        {
+          "engine": "PERPLEXITY",
+          "answers": 1,
+          "outcome": "open",
+          "brands": []
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "topic": "Suites",
+      "prompts": 3,
+      "share": 0.5,
+      "answers": 12,
+      "client": {
+        "hits": 8,
+        "total": 12,
+        "rate": 0.6667,
+        "low": 0.3906,
+        "high": 0.8619
+      },
+      "intents": {
+        "COMMERCIAL": 3
+      }
+    },
+    {
+      "topic": "Analytics",
+      "prompts": 1,
+      "share": 0.1667,
+      "answers": 4,
+      "client": {
+        "hits": 4,
+        "total": 4,
+        "rate": 1.0,
+        "low": 0.5101,
+        "high": 1.0
+      },
+      "intents": {
+        "COMMERCIAL": 1
+      }
+    },
+    {
+      "topic": "Basics",
+      "prompts": 1,
+      "share": 0.1667,
+      "answers": 4,
+      "client": {
+        "hits": 0,
+        "total": 4,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.4899
+      },
+      "intents": {
+        "INFORMATIONAL": 1
+      }
+    },
+    {
+      "topic": "Pricing",
+      "prompts": 1,
+      "share": 0.1667,
+      "answers": 4,
+      "client": {
+        "hits": 0,
+        "total": 4,
+        "rate": 0.0,
+        "low": 0.0,
+        "high": 0.4899
+      },
+      "intents": {
+        "TRANSACTIONAL": 1
+      }
+    }
+  ],
+  "domains": [
+    {
+      "key": "gartner.com",
+      "domain": "gartner.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 8,
+      "share": 0.2222,
+      "answers": 8,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 7,
+          "order": 1.71,
+          "positive": 5,
+          "scored": 6
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.33,
+          "positive": 1,
+          "scored": 1
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 1.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "gep.com",
+      "domain": "gep.com",
+      "owner": "client",
+      "owner_brand": "GEP",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 8,
+      "share": 0.2222,
+      "answers": 8,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 8,
+          "order": 1.62,
+          "positive": 5,
+          "scored": 8
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 5,
+          "order": 1.8,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "coupa.com",
+      "domain": "coupa.com",
+      "owner": "competitor",
+      "owner_brand": "Coupa",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 6,
+      "share": 0.1667,
+      "answers": 6,
+      "prompts": 3,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 6,
+          "order": 1.17,
+          "positive": 2,
+          "scored": 3
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 3,
+          "order": 2.0,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "capterra.com",
+      "domain": "capterra.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 5,
+      "share": 0.1389,
+      "answers": 5,
+      "prompts": 5,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 2.0,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 1,
+          "scored": 1
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "reddit.com",
+      "domain": "reddit.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 4,
+      "share": 0.1111,
+      "answers": 4,
+      "prompts": 4,
+      "engines": [
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 1,
+          "scored": 3
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "ariba.com",
+      "domain": "ariba.com",
+      "owner": "competitor",
+      "owner_brand": "SAP Ariba",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 3,
+      "share": 0.0833,
+      "answers": 3,
+      "prompts": 2,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 2.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 4.0,
+          "positive": 0,
+          "scored": 1
+        }
+      ]
+    },
+    {
+      "key": "ivalua.com",
+      "domain": "ivalua.com",
+      "owner": "competitor",
+      "owner_brand": "Ivalua",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 2,
+      "share": 0.0556,
+      "answers": 2,
+      "prompts": 1,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 4.0,
+          "positive": 0,
+          "scored": 1
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "key": "gartner.com/reviews/procure-to-pay",
+      "domain": "gartner.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "review_directory",
+      "pages": 1,
+      "citations": 8,
+      "share": 0.2222,
+      "answers": 8,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 7,
+          "order": 1.71,
+          "positive": 5,
+          "scored": 6
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.33,
+          "positive": 1,
+          "scored": 1
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 1.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "gep.com/software",
+      "domain": "gep.com",
+      "owner": "client",
+      "owner_brand": "GEP",
+      "title": "",
+      "page_type": "product_service",
+      "pages": 1,
+      "citations": 8,
+      "share": 0.2222,
+      "answers": 8,
+      "prompts": 4,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW",
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 8,
+          "order": 1.62,
+          "positive": 5,
+          "scored": 8
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 5,
+          "order": 1.8,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "coupa.com/products",
+      "domain": "coupa.com",
+      "owner": "competitor",
+      "owner_brand": "Coupa",
+      "title": "",
+      "page_type": "product_service",
+      "pages": 1,
+      "citations": 6,
+      "share": 0.1667,
+      "answers": 6,
+      "prompts": 3,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 6,
+          "order": 1.17,
+          "positive": 2,
+          "scored": 3
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 3,
+          "order": 2.0,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "capterra.com/procurement-software",
+      "domain": "capterra.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "review_directory",
+      "pages": 1,
+      "citations": 5,
+      "share": 0.1389,
+      "answers": 5,
+      "prompts": 5,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 2.0,
+          "positive": 2,
+          "scored": 2
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 1,
+          "scored": 1
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "reddit.com/r/procurement/comments/tools",
+      "domain": "reddit.com",
+      "owner": "other",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "forum_social",
+      "pages": 1,
+      "citations": 4,
+      "share": 0.1111,
+      "answers": 4,
+      "prompts": 4,
+      "engines": [
+        "PERPLEXITY"
+      ],
+      "brands": [
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 1,
+          "scored": 3
+        },
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.5,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    },
+    {
+      "key": "ariba.com/solutions",
+      "domain": "ariba.com",
+      "owner": "competitor",
+      "owner_brand": "SAP Ariba",
+      "title": "",
+      "page_type": "product_service",
+      "pages": 1,
+      "citations": 3,
+      "share": 0.0833,
+      "answers": 3,
+      "prompts": 2,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 1.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 3,
+          "order": 2.67,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 4.0,
+          "positive": 0,
+          "scored": 1
+        }
+      ]
+    },
+    {
+      "key": "ivalua.com/platform",
+      "domain": "ivalua.com",
+      "owner": "competitor",
+      "owner_brand": "Ivalua",
+      "title": "",
+      "page_type": "product_service",
+      "pages": 1,
+      "citations": 2,
+      "share": 0.0556,
+      "answers": 2,
+      "prompts": 1,
+      "engines": [
+        "CHATGPT_SEARCH",
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 2,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "GEP",
+          "owner": "client",
+          "answers": 1,
+          "order": 4.0,
+          "positive": 0,
+          "scored": 1
+        }
+      ]
+    }
+  ],
+  "platform_links": [
+    {
+      "key": "google.com/maps",
+      "domain": "google.com",
+      "owner": "platform",
+      "owner_brand": "",
+      "title": "",
+      "page_type": "",
+      "pages": 1,
+      "citations": 1,
+      "share": null,
+      "answers": 1,
+      "prompts": 1,
+      "engines": [
+        "GOOGLE_AI_OVERVIEW"
+      ],
+      "brands": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 1.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 2.0,
+          "positive": 0,
+          "scored": 0
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "answers": 1,
+          "order": 3.0,
+          "positive": 0,
+          "scored": 0
+        }
+      ]
+    }
+  ],
+  "total_questions": 6,
+  "question_outcomes": {
+    "missing": 1,
+    "weak": 2,
+    "strong": 2,
+    "open": 1
+  },
+  "total_domains": 7,
+  "total_pages": 7,
+  "notes": [
+    "Rival sentiment has been scored for 4 of the 24 times an answer names a rival. A rival marked not scored has not been read; it is not disliked.",
+    "1 link(s) go to a search engine's own results or maps. They are kept apart from the sources and are in no share."
+  ]
+}

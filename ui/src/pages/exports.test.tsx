@@ -79,6 +79,7 @@ const PAGES: [string, string[]][] = [
         at("visibility"),
         ["By platform", "Your performing topics", "Your cited pages", "Kinds of page cited"],
     ],
+    [at("brands"), ["Tracked brands", "Brands by platform", "Questions", "Cited sites"]],
     [at("crawlers"), []],
     ["/costs", []],
     ["/trends", []],
@@ -106,6 +107,30 @@ describe("page downloads", () => {
         expectSendable(body);
         const titles = body.blocks.map((b) => tableOf(b)?.title ?? ("title" in b ? b.title : ""));
         expect(titles).toEqual(expect.arrayContaining(expected));
+    });
+
+    it("the brand trend goes out with its page: every period, every brand", async () => {
+        renderApp(<App />, { route: at("brands") });
+        // The trend is its own request, so wait for it before saving the page.
+        await screen.findByLabelText("Download Brands over time", undefined, {
+            timeout: 45_000,
+        });
+        await screen.findByLabelText("Download Named in answers over time");
+        await choose(screen.getByLabelText(/^Download the .* page$/), "Excel");
+        await waitFor(() => expect(saved).toEqual(["report.xlsx"]));
+        const { body } = posted[0]!;
+        expectSendable(body);
+        const named = (title: string) => body.blocks.find((b) => tableOf(b)?.title === title);
+        const periods = tableOf(named("Periods read")!)!;
+        expect(periods.rows).toHaveLength(6);
+        // The week nobody ran in is listed with no run, and has no figure after it.
+        expect(periods.rows[2]).toEqual(expect.arrayContaining(["17 Aug 2026", 0]));
+        const brands = tableOf(named("Brands over time")!)!;
+        expect(brands.rows).toHaveLength(5 * 4);
+        expect(brands.rows.some((row) => row[0] === "17 Aug 2026")).toBe(false);
+        const drawn = named("Named in answers over time")!;
+        expect(drawn.type === "chart" && drawn.shape).toBe("line");
+        expect(tableOf(drawn)!.rows[2]!.slice(2)).toEqual([null, null, null, null]);
     });
 
     it("the project list goes out as one table, marked internal", async () => {

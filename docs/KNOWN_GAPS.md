@@ -5,6 +5,50 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/brand/`, Brand performance over time (cycle 0037, ADR 0040):
+  - Runs have no schedule. A trend has a point only where somebody ran, so two
+    stored projects have one point and no trend. A week that holds two runs
+    pools both.
+  - `trend.py` `build_brand_trend` — one page read per period, on every
+    request, with no cache. Measured at about a second and a half for nine
+    weeks of the largest stored project; 104 periods of a large project are
+    unmeasured.
+  - `trend.py` `_changes` — marks a period whose questions or platforms differ
+    from the one before. It does not mark a platform that answered with a
+    different model, which the Trends page does.
+  - No figure for the change between two points ("+3 points"). The difference
+    of two sampled rates has its own range, which nothing here works out.
+  - `trend.py` — favourable sentences have a point only in the periods an owner
+    had scored with `scripts/research.py sentiment`. Elsewhere a gap.
+  - `periods.py` — weeks and months are cut in UTC. A run started near midnight
+    local time can fall in the neighbouring period.
+  - `ui/src/pages/project/brands/BrandTrendCharts.tsx` — a rival's colour is its
+    place among the rivals drawn, so it can change when the choice of rivals
+    does. The page always asks for the default 26 periods; `points` has no
+    control on screen.
+- `src/modules/brand/`, the Brand performance tab (cycle 0036, ADR 0039):
+  - Not built from the vendor report it was compared with: themes in what
+    answers say about a brand, and advice.
+  - `answers.py` `read_answers` — an answer kept only as a cut excerpt is left
+    out here and counted on the Visibility tab, so the client's figure differs
+    between the two tabs for a project that holds such answers. A project that
+    tracks fewer prompts than its line of business differs too. The page prints
+    both counts.
+  - `answers.py` `_with_sentiment` — scored sentences are matched to an answer
+    by a time cut to the second. Two answers to one prompt on one platform in
+    the same second would share sentences. The stored data holds none.
+  - `answers.py` `_naming_order` — the place is where a listed spelling first
+    appears. A brand written only in a spelling nobody listed is not named at
+    all, so a rival with a missing short name is undercounted. The page warns
+    only where the brand reader has run for the project.
+  - `rollup.py` `_sentiment` — a rival has sentiment only after an owner runs
+    `scripts/research.py sentiment` for the project. Until then "not scored".
+  - `rollup.py` `is_platform_link` — the list of platform links is fixed
+    (Google and Bing search, maps and redirect pages). A new platform's own
+    links would count as a source until added.
+  - `ui/src/app/AppShell.tsx` — at phone width the side rail keeps its full
+    width, so every project tab scrolls sideways. This tab's wide tables make
+    it worse; the fault is older than the tab.
 - Kinds of page cited, sentiment on stored answers (cycle 0034, ADR 0037):
   - `src/modules/enrichment/page_reader.py`, `scripts/enrich.py pages`,
     `scripts/research.py sentiment` — each has run once, on one project. The

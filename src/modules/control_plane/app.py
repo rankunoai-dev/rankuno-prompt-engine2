@@ -25,6 +25,7 @@ from src.core.logger import get_logger
 from src.integrations.schemas import Engine
 from src.integrations.usage import get_usage_ledger
 from src.modules.control_plane.auth import BasicAuthMiddleware
+from src.modules.control_plane.brand_routes import register_brand_routes
 from src.modules.control_plane.crawler_routes import register_crawler_routes
 from src.modules.control_plane.export_routes import register_export_routes
 from src.modules.control_plane.jobs import JobManager, QueueFull
@@ -532,6 +533,7 @@ def create_app(
     register_visibility_routes(
         app, store=store, db_path=db.path, default_database=active.semrush_database
     )
+    register_brand_routes(app, store=store, db_path=db.path)
 
     # Executive reports and alert destinations (ADR 0024). The report worker is
     # a thread of its own rather than the crawl queue: a PDF must not wait
