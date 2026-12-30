@@ -217,7 +217,7 @@ class UserStore:
         """True when at least one user account exists."""
         with self._connect() as conn:
             row = conn.execute("SELECT COUNT(*) FROM client_users").fetchone()
-        return row[0] > 0
+        return bool(row[0] > 0) if row else False
 
     def list_users(self) -> list[ClientUser]:
         """Every user, newest first."""
