@@ -97,10 +97,12 @@ def register_client_routes(
     @app.get("/api/auth/config")
     def auth_config() -> JSONResponse:
         """Public: tells the UI which features are active."""
-        return JSONResponse({
-            "client_auth_enabled": True,
-            "demo_project_id": demo_project_id,
-        })
+        return JSONResponse(
+            {
+                "client_auth_enabled": True,
+                "demo_project_id": demo_project_id,
+            }
+        )
 
     @app.get("/api/demo/project")
     def demo_project(

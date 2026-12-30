@@ -217,16 +217,12 @@ class UserStore:
 
     def list_users(self) -> list[ClientUser]:
         with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM client_users ORDER BY created_at DESC"
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM client_users ORDER BY created_at DESC").fetchall()
         return [self._user_from_row(r) for r in rows]
 
     def get_user(self, user_id: str) -> ClientUser:
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM client_users WHERE id = ?", (user_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM client_users WHERE id = ?", (user_id,)).fetchone()
         if row is None:
             raise KeyError(user_id)
         return self._user_from_row(row)
@@ -313,9 +309,7 @@ class UserStore:
         """Delete a user and all their sessions."""
         with self._connect() as conn:
             conn.execute("DELETE FROM client_sessions WHERE user_id = ?", (user_id,))
-            deleted = conn.execute(
-                "DELETE FROM client_users WHERE id = ?", (user_id,)
-            ).rowcount
+            deleted = conn.execute("DELETE FROM client_users WHERE id = ?", (user_id,)).rowcount
         if not deleted:
             raise KeyError(user_id)
 
