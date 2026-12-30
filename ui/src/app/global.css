@@ -82,6 +82,45 @@ body {
     }
 }
 
+/* A card's controls drop under its title when both do not fit; neither is cut. */
+.ant-card .ant-card-head .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-block: 6px;
+}
+
+.ant-card .ant-card-head .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+    white-space: normal;
+}
+
+.ant-card .ant-card-head .ant-card-extra {
+    max-width: 100%;
+}
+
+.ant-layout-sider-trigger {
+    border-top: 1px solid var(--ant-color-border-secondary);
+    border-right: 1px solid var(--ant-color-border-secondary);
+}
+
+/* The preset tints are too pale on their own backgrounds in light mode. */
+.ant-tag.ant-tag-gold {
+    color: light-dark(#875800, #e8b339);
+}
+
+.ant-tag.ant-tag-green {
+    color: light-dark(#237804, #6abe39);
+}
+
+.pe-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
 /* ---- Action cards ------------------------------------------------------ */
 
 .pe-eyebrow {

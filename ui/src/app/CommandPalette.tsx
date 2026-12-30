@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Input, Modal, Typography } from "antd";
 import { useMatch, useNavigate } from "react-router-dom";
 import { useInsights, useProjects, usePrompts } from "@/api/queries";
+import { actionTitle } from "@/lib/actionTypes";
 import { useUiStore } from "@/store/ui";
 
 interface Item {
@@ -101,10 +102,11 @@ export function CommandPalette() {
                 }
             }
             for (const a of insights?.actions ?? []) {
-                if (a.status === "open" && a.title.toLowerCase().includes(needle)) {
+                const title = actionTitle(a);
+                if (a.status === "open" && title.toLowerCase().includes(needle)) {
                     out.push({
                         kind: "Action",
-                        label: a.title,
+                        label: title,
                         hint: a.subtopic,
                         go: go(`/projects/${projectId}/actions#${a.id}`),
                     });
@@ -137,7 +139,7 @@ export function CommandPalette() {
             title={null}
             width={620}
             style={{ top: 80 }}
-            destroyOnClose
+            destroyOnHidden
             aria-label="Command palette"
         >
             <Input

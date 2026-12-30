@@ -2174,7 +2174,7 @@ export interface components {
         InsightBasis: {
             /**
              * Computed From
-             * @description consolidation | latest_crawl | none
+             * @description consolidation | latest_crawl | stored_run | none
              */
             computed_from: string;
             /** Consolidation Id */

@@ -1,3 +1,17 @@
+import { ENGINE_LABEL } from "@/app/theme";
+
+const ENGINE_KEYS = Object.keys(ENGINE_LABEL).sort((a, b) => b.length - a.length);
+
+/** Server copy carries enum names (`CHATGPT_SEARCH`) and untrimmed subtopics; a reader gets words. */
+export function humanize(text: string, subtopic = ""): string {
+    let out = subtopic ? text.split(subtopic).join(subtopic.trim()) : text;
+    for (const key of ENGINE_KEYS) out = out.split(key).join(ENGINE_LABEL[key] ?? key);
+    return out.trim();
+}
+
+export const actionTitle = (a: { title: string; subtopic: string }): string =>
+    humanize(a.title, a.subtopic);
+
 /** What each action type is called, on screen and in a downloaded file. */
 export const ACTION_TYPE_LABEL: Record<string, string> = {
     convert_mention: "Convert mention to citation",

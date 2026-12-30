@@ -17,6 +17,7 @@ import {
     STATUS,
     StackedBars,
     engineName,
+    engineColor,
     engineShort,
     type VizColumn,
 } from "@/components/viz";
@@ -119,6 +120,7 @@ function States({
                     ? `${num(unsampled)} prompt and platform pair${unsampled === 1 ? " is" : "s are"} not sampled yet and left out of the shares.`
                     : undefined
             }
+            exportAs={{ shape: "stacked", series: [...CELL_STATES], colours: STATE_COLOR }}
             table={{
                 rowKey: (r) => r.engine,
                 rows: drawn,
@@ -230,6 +232,14 @@ function MovementFlow({
                     ? `${num(summary.skipped)} pair${summary.skipped === 1 ? " was" : "s were"} sampled in only one of the two windows and left out.`
                     : undefined
             }
+            exportAs="none"
+            exportText={
+                summary && previous && head
+                    ? {
+                          basis: `${num(summary.compared)} prompt and platform pairs sampled in both windows; ${num(summary.changed)} changed state. "Was" is the window of ${fmtDate(previous.consolidated_at)}, "Now" the window of ${fmtDate(head.consolidated_at)}.`,
+                      }
+                    : undefined
+            }
             table={{
                 rowKey: (l) => `${l.from}>${l.to}`,
                 rows: [...links].sort(
@@ -289,6 +299,11 @@ function TopicGrid({ engines, groups }: { engines: string[]; groups: MatrixGroup
     return (
         <ChartCard<TopicRow>
             title="Linked share by topic and platform"
+            exportAs={{
+                shape: "bars",
+                series: engines,
+                colours: Object.fromEntries(engines.map((e) => [e, engineColor(e)])),
+            }}
             basis="Each cell: the share of the topic's sampled prompts where the brand is linked on that platform, and the count behind it."
             label="Topics against platforms; each cell is the share of the topic's sampled prompts that link the brand on that platform."
             empty="No prompt has been sampled yet."

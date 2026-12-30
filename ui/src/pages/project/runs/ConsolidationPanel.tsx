@@ -5,6 +5,8 @@ import type { Project } from "@/api/endpoints";
 import { usePositions } from "@/api/queries";
 import { useConsolidate } from "@/api/mutations";
 import { fmtDateTime } from "@/app/format";
+import { ExportButton } from "@/components/export";
+import { consolidationBlocks } from "@/lib/exports/runs";
 
 export function ConsolidationPanel({ project }: { project: Project }) {
     const { message } = App.useApp();
@@ -65,6 +67,10 @@ export function ConsolidationPanel({ project }: { project: Project }) {
                     >
                         Consolidate now
                     </Button>
+                    <ExportButton
+                        title="Consolidated positioning"
+                        blocks={() => consolidationBlocks(view, project)}
+                    />
                 </Space>
             }
         >

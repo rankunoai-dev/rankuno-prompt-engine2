@@ -33,7 +33,4 @@ Decision record: ADR 0038.
 
 ## Not done
 
-- Costs, Trends, Battleground, Runs, Prompts and Actions get their buttons in the
-  next change.
-
 See `docs/KNOWN_GAPS.md`, cycle 0035.

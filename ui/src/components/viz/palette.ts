@@ -104,7 +104,8 @@ export function inkOn(fill: string): string {
         return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     };
     const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    return luminance > 0.42 ? "#0b0b0b" : "#ffffff";
+    // Whichever ink has the higher contrast: the two are equal at about 0.18.
+    return luminance > 0.18 ? "#0b0b0b" : "#ffffff";
 }
 
 /** A rough text width in pixels, enough to decide whether a label fits its mark. */

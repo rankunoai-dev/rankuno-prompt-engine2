@@ -2,6 +2,7 @@
 import type { ActionCard, InsightChange, Insights, Project } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
 import { hostOf } from "@/app/format";
+import { actionTitle, humanize } from "@/lib/actionTypes";
 import { pagesForEngine } from "@/lib/pages";
 import { link, prose, rate, table, type ExportBlock } from "./doc";
 
@@ -26,6 +27,9 @@ export const CHANGE_LABEL: Record<string, string> = {
 export function confidenceNote(insights: Insights | undefined, project: Project): string | null {
     const basis = insights?.basis;
     if (!basis?.low_confidence) return null;
+    if (basis.computed_from === "stored_run") {
+        return `Low confidence: these figures rest on one stored run (${basis.samples} answers) that was not a full crawl of this project. Treat them as early signals.`;
+    }
     return `Low confidence: these figures rest on ${basis.crawls} of the ${project.consolidation_runs} crawls the project asks for (${basis.samples} answers). Treat them as early signals.`;
 }
 
@@ -43,7 +47,9 @@ export function healthBlocks(insights: Insights, project: Project): ExportBlock[
                 {
                     title: "Verdict",
                     value: (h) =>
-                        `${VERDICT[h.verdict] ?? h.verdict}${h.losing_to ? ` to ${h.losing_to}` : ""}`,
+                        h.samples
+                            ? `${VERDICT[h.verdict] ?? h.verdict}${h.losing_to ? ` to ${h.losing_to}` : ""}`
+                            : "Not measured",
                 },
                 {
                     title: "Cited",
@@ -210,8 +216,8 @@ export function topActionBlocks(actions: ActionCard[], open: number): ExportBloc
             "Top actions",
             actions,
             [
-                { title: "What to do", value: (a) => a.title },
-                { title: "How", value: (a) => a.prescription },
+                { title: "What to do", value: (a) => actionTitle(a) },
+                { title: "How", value: (a) => humanize(a.prescription, a.subtopic) },
                 {
                     title: "Platform",
                     value: (a) => (a.engine ? platform(a.engine) : "Every platform"),

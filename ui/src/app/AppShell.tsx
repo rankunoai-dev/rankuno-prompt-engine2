@@ -42,7 +42,13 @@ export function AppShell() {
                 width={220}
                 collapsedWidth={64}
                 breakpoint="lg"
-                style={{ borderRight: "1px solid var(--ant-color-border-secondary)" }}
+                // The rail stays in view while a long page scrolls, like the top bar.
+                style={{
+                    position: "sticky",
+                    top: 0,
+                    height: "100vh",
+                    borderRight: "1px solid var(--ant-color-border-secondary)",
+                }}
             >
                 <Rail collapsed={collapsed} />
             </Sider>

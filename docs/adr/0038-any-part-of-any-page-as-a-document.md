@@ -35,7 +35,8 @@ rows, and four formats. Writing an exporter for each pair was never an option.
    notes are printed on every file made from it, one part or the whole page.
 7. **The brand is looked up, not posted.** The screen sends a project id. Our own
    cost and operations files are marked internal and never carry a client's
-   brand.
+   brand. Owners and notes on action cards are staff-only, so they go in a
+   separate internal file and never in the Actions download.
 8. **Nothing is stored.** The bytes go straight back.
 
 Conventions taken from the Content Processor's report builder: a plain first

@@ -5,6 +5,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { App } from "@/App";
+import type { Insights } from "@/api/endpoints";
 import type { ExportBlock, ExportDocument } from "@/lib/exports/doc";
 import { PROJECT_ID } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
@@ -57,13 +58,30 @@ function expectSendable(body: ExportDocument) {
 
 const at = (tab: string) => `/projects/${PROJECT_ID}/${tab}`;
 
+/** One action card carries an owner and a note, as staff would leave it. */
+async function withStaffNote() {
+    const reply = await fetch(`/api/projects/${PROJECT_ID}/insights`);
+    const insights = (await reply.json()) as Insights;
+    const [first, ...rest] = insights.actions;
+    const actions = [{ ...first!, owner: "Staff Person", note: "Private remark" }, ...rest];
+    server.use(
+        http.get("/api/projects/:id/insights", () => HttpResponse.json({ ...insights, actions })),
+    );
+}
+
 const PAGES: [string, string[]][] = [
     [at("overview"), []],
+    [at("battleground"), []],
+    [at("prompts"), []],
+    [at("runs"), []],
+    [at("actions"), []],
     [
         at("visibility"),
         ["By platform", "Your performing topics", "Your cited pages", "Kinds of page cited"],
     ],
     [at("crawlers"), []],
+    ["/costs", []],
+    ["/trends", []],
     ["/atlas", []],
 ];
 
@@ -98,6 +116,29 @@ describe("page downloads", () => {
         expect(tableOf(posted[0]!.body.blocks[0]!)?.rows.length).toBeGreaterThan(0);
     });
 
+    it("owners and notes on actions leave only in a file marked internal", async () => {
+        await withStaffNote();
+        renderApp(<App />, { route: at("actions") });
+
+        await choose(await screen.findByLabelText("Download the Actions page"), "Excel");
+        await waitFor(() => expect(posted).toHaveLength(1));
+        expect(posted[0]!.body.internal).toBe(false);
+        expect(JSON.stringify(posted[0]!.body)).not.toMatch(/Staff Person|Private remark/);
+    });
+
+    it("the owners and notes file is marked internal and holds only noted cards", async () => {
+        await withStaffNote();
+        renderApp(<App />, { route: at("actions") });
+
+        await choose(await screen.findByLabelText("Download owners and notes (internal)"), "CSV");
+        await waitFor(() => expect(posted).toHaveLength(1));
+        const { body } = posted[0]!;
+        expect(body.internal).toBe(true);
+        const rows = tableOf(body.blocks[0]!)!.rows;
+        expect(rows).toHaveLength(1);
+        expect(JSON.stringify(rows)).toMatch(/Staff Person.*Private remark/);
+    });
+
     it("one part goes out alone, with the page's filters and caveats", async () => {
         renderApp(<App />, { route: at("visibility") });
         await choose(await screen.findByLabelText("Download By platform"), "PDF");
@@ -114,7 +155,7 @@ describe("page downloads", () => {
                 HttpResponse.json({ detail: "This page is too large." }, { status: 413 }),
             ),
         );
-        renderApp(<App />, { route: at("overview") });
+        renderApp(<App />, { route: "/costs" });
         const page = await screen.findByLabelText(/^Download the .* page$/);
         await choose(page, "Word");
         expect(await within(document.body).findByText("This page is too large.")).toBeVisible();

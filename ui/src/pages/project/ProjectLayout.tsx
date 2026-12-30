@@ -2,6 +2,7 @@ import { Outlet, useParams } from "react-router-dom";
 import { Alert, Breadcrumb, Skeleton, Tabs, Typography } from "antd";
 import { useNavigate, useMatch, Link } from "react-router-dom";
 import { useProject } from "@/api/queries";
+import { intervalText } from "@/app/format";
 import { LocaleBadge } from "@/components/LocaleBadge";
 import { useEffect } from "react";
 import { useUiStore } from "@/store/ui";
@@ -58,7 +59,8 @@ export function ProjectLayout() {
                 </Typography.Title>
                 <LocaleBadge locale={project.locale} />
                 <Typography.Text type="secondary">
-                    {project.client.brand_name} · {project.client.lob} · every {project.interval}
+                    {project.client.brand_name} · {project.client.lob} ·{" "}
+                    {intervalText(project.interval)}
                     {project.enabled ? "" : " · paused"}
                 </Typography.Text>
                 <ProjectLockBadge project={project} />

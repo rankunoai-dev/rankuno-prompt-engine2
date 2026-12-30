@@ -44,8 +44,9 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
   - `ui/src/lib/exports/crawlers.ts` — addresses, raw log lines and user agents
     are never exported (ADR 0022).
 - Faults the downloads surfaced on the Atlas screens and cycle 0035 did not fix:
-  - Failed answers count as a 0% citation rate in the Atlas averages. The files
-    leave them blank, so a file and the screen can differ there.
+  - Failed answers count as a 0% citation rate in the Atlas averages. The files'
+    "At a glance" averages copy the screen, so they do too; the rows per prompt
+    leave a failed answer blank.
   - Two runs on one day share one point on the Atlas trend; the file lists both.
   - The prompt drawer says "No consolidated position" and "not ranked" where a
     position exists.

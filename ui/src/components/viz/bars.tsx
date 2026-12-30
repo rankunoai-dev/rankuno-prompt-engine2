@@ -6,7 +6,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Tooltip } from "antd";
 import { num, pct, pctRange } from "@/app/format";
-import { inkOn, textWidth } from "./palette";
+import { textWidth } from "./palette";
 import { useWidth } from "./Frame";
 
 const tip = (parts: (string | null | undefined | false)[]): string =>
@@ -47,6 +47,8 @@ export interface RateRow {
     labelText: string;
     color: string;
     bars: RateBar[];
+    /** A second, quieter figure after a single rate: "3 prompts". */
+    aside?: string;
 }
 
 /**
@@ -125,6 +127,7 @@ function RateRowView({ row }: { row: RateRow }) {
                         {pct(bar.value)}
                     </span>
                 ))}
+                {single && row.aside && <small>{row.aside}</small>}
             </div>
         </>
     );
@@ -323,8 +326,6 @@ export interface Segment {
     label: string;
     value: number;
     color: string;
-    /** Fill colour as hex or rgb(), needed to pick the ink of the printed share. */
-    solid?: string;
 }
 
 /**
@@ -342,7 +343,7 @@ export function SegBar({ segments, unit }: { segments: Segment[]; unit: string }
                 .map((s) => {
                     const share = s.value / total;
                     const text = pct(share);
-                    const fits = share * width >= textWidth(text) + 16;
+                    const fits = share * width >= textWidth(text) + 24;
                     const label = `${s.label}: ${num(s.value)} of ${num(total)} ${unit} (${text})`;
                     return (
                         <Tooltip key={s.key} title={label}>
@@ -354,10 +355,9 @@ export function SegBar({ segments, unit }: { segments: Segment[]; unit: string }
                                 style={{
                                     flex: `${s.value} 1 0`,
                                     background: s.color,
-                                    color: s.solid ? inkOn(s.solid) : "#ffffff",
                                 }}
                             >
-                                {fits ? text : null}
+                                {fits ? <span className="pe-viz-seg-text">{text}</span> : null}
                             </div>
                         </Tooltip>
                     );

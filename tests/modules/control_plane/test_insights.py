@@ -352,6 +352,77 @@ def test_insights_with_nothing_recorded(store, db, project, prompts):
     assert view.actions == [] and view.fanout == [] and view.claims == []
 
 
+def test_insights_read_a_stored_run_that_was_never_a_crawl(store, db, project, prompts):
+    """A project created over a one-off run has answers but no crawl of its own."""
+    positions = PositionStore(db.path)
+    for prompt in prompts:
+        db.upsert_prompt(_record(prompt.prompt_id, project.client.lob, None), "GEP")
+    for run, tracked in (("one-off", prompts), ("later-partial", prompts[:1])):
+        at = NOW + timedelta(days=run == "later-partial")
+        for prompt in tracked:
+            snapshot = _snapshot(Engine.PERPLEXITY, at, 2, mention=1.0)
+            db.record_snapshot(prompt.prompt_id, snapshot, run)
+    view = _engine(db, positions).build(project, prompts, now=NOW + timedelta(days=2))
+    # the run covering both prompts wins over the newer one that covers a single prompt
+    assert view.basis.computed_from == "stored_run" and view.basis.samples == 4
+    assert view.basis.crawls == 0 and view.basis.low_confidence
+    health = {h.engine: h for h in view.health}
+    assert health[Engine.PERPLEXITY].cited_rate == 1.0
+    # it stays out of the window: nothing is pending and nothing can be consolidated
+    assert positions.runs_since_last_consolidation(project.id) == 0
+    with pytest.raises(ValueError, match="No completed crawl"):
+        positions.consolidate(project, prompts, window_runs=1, trigger="manual")
+
+
+def _record_run(db, prompts, run, *, days=0, failed=0):
+    at = NOW + timedelta(days=days)
+    for prompt in prompts:
+        snapshot = _snapshot(Engine.PERPLEXITY, at, 0 if failed else 2, mention=0.0)
+        db.record_snapshot(
+            prompt.prompt_id, snapshot.model_copy(update={"failed_samples": failed}), run
+        )
+
+
+def _crawl(project_id, run, *, full):
+    return ProjectRunRecord(
+        id=f"crawl-of-{run}",
+        project_id=project_id,
+        started_at=NOW,
+        finished_at=NOW,
+        run_ids=[run],
+        prompts_run=1,
+        batches=1,
+        statuses=["success"],
+        full=full,
+    )
+
+
+def test_a_stored_run_is_never_another_projects_crawl(store, db, project, prompts):
+    """Prompt ids can be shared, so coverage alone does not make a run readable here."""
+    positions = PositionStore(db.path)
+    for prompt in prompts:
+        db.upsert_prompt(_record(prompt.prompt_id, project.client.lob, None), "GEP")
+    _record_run(db, prompts, "theirs", days=1)
+    positions.record_project_run(_crawl("another-project", "theirs", full=True))
+    assert positions.compute_stored_run(project, prompts) == ([], None)
+    # the project's own partial crawl is still read, though it covers less
+    _record_run(db, prompts[:1], "own-partial")
+    positions.record_project_run(_crawl(project.id, "own-partial", full=False))
+    found, run_id = positions.compute_stored_run(project, prompts)
+    assert run_id == "own-partial" and len(found) == 1
+
+
+def test_a_failed_stored_run_does_not_win_over_an_answered_one(store, db, project, prompts):
+    """`samples` counts failed calls too, so a run of failures looks complete."""
+    positions = PositionStore(db.path)
+    for prompt in prompts:
+        db.upsert_prompt(_record(prompt.prompt_id, project.client.lob, None), "GEP")
+    _record_run(db, prompts, "all-failed", days=1, failed=2)
+    assert positions.compute_stored_run(project, prompts) == ([], None)
+    _record_run(db, prompts[:1], "answered")
+    assert positions.compute_stored_run(project, prompts)[1] == "answered"
+
+
 # -- prompt scope (cycle 0013) ---------------------------------------------------
 
 

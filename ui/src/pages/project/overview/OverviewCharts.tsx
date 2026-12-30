@@ -64,6 +64,12 @@ const platformLabel = (engine: string) => (
     </>
 );
 
+/** What the answers came from; a stored run is not a crawl of this project. */
+function crawlsText({ basis }: Insights): string {
+    if (basis.computed_from === "stored_run") return "one stored run";
+    return `${basis.crawls} crawl${basis.crawls === 1 ? "" : "s"}`;
+}
+
 export function OverviewCharts({
     project,
     insights,
@@ -116,13 +122,13 @@ function PlatformRates({ insights, health }: { insights: Insights; health: Insig
             title="Cited and named, by platform"
             basis={
                 measured.length
-                    ? `${num(insights.basis.samples)} answers over ${insights.basis.crawls} crawl${insights.basis.crawls === 1 ? "" : "s"}. The whisker is the 95% range.`
+                    ? `${num(insights.basis.samples)} answers over ${crawlsText(insights)}. The whisker is the 95% range.`
                     : undefined
             }
             label="Share of answers that cite the brand with a link and share that name it, per platform, each with its 95% range."
             empty="Rates appear once the first window of crawls is consolidated."
             exportText={{
-                basis: `${num(insights.basis.samples)} answers over ${insights.basis.crawls} crawl${insights.basis.crawls === 1 ? "" : "s"}, each rate with its 95% range.`,
+                basis: `${num(insights.basis.samples)} answers over ${crawlsText(insights)}, each rate with its 95% range.`,
             }}
             exportAs={{ shape: "bars", series: ["c", "m"] }}
             table={{
@@ -242,7 +248,7 @@ function PlatformOverlap({
                     : `${num(overlap.total)} prompts, ${
                           membership.source === "consolidation"
                               ? "consolidated verdicts"
-                              : "latest crawl only"
+                              : "latest stored answers"
                       }. ${num(overlap.none)} on no platform.`
             }
             label={`Tracked prompts grouped by the exact set of platforms that ${verb} the brand.`}

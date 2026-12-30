@@ -550,6 +550,7 @@ function Topics({ view }: { view: VisibilityOverview }) {
             <Col xs={24} xxl={12}>
                 <Card
                     title="Your performing topics"
+                    style={{ height: "100%" }}
                     size="small"
                     extra={
                         <ExportButton
@@ -573,6 +574,7 @@ function Topics({ view }: { view: VisibilityOverview }) {
             <Col xs={24} xxl={12}>
                 <Card
                     title="Topic opportunities"
+                    style={{ height: "100%" }}
                     size="small"
                     extra={
                         <ExportButton
@@ -929,6 +931,7 @@ function Pages({ view }: { view: VisibilityOverview }) {
         >
             <Table<PageRow>
                 dataSource={view.cited_pages}
+                scroll={{ x: 900 }}
                 rowKey="url"
                 size="small"
                 pagination={{ pageSize: PAGE_SIZE, hideOnSinglePage: true, showSizeChanger: false }}
@@ -939,6 +942,18 @@ function Pages({ view }: { view: VisibilityOverview }) {
         </Card>
     );
 }
+
+/** The server marks a command with backticks; show it as code, not as punctuation. */
+const withCode = (text: string) =>
+    text.split("`").map((part, i) =>
+        i % 2 ? (
+            <Typography.Text key={i} code>
+                {part}
+            </Typography.Text>
+        ) : (
+            part
+        ),
+    );
 
 function Brands({ view }: { view: VisibilityOverview }) {
     const { enrichment } = view;
@@ -1130,7 +1145,7 @@ export function VisibilityPage() {
                         description={
                             <ul style={{ margin: 0, paddingInlineStart: 18 }}>
                                 {view.notes.map((note) => (
-                                    <li key={note}>{note}</li>
+                                    <li key={note}>{withCode(note)}</li>
                                 ))}
                             </ul>
                         }

@@ -100,6 +100,7 @@ function Verdicts({ rows }: { rows: PromptRowView[] }) {
             title="Where the prompts stand"
             basis={`${num(rows.length)} tracked prompts, each by its best result on any platform in the latest crawl.`}
             label="Tracked prompts split by verdict: linked, mentioned only, absent, or not sampled."
+            exportAs={{ shape: "donut", series: ["c"], rowColour: (c) => VERDICT[c.verdict].color }}
             table={{
                 rowKey: (c) => c.verdict,
                 rows: counts,
@@ -149,6 +150,8 @@ function IntentStage({
             label="Search intent against decision stage; each cell shows the share of prompts linked and the number of prompts."
             empty="No prompt carries an intent or a decision stage yet."
             note="Select a cell to narrow the table below to it."
+            exportText={{ note: "" }}
+            exportAs="none"
             table={{
                 rowKey: (c) => `${c.intent}|${c.stage}`,
                 rows: classified ? cells : [],
@@ -246,6 +249,10 @@ function Stability({ project }: { project: Project }) {
                               ? "No judged pair has a range that reaches across 50%."
                               : "A pair is judged once it has enough recent crawls; until then nothing says where it stands."
                     }
+                    exportAs="none"
+                    exportText={{
+                        note: "A pair is judged once it has enough recent crawls. A 95% range that reaches across 50% could be read either way.",
+                    }}
                     table={{
                         rowKey: (d) => `${d.tracked_id}:${d.engine}`,
                         rows: decisions,
@@ -339,6 +346,7 @@ function Stability({ project }: { project: Project }) {
                             : "No plan to show yet."
                     }
                     note={data?.warnings?.[0]}
+                    exportAs="none"
                     table={{
                         rowKey: (s) => s.key,
                         rows: plan,
