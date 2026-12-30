@@ -3,7 +3,9 @@ import { Alert, App, Button, Col, Empty, Input, Row, Skeleton, Space, Typography
 import { PlusOutlined } from "@ant-design/icons";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Project } from "@/api/endpoints";
-import { useActiveJobs, useProjects } from "@/api/queries";
+import { useActiveJobs } from "@/api/queries";
+import { useViewProjects } from "@/lib/useViewProjects";
+import { useAuthStore } from "@/store/auth";
 import { useDeleteProject } from "@/api/mutations";
 import { DownloadMenu } from "@/components/export/DownloadMenu";
 import { documentOf } from "@/components/export/context";
@@ -13,7 +15,9 @@ import { ProjectForm } from "./ProjectForm";
 
 export function ProjectsPage() {
     const { modal, message } = App.useApp();
-    const { data: projects, isLoading, error } = useProjects();
+    const { data: projects, isLoading, error } = useViewProjects();
+    const authUser = useAuthStore((s) => s.user);
+    const canManage = !authUser || authUser.role === "master" || authUser.role === "analyst";
     const { data: active } = useActiveJobs();
     const remove = useDeleteProject();
     const [q, setQ] = useState("");
@@ -88,16 +92,18 @@ export function ProjectsPage() {
                         )
                     }
                 />
-                <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={() => {
-                        setEditing(null);
-                        setFormOpen(true);
-                    }}
-                >
-                    New project
-                </Button>
+                {canManage && (
+                    <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={() => {
+                            setEditing(null);
+                            setFormOpen(true);
+                        }}
+                    >
+                        New project
+                    </Button>
+                )}
             </div>
 
             {error && (
@@ -120,7 +126,7 @@ export function ProjectsPage() {
                             : "No projects yet. Create the first one."
                     }
                 >
-                    {!projects?.length && (
+                    {!projects?.length && canManage && (
                         <Button type="primary" onClick={() => setFormOpen(true)}>
                             New project
                         </Button>

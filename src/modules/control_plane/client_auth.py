@@ -58,7 +58,8 @@ TOKEN_BYTES: Final = 32
 class ClientRole:
     CLIENT: Final = "client"
     ANALYST: Final = "analyst"
-    ALL: Final = frozenset({CLIENT, ANALYST})
+    MASTER: Final = "master"
+    ALL: Final = frozenset({CLIENT, ANALYST, MASTER})
 
 
 class LoginRequest(StrictModel):
@@ -151,7 +152,7 @@ CREATE TABLE IF NOT EXISTS client_users (
     id           TEXT PRIMARY KEY,
     username     TEXT NOT NULL UNIQUE COLLATE NOCASE,
     display_name TEXT NOT NULL DEFAULT '',
-    role         TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'analyst')),
+    role         TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'analyst', 'master')),
     project_ids  TEXT NOT NULL DEFAULT '[]',
     scheme       TEXT NOT NULL,
     salt         TEXT NOT NULL,

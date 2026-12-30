@@ -41,17 +41,17 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 # Paths that never require authentication.
-_PUBLIC_PATHS: frozenset[str] = frozenset({HEALTH_PATH, "/api/auth/login"})
+_PUBLIC_PATHS: frozenset[str] = frozenset({HEALTH_PATH, "/api/auth/login", "/api/auth/config"})
 
 
 def _synthetic_analyst() -> ClientUserPublic:
-    """A virtual analyst user for Basic-auth sessions (the team)."""
+    """A virtual master user for Basic-auth sessions (the team)."""
     now = datetime.now(UTC)
     return ClientUserPublic(
         id="__basic_auth__",
         username="admin",
         display_name="Site administrator",
-        role=ClientRole.ANALYST,
+        role=ClientRole.MASTER,
         project_ids=[],
         created_at=now,
         updated_at=now,

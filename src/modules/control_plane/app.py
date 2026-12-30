@@ -646,7 +646,9 @@ def create_app(
         )
 
     if users is not None:
-        register_client_routes(app, users)
+        register_client_routes(
+            app, users, store=store, demo_project_id=active.demo_project_id
+        )
 
     register_report_routes(
         app,

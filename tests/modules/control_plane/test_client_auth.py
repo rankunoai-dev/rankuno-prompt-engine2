@@ -327,3 +327,128 @@ class TestClientAuthMiddleware:
     def test_invalid_bearer_returns_401(self, tc):
         resp = tc.get("/api/projects", headers={"Authorization": "Bearer garbage"})
         assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Master role + auth config + demo project tests
+# ---------------------------------------------------------------------------
+
+
+class TestMasterRoleAndDemoProject:
+    """Master user sees everything; auth/config is public; demo project endpoint."""
+
+    @pytest.fixture
+    def tc_all(self, store, db, settings):
+        demo_proj = store.create_project(ProjectCreate(name="GEP demo", client=CLIENT))
+
+        settings = settings.model_copy(
+            update={
+                "client_auth_enabled": True,
+                "control_plane_user": None,
+                "demo_project_id": demo_proj.id,
+            }
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        p_other = store.create_project(ProjectCreate(name="Other project", client=CLIENT))
+
+        master = users.create_user(
+            ClientUserCreate(username="boss", password="secret123", role=ClientRole.MASTER)
+        )
+        analyst = users.create_user(
+            ClientUserCreate(username="analyst2", password="secret123", role=ClientRole.ANALYST)
+        )
+        client_user = users.create_user(
+            ClientUserCreate(
+                username="client2",
+                password="secret123",
+                role=ClientRole.CLIENT,
+                project_ids=[p_other.id],
+            )
+        )
+
+        m_login = users.login("boss", "secret123")
+        a_login = users.login("analyst2", "secret123")
+        c_login = users.login("client2", "secret123")
+        assert m_login and a_login and c_login
+
+        with TestClient(app) as tc:
+            tc.demo_id = demo_proj.id  # type: ignore[attr-defined]
+            tc.other_id = p_other.id  # type: ignore[attr-defined]
+            tc.master_token = m_login.token  # type: ignore[attr-defined]
+            tc.analyst_token = a_login.token  # type: ignore[attr-defined]
+            tc.client_token = c_login.token  # type: ignore[attr-defined]
+            yield tc
+
+    # -- auth/config is public and returns demo_project_id --
+
+    def test_auth_config_public(self, tc_all):
+        resp = tc_all.get("/api/auth/config")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["client_auth_enabled"] is True
+        assert body["demo_project_id"] == tc_all.demo_id
+
+    # -- master sees all projects --
+
+    def test_master_sees_all_projects(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/projects", headers={"Authorization": f"Bearer {tc.master_token}"})
+        assert resp.status_code == 200
+        ids = {p["id"] for p in resp.json()}
+        assert tc.demo_id in ids
+        assert tc.other_id in ids
+
+    # -- master can access admin routes --
+
+    def test_master_can_list_users(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.master_token}"})
+        assert resp.status_code == 200
+        assert len(resp.json()) == 3
+
+    def test_master_can_create_user(self, tc_all):
+        tc = tc_all
+        resp = tc.post(
+            "/api/admin/users",
+            json={"username": "newguy", "password": "secret123"},
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 201
+        assert resp.json()["username"] == "newguy"
+
+    # -- client cannot access admin routes --
+
+    def test_client_blocked_from_admin(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp.status_code == 403
+
+    # -- demo project endpoint --
+
+    def test_demo_project_authenticated(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/demo/project", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp.status_code == 200
+        assert resp.json()["id"] == tc.demo_id
+        assert resp.json()["name"] == "GEP demo"
+
+    def test_demo_project_unauthenticated_returns_401(self, tc_all):
+        resp = tc_all.get("/api/demo/project")
+        assert resp.status_code == 401
+
+    def test_demo_project_master_can_access(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/demo/project", headers={"Authorization": f"Bearer {tc.master_token}"})
+        assert resp.status_code == 200
+        assert resp.json()["id"] == tc.demo_id
+
+    def test_me_returns_master_role(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/auth/me", headers={"Authorization": f"Bearer {tc.master_token}"})
+        assert resp.status_code == 200
+        assert resp.json()["role"] == "master"

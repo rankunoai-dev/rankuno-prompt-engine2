@@ -79,6 +79,11 @@ class Settings(BaseSettings):
         description="When true, the app accepts Bearer-token login (c-deliverable client "
         "accounts) alongside Basic auth. When false the app behaves as before.",
     )
+    demo_project_id: str | None = Field(
+        default=None,
+        description="Project shown to client users in beta-v mode. Entity names are "
+        "anonymized so they cannot identify other clients.",
+    )
 
     # -- Guardrails --------------------------------------------------------
     guardrails_enabled: bool = Field(

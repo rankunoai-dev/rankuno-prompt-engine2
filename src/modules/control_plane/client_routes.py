@@ -30,6 +30,7 @@ from src.modules.control_plane.client_auth import (
     LoginResponse,
     UserStore,
 )
+from src.modules.control_plane.store import ProjectStore
 
 __all__ = ["register_client_routes"]
 
@@ -39,7 +40,13 @@ _logger = get_logger("modules.control_plane.client_routes")
 _USER_STATE_KEY = "client_user"
 
 
-def register_client_routes(app: FastAPI, users: UserStore) -> None:
+def register_client_routes(
+    app: FastAPI,
+    users: UserStore,
+    *,
+    store: ProjectStore,
+    demo_project_id: str | None = None,
+) -> None:
     """Mount the auth and user-management routes on the app."""
 
     # -- Helpers -----------------------------------------------------------
@@ -58,7 +65,7 @@ def register_client_routes(app: FastAPI, users: UserStore) -> None:
 
     def _require_analyst(request: Request) -> ClientUserPublic:
         user = _require_user(request)
-        if user.role != ClientRole.ANALYST:
+        if user.role not in (ClientRole.ANALYST, ClientRole.MASTER):
             from fastapi import HTTPException
 
             raise HTTPException(status_code=403, detail="Analyst access required")
@@ -86,6 +93,27 @@ def register_client_routes(app: FastAPI, users: UserStore) -> None:
         if auth.lower().startswith("bearer "):
             token = auth[7:].strip()
             users.logout(token)
+
+    @app.get("/api/auth/config")
+    def auth_config() -> JSONResponse:
+        """Public: tells the UI which features are active."""
+        return JSONResponse({
+            "client_auth_enabled": True,
+            "demo_project_id": demo_project_id,
+        })
+
+    @app.get("/api/demo/project")
+    def demo_project(
+        user: ClientUserPublic = Depends(_require_user),
+    ) -> JSONResponse:
+        """The demo project any authenticated user can view in beta-v mode."""
+        if demo_project_id is None:
+            return JSONResponse(status_code=404, content={"detail": "No demo project configured"})
+        try:
+            project = store.get_project(demo_project_id)
+        except KeyError:
+            return JSONResponse(status_code=404, content={"detail": "Demo project not found"})
+        return JSONResponse(project.model_dump(mode="json"))
 
     # -- Admin routes ------------------------------------------------------
 

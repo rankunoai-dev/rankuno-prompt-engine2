@@ -1,14 +1,15 @@
 import { Badge, Button, Dropdown, Segmented, Select, Tooltip } from "antd";
 import { BulbOutlined, DesktopOutlined, LogoutOutlined, MoonOutlined, SearchOutlined, UserOutlined } from "@ant-design/icons";
 import { useMatch, useNavigate } from "react-router-dom";
-import { useActiveJobs, useProjects } from "@/api/queries";
-import { useAuthStore } from "@/store/auth";
+import { useActiveJobs } from "@/api/queries";
+import { useViewProjects } from "@/lib/useViewProjects";
+import { useAuthStore, type UiMode } from "@/store/auth";
 import { useUiStore, type ThemeMode } from "@/store/ui";
 
 export function TopBar() {
     const navigate = useNavigate();
     const match = useMatch("/projects/:id/:tab");
-    const { data: projects } = useProjects();
+    const { data: projects } = useViewProjects();
     const { data: active } = useActiveJobs();
     const theme = useUiStore((s) => s.theme);
     const setTheme = useUiStore((s) => s.setTheme);
@@ -17,6 +18,8 @@ export function TopBar() {
     const setLastProjectId = useUiStore((s) => s.setLastProjectId);
     const authUser = useAuthStore((s) => s.user);
     const authLogout = useAuthStore((s) => s.logout);
+    const uiMode = useAuthStore((s) => s.uiMode);
+    const setUiMode = useAuthStore((s) => s.setUiMode);
     const running = active?.length ?? 0;
     const currentId = match?.params.id;
     const tab = match?.params.tab ?? "overview";
@@ -38,6 +41,11 @@ export function TopBar() {
         } else {
             navigate(`/projects/${id}/overview`);
         }
+    };
+
+    const handleModeSwitch = (mode: UiMode) => {
+        setUiMode(mode);
+        navigate("/projects");
     };
 
     return (
@@ -63,6 +71,19 @@ export function TopBar() {
                 aria-live="polite"
             />
             <div style={{ flex: 1 }} />
+            {authUser && (
+                <Tooltip title="Switch between simple client view and full analyst view">
+                    <Segmented<UiMode>
+                        aria-label="UI mode"
+                        value={uiMode}
+                        onChange={handleModeSwitch}
+                        options={[
+                            { value: "c-deliverable", label: "Client" },
+                            { value: "beta-v", label: "Full" },
+                        ]}
+                    />
+                </Tooltip>
+            )}
             <Button
                 icon={<SearchOutlined />}
                 onClick={() => setPaletteOpen(true)}
