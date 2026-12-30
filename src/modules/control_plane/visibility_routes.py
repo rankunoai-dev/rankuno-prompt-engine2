@@ -46,6 +46,7 @@ def register_visibility_routes(
         store: Where projects are read from.
         db_path: The tracker database.
         default_database: `SEMRUSH_DATABASE`, used for a project with no locale.
+        project_read: FastAPI dependency list for client-role project isolation.
     """
     # Constructed once, here: opening a store creates its tables, and a read
     # route must not be the thing that changes the schema.

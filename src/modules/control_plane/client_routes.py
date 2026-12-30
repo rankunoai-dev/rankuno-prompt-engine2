@@ -48,7 +48,6 @@ def register_client_routes(
     demo_project_id: str | None = None,
 ) -> None:
     """Mount the auth and user-management routes on the app."""
-
     # -- Helpers -----------------------------------------------------------
 
     def _current_user(request: Request) -> ClientUserPublic | None:
@@ -84,7 +83,7 @@ def register_client_routes(
         return result
 
     @app.get("/api/auth/me", response_model=ClientUserPublic)
-    def me(user: ClientUserPublic = Depends(_require_user)) -> ClientUserPublic:
+    def me(user: ClientUserPublic = Depends(_require_user)) -> ClientUserPublic:  # noqa: B008
         return user
 
     @app.post("/api/auth/logout", status_code=204)
@@ -106,7 +105,7 @@ def register_client_routes(
 
     @app.get("/api/demo/project")
     def demo_project(
-        user: ClientUserPublic = Depends(_require_user),
+        user: ClientUserPublic = Depends(_require_user),  # noqa: B008
     ) -> JSONResponse:
         """The demo project any authenticated user can view in beta-v mode."""
         if demo_project_id is None:
