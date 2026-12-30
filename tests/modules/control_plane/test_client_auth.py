@@ -14,7 +14,6 @@ from src.modules.control_plane.schemas import ProjectCreate
 from tests.modules.control_plane.conftest import CLIENT, NOW
 from tests.modules.control_plane.test_runner import FakePipeline
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -154,14 +153,13 @@ class TestClientRoutes:
         """Create an analyst user and return a Bearer header."""
         # First login is bootstrapped: create via the store directly since there
         # are no users yet and the admin routes need an analyst.
-        from src.modules.control_plane.client_auth import UserStore
 
         # Access the store via the middleware — but in tests, just POST login.
         # We need to bootstrap: create the first user via direct store access,
         # then use the API for everything else.
-        resp = tc.post("/api/auth/login", json={"username": "admin", "password": "adminpass"})
+        tc.post("/api/auth/login", json={"username": "admin", "password": "adminpass"})
         # Won't work yet — no users. Create one through the store first.
-        return None
+        return
 
     def test_login_no_users_returns_401(self, tc):
         resp = tc.post("/api/auth/login", json={"username": "x", "password": "y"})
@@ -195,10 +193,10 @@ class TestProjectIsolation:
         p2 = store.create_project(ProjectCreate(name="Project B", client=CLIENT))
 
         # Create an analyst and a client user
-        analyst = users.create_user(
+        users.create_user(
             ClientUserCreate(username="analyst1", password="secret123", role=ClientRole.ANALYST)
         )
-        client_user = users.create_user(
+        users.create_user(
             ClientUserCreate(
                 username="client1",
                 password="secret123",
