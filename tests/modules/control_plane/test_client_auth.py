@@ -346,13 +346,13 @@ class TestMasterRoleAndDemoProject:
 
         p_other = store.create_project(ProjectCreate(name="Other project", client=CLIENT))
 
-        master = users.create_user(
+        users.create_user(
             ClientUserCreate(username="boss", password="secret123", role=ClientRole.MASTER)
         )
-        analyst = users.create_user(
+        users.create_user(
             ClientUserCreate(username="analyst2", password="secret123", role=ClientRole.ANALYST)
         )
-        client_user = users.create_user(
+        users.create_user(
             ClientUserCreate(
                 username="client2",
                 password="secret123",
