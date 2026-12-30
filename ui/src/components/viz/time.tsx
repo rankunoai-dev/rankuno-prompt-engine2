@@ -22,7 +22,7 @@ const labelRoom = (labels: string[]): number =>
     Math.max(56, ...labels.map((l) => textWidth(l) + 16));
 
 /** Indexes of the x labels to print so that they never collide. */
-function labelIndexes(count: number, plotWidth: number, labelWidth = 56): number[] {
+export function labelIndexes(count: number, plotWidth: number, labelWidth = 56): number[] {
     if (count <= 0) return [];
     const room = Math.max(2, Math.floor(plotWidth / labelWidth));
     if (count <= room) return [...Array(count).keys()];

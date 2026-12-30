@@ -71,7 +71,7 @@ export function intervalToMs(interval: string): number | null {
     return n * ({ h: 3_600_000, d: 86_400_000, w: 7 * 86_400_000 }[m[2] as "h" | "d" | "w"] ?? 0);
 }
 
-/** An interval as words that follow "runs": "daily", "every 2 days". */
+/** An interval as words that follow "runs": "every day", "every 2 days"; a named one is kept. */
 export function intervalText(interval: string): string {
     const v = interval.trim().toLowerCase();
     const m = v.match(/^(\d+)([hdw])$/);
