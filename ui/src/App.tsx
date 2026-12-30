@@ -3,6 +3,7 @@ import { Suspense, lazy } from "react";
 import { Skeleton } from "antd";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
+import { AuthGate } from "./app/AuthGate";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 const ProjectsPage = lazy(() =>
@@ -49,6 +50,7 @@ const fallback = <Skeleton active paragraph={{ rows: 6 }} />;
 
 export function App() {
     return (
+        <AuthGate>
         <Routes>
             {/* Outside the shell: a redirect inside the animated outlet would be
                 frozen with the exiting page and could fire again on the next
@@ -164,5 +166,6 @@ export function App() {
                 <Route path="*" element={<NotFoundPage />} />
             </Route>
         </Routes>
+        </AuthGate>
     );
 }

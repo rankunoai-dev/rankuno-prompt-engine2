@@ -1,0 +1,329 @@
+"""Tests for client auth: user CRUD, login/logout, project isolation, middleware."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from src.modules.control_plane.app import create_app
+from src.modules.control_plane.client_auth import ClientRole, ClientUserCreate, UserStore
+from src.modules.control_plane.jobs import JobManager
+from src.modules.control_plane.runner import ProjectRunner
+from src.modules.control_plane.schemas import ProjectCreate
+from tests.modules.control_plane.conftest import CLIENT, NOW
+from tests.modules.control_plane.test_runner import FakePipeline
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def users(tmp_path) -> UserStore:
+    return UserStore(tmp_path / "cp.sqlite")
+
+
+def _make_app(store, db, settings, *, client_auth: bool = False):
+    """Build a TestClient optionally with client auth turned on."""
+    settings = settings.model_copy(update={"client_auth_enabled": client_auth})
+    fake = FakePipeline(db=db)
+    runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+    jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+    return TestClient(create_app(store, db, runner, jobs, settings=lambda: settings))
+
+
+def _create_project(tc, **overrides):
+    body = {"name": "GEP procurement", "client": CLIENT, **overrides}
+    res = tc.post("/api/projects", json=body)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+# ---------------------------------------------------------------------------
+# UserStore unit tests
+# ---------------------------------------------------------------------------
+
+
+class TestUserStore:
+    def test_create_and_get(self, users):
+        body = ClientUserCreate(
+            username="alice", password="secret123", display_name="Alice", role=ClientRole.CLIENT
+        )
+        user = users.create_user(body)
+        assert user.username == "alice"
+        assert user.display_name == "Alice"
+        assert user.role == ClientRole.CLIENT
+
+        fetched = users.get_user(user.id)
+        assert fetched.id == user.id
+
+    def test_duplicate_username(self, users):
+        body = ClientUserCreate(username="bob", password="secret123")
+        users.create_user(body)
+        with pytest.raises(ValueError, match="already taken"):
+            users.create_user(body)
+
+    def test_case_insensitive_lookup(self, users):
+        users.create_user(ClientUserCreate(username="Carol", password="secret123"))
+        assert users.get_user_by_username("carol") is not None
+        assert users.get_user_by_username("CAROL") is not None
+
+    def test_login_valid(self, users):
+        users.create_user(
+            ClientUserCreate(username="dave", password="mypassword", role=ClientRole.ANALYST)
+        )
+        resp = users.login("dave", "mypassword")
+        assert resp is not None
+        assert resp.user.username == "dave"
+        assert len(resp.token) > 20
+
+    def test_login_wrong_password(self, users):
+        users.create_user(ClientUserCreate(username="eve", password="correct"))
+        assert users.login("eve", "wrong") is None
+
+    def test_login_nonexistent_user(self, users):
+        assert users.login("nobody", "pass") is None
+
+    def test_validate_token(self, users):
+        users.create_user(ClientUserCreate(username="frank", password="secret123"))
+        resp = users.login("frank", "secret123")
+        assert resp is not None
+        validated = users.validate_token(resp.token)
+        assert validated is not None
+        assert validated.username == "frank"
+
+    def test_validate_expired_or_invalid(self, users):
+        assert users.validate_token("bogus-token") is None
+
+    def test_logout_invalidates_token(self, users):
+        users.create_user(ClientUserCreate(username="grace", password="secret123"))
+        resp = users.login("grace", "secret123")
+        assert resp is not None
+        users.logout(resp.token)
+        assert users.validate_token(resp.token) is None
+
+    def test_delete_user_cascades_sessions(self, users):
+        user = users.create_user(ClientUserCreate(username="heidi", password="secret123"))
+        resp = users.login("heidi", "secret123")
+        assert resp is not None
+        users.delete_user(user.id)
+        assert users.validate_token(resp.token) is None
+        with pytest.raises(KeyError):
+            users.get_user(user.id)
+
+    def test_update_user(self, users):
+        from src.modules.control_plane.client_auth import ClientUserUpdate
+
+        user = users.create_user(
+            ClientUserCreate(
+                username="ivan", password="secret123", project_ids=["p1"], role=ClientRole.CLIENT
+            )
+        )
+        updated = users.update_user(
+            user.id, ClientUserUpdate(display_name="Ivan K.", project_ids=["p1", "p2"])
+        )
+        assert updated.display_name == "Ivan K."
+        assert updated.project_ids == ["p1", "p2"]
+
+    def test_has_users(self, users):
+        assert users.has_users() is False
+        users.create_user(ClientUserCreate(username="judy", password="secret123"))
+        assert users.has_users() is True
+
+
+# ---------------------------------------------------------------------------
+# HTTP route tests (client auth enabled)
+# ---------------------------------------------------------------------------
+
+
+class TestClientRoutes:
+    @pytest.fixture
+    def tc(self, store, db, settings):
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)) as c:
+            yield c
+
+    def _create_analyst(self, tc):
+        """Create an analyst user and return a Bearer header."""
+        # First login is bootstrapped: create via the store directly since there
+        # are no users yet and the admin routes need an analyst.
+        from src.modules.control_plane.client_auth import UserStore
+
+        # Access the store via the middleware — but in tests, just POST login.
+        # We need to bootstrap: create the first user via direct store access,
+        # then use the API for everything else.
+        resp = tc.post(
+            "/api/auth/login", json={"username": "admin", "password": "adminpass"}
+        )
+        # Won't work yet — no users. Create one through the store first.
+        return None
+
+    def test_login_no_users_returns_401(self, tc):
+        resp = tc.post("/api/auth/login", json={"username": "x", "password": "y"})
+        assert resp.status_code == 401
+
+    def test_health_is_public(self, tc):
+        resp = tc.get("/api/health")
+        assert resp.status_code == 200
+
+    def test_api_without_auth_returns_401(self, tc):
+        resp = tc.get("/api/projects")
+        assert resp.status_code == 401
+
+
+class TestProjectIsolation:
+    """Client users see only their assigned projects; analysts see all."""
+
+    @pytest.fixture
+    def tc_with_users(self, store, db, settings):
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        # Create two projects
+        p1 = store.create_project(ProjectCreate(name="Project A", client=CLIENT))
+        p2 = store.create_project(ProjectCreate(name="Project B", client=CLIENT))
+
+        # Create an analyst and a client user
+        analyst = users.create_user(
+            ClientUserCreate(
+                username="analyst1", password="secret123", role=ClientRole.ANALYST
+            )
+        )
+        client_user = users.create_user(
+            ClientUserCreate(
+                username="client1",
+                password="secret123",
+                role=ClientRole.CLIENT,
+                project_ids=[p1.id],
+            )
+        )
+
+        analyst_login = users.login("analyst1", "secret123")
+        client_login = users.login("client1", "secret123")
+        assert analyst_login is not None
+        assert client_login is not None
+
+        with TestClient(app) as tc:
+            tc.p1_id = p1.id  # type: ignore[attr-defined]
+            tc.p2_id = p2.id  # type: ignore[attr-defined]
+            tc.analyst_token = analyst_login.token  # type: ignore[attr-defined]
+            tc.client_token = client_login.token  # type: ignore[attr-defined]
+            yield tc
+
+    def test_analyst_sees_all_projects(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get("/api/projects", headers={"Authorization": f"Bearer {tc.analyst_token}"})
+        assert resp.status_code == 200
+        ids = {p["id"] for p in resp.json()}
+        assert tc.p1_id in ids
+        assert tc.p2_id in ids
+
+    def test_client_sees_only_assigned(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get("/api/projects", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp.status_code == 200
+        ids = {p["id"] for p in resp.json()}
+        assert tc.p1_id in ids
+        assert tc.p2_id not in ids
+
+    def test_client_cannot_access_unassigned_project(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get(
+            f"/api/projects/{tc.p2_id}",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_client_can_access_assigned_project(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get(
+            f"/api/projects/{tc.p1_id}",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["id"] == tc.p1_id
+
+    def test_me_returns_current_user(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get("/api/auth/me", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp.status_code == 200
+        assert resp.json()["username"] == "client1"
+        assert resp.json()["role"] == "client"
+
+    def test_logout_invalidates_token(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.post(
+            "/api/auth/logout", headers={"Authorization": f"Bearer {tc.client_token}"}
+        )
+        assert resp.status_code == 204
+        resp2 = tc.get("/api/projects", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp2.status_code == 401
+
+    def test_admin_routes_blocked_for_client(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get(
+            "/api/admin/users", headers={"Authorization": f"Bearer {tc.client_token}"}
+        )
+        assert resp.status_code == 403
+
+    def test_admin_routes_open_for_analyst(self, tc_with_users):
+        tc = tc_with_users
+        resp = tc.get(
+            "/api/admin/users", headers={"Authorization": f"Bearer {tc.analyst_token}"}
+        )
+        assert resp.status_code == 200
+        assert len(resp.json()) == 2
+
+
+# ---------------------------------------------------------------------------
+# Middleware tests
+# ---------------------------------------------------------------------------
+
+
+class TestClientAuthMiddleware:
+    """Tests for the middleware itself, without the route layer."""
+
+    @pytest.fixture
+    def tc(self, store, db, settings):
+        """App with client auth and Basic auth both configured."""
+        settings = settings.model_copy(
+            update={
+                "client_auth_enabled": True,
+                "control_plane_user": "team",
+                "control_plane_password": SecretStr("teampass"),
+            }
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)) as c:
+            yield c
+
+    def test_basic_auth_fallback_works(self, tc):
+        resp = tc.get("/api/projects", auth=("team", "teampass"))
+        assert resp.status_code == 200
+
+    def test_basic_auth_wrong_password(self, tc):
+        resp = tc.get("/api/projects", auth=("team", "wrong"))
+        assert resp.status_code == 401
+
+    def test_no_auth_on_api_returns_401(self, tc):
+        resp = tc.get("/api/projects")
+        assert resp.status_code == 401
+
+    def test_invalid_bearer_returns_401(self, tc):
+        resp = tc.get("/api/projects", headers={"Authorization": "Bearer garbage"})
+        assert resp.status_code == 401

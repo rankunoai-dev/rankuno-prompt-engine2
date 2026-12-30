@@ -25,6 +25,9 @@ from src.core.logger import get_logger
 from src.integrations.schemas import Engine
 from src.integrations.usage import get_usage_ledger
 from src.modules.control_plane.auth import BasicAuthMiddleware
+from src.modules.control_plane.client_auth import ClientRole, ClientUserPublic, UserStore
+from src.modules.control_plane.client_middleware import ClientAuthMiddleware
+from src.modules.control_plane.client_routes import register_client_routes
 from src.modules.control_plane.crawler_routes import register_crawler_routes
 from src.modules.control_plane.export_routes import register_export_routes
 from src.modules.control_plane.jobs import JobManager, QueueFull
@@ -145,7 +148,24 @@ def create_app(
     manager = jobs or JobManager(runner, store)
     store_settings = settings or get_settings
     active = store_settings()
-    if active.basic_auth_configured and active.control_plane_password is not None:
+
+    # -- Auth middleware: client auth (Bearer+Basic) or plain Basic auth ----
+    users: UserStore | None = None
+    if active.client_auth_enabled:
+        users = UserStore(active.tracker_db_path)
+        basic_user = str(active.control_plane_user) if active.basic_auth_configured else None
+        basic_pw = (
+            active.control_plane_password.get_secret_value()
+            if active.control_plane_password is not None
+            else None
+        )
+        app.add_middleware(
+            ClientAuthMiddleware,
+            users=users,
+            basic_user=basic_user,
+            basic_password=basic_pw,
+        )
+    elif active.basic_auth_configured and active.control_plane_password is not None:
         app.add_middleware(
             BasicAuthMiddleware,
             user=str(active.control_plane_user),
@@ -262,16 +282,29 @@ def create_app(
     # -- projects ----------------------------------------------------------------
 
     @app.get("/api/projects", response_model=list[Project])
-    async def list_projects() -> list[Project]:
-        return store.list_projects()
+    async def list_projects(request: Request) -> list[Project]:
+        all_projects = store.list_projects()
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            allowed = set(client_user.project_ids)
+            return [p for p in all_projects if p.id in allowed]
+        return all_projects
 
     @app.post("/api/projects", response_model=Project, status_code=201)
     async def create_project(body: ProjectCreate) -> Project:
         return store.create_project(body)
 
     @app.get("/api/projects/{project_id}", response_model=Project)
-    async def get_project(project_id: str) -> Project:
-        return store.get_project(project_id)
+    async def get_project(project_id: str, request: Request) -> Project:
+        project = store.get_project(project_id)
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if (
+            client_user is not None
+            and client_user.role == ClientRole.CLIENT
+            and project_id not in client_user.project_ids
+        ):
+            raise KeyError(project_id)
+        return project
 
     @app.put("/api/projects/{project_id}", response_model=Project, dependencies=owner_only)
     async def update_project(project_id: str, body: ProjectUpdate) -> Project:
@@ -611,6 +644,9 @@ def create_app(
             date_to=datetime.combine(end, time.max, tzinfo=UTC) if end else None,
             extra_sheets=citation_sheets(project_id, client, request.collapse_identical),
         )
+
+    if users is not None:
+        register_client_routes(app, users)
 
     register_report_routes(
         app,

@@ -16,6 +16,7 @@ import {
     requestUnlock,
     tokenFor,
 } from "@/lib/projectAuth";
+import { useAuthStore } from "@/store/auth";
 
 export type Schemas = components["schemas"];
 
@@ -93,6 +94,9 @@ async function request<T>(
     // posted as the string "[object File]".
     const raw = body instanceof Blob || body instanceof ArrayBuffer;
     if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
+    // Client auth: attach the Bearer token when present (c-deliverable).
+    const authToken = useAuthStore.getState().token;
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
     const projectId = projectIdFromPath(path);
     const stored = projectId && needsProjectAuth(method, path) ? tokenFor(projectId) : null;
     if (stored) headers[PROJECT_AUTH_HEADER] = stored;
@@ -121,6 +125,10 @@ async function request<T>(
         };
         const detail = "detail" in envelope ? envelope.detail : data;
         const code = typeof envelope.code === "string" ? envelope.code : null;
+        // Expired or invalid Bearer token: clear the session so the login page shows.
+        if (res.status === 401 && authToken) {
+            useAuthStore.getState().logout();
+        }
         const refused = code === "project_locked" || code === "project_credentials_invalid";
         if (res.status === 403 && refused && projectId && !retried && !opts.noUnlockPrompt) {
             // A stored credential that was refused is stale (rotated elsewhere): drop it.

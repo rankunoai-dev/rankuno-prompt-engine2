@@ -74,6 +74,11 @@ class Settings(BaseSettings):
         description="Recovery credential (16+ characters): unlocks writes on any project whose "
         "owner password is lost (ADR 0019). Unset or blank disables the override entirely.",
     )
+    client_auth_enabled: bool = Field(
+        default=False,
+        description="When true, the app accepts Bearer-token login (c-deliverable client "
+        "accounts) alongside Basic auth. When false the app behaves as before.",
+    )
 
     # -- Guardrails --------------------------------------------------------
     guardrails_enabled: bool = Field(

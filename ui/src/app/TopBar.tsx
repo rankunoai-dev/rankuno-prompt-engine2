@@ -1,7 +1,8 @@
-import { Badge, Button, Segmented, Select, Space, Tooltip } from "antd";
-import { BulbOutlined, DesktopOutlined, MoonOutlined, SearchOutlined } from "@ant-design/icons";
+import { Badge, Button, Dropdown, Segmented, Select, Tooltip } from "antd";
+import { BulbOutlined, DesktopOutlined, LogoutOutlined, MoonOutlined, SearchOutlined, UserOutlined } from "@ant-design/icons";
 import { useMatch, useNavigate } from "react-router-dom";
 import { useActiveJobs, useProjects } from "@/api/queries";
+import { useAuthStore } from "@/store/auth";
 import { useUiStore, type ThemeMode } from "@/store/ui";
 
 export function TopBar() {
@@ -14,6 +15,8 @@ export function TopBar() {
     const setPaletteOpen = useUiStore((s) => s.setPaletteOpen);
     const lastProjectId = useUiStore((s) => s.lastProjectId);
     const setLastProjectId = useUiStore((s) => s.setLastProjectId);
+    const authUser = useAuthStore((s) => s.user);
+    const authLogout = useAuthStore((s) => s.logout);
     const running = active?.length ?? 0;
     const currentId = match?.params.id;
     const tab = match?.params.tab ?? "overview";
@@ -79,7 +82,37 @@ export function TopBar() {
                     ]}
                 />
             </Tooltip>
-            <Space size={0} />
+            {authUser && (
+                <Dropdown
+                    menu={{
+                        items: [
+                            {
+                                key: "user",
+                                label: `${authUser.display_name || authUser.username} (${authUser.role})`,
+                                disabled: true,
+                            },
+                            { type: "divider" },
+                            {
+                                key: "logout",
+                                icon: <LogoutOutlined />,
+                                label: "Sign out",
+                                onClick: () => {
+                                    fetch("/api/auth/logout", {
+                                        method: "POST",
+                                        headers: { Authorization: `Bearer ${useAuthStore.getState().token}` },
+                                    }).catch(() => {});
+                                    authLogout();
+                                },
+                            },
+                        ],
+                    }}
+                    placement="bottomRight"
+                >
+                    <Button icon={<UserOutlined />}>
+                        {authUser.display_name || authUser.username}
+                    </Button>
+                </Dropdown>
+            )}
         </div>
     );
 }

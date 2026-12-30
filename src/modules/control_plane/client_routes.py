@@ -1,0 +1,153 @@
+"""HTTP routes for client authentication and user management (c-deliverable).
+
+Public routes (no auth required):
+    POST /api/auth/login — issue a session token
+
+Authenticated routes (Bearer token or Basic auth):
+    GET  /api/auth/me     — who am I
+    POST /api/auth/logout — invalidate the current token
+
+Admin routes (analyst role only):
+    GET    /api/admin/users          — list all users
+    POST   /api/admin/users          — create a user
+    GET    /api/admin/users/:id      — get one user
+    PUT    /api/admin/users/:id      — update a user
+    DELETE /api/admin/users/:id      — delete a user
+"""
+
+from __future__ import annotations
+
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+
+from src.core.logger import get_logger
+from src.modules.control_plane.client_auth import (
+    ClientRole,
+    ClientUserCreate,
+    ClientUserPublic,
+    ClientUserUpdate,
+    LoginRequest,
+    LoginResponse,
+    UserStore,
+)
+
+__all__ = ["register_client_routes"]
+
+_logger = get_logger("modules.control_plane.client_routes")
+
+# Key under which the middleware stores the authenticated user on request.state
+_USER_STATE_KEY = "client_user"
+
+
+def register_client_routes(app: FastAPI, users: UserStore) -> None:
+    """Mount the auth and user-management routes on the app."""
+
+    # -- Helpers -----------------------------------------------------------
+
+    def _current_user(request: Request) -> ClientUserPublic | None:
+        """The authenticated user, if any (set by ClientAuthMiddleware)."""
+        return getattr(request.state, _USER_STATE_KEY, None)
+
+    def _require_user(request: Request) -> ClientUserPublic:
+        user = _current_user(request)
+        if user is None:
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=401, detail="Authentication required")
+        return user
+
+    def _require_analyst(request: Request) -> ClientUserPublic:
+        user = _require_user(request)
+        if user.role != ClientRole.ANALYST:
+            from fastapi import HTTPException
+
+            raise HTTPException(status_code=403, detail="Analyst access required")
+        return user
+
+    # -- Auth routes -------------------------------------------------------
+
+    @app.post("/api/auth/login", response_model=LoginResponse)
+    def login(body: LoginRequest) -> LoginResponse | JSONResponse:
+        result = users.login(body.username, body.password.get_secret_value())
+        if result is None:
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Invalid username or password."},
+            )
+        return result
+
+    @app.get("/api/auth/me", response_model=ClientUserPublic)
+    def me(user: ClientUserPublic = Depends(_require_user)) -> ClientUserPublic:
+        return user
+
+    @app.post("/api/auth/logout", status_code=204)
+    def logout(request: Request) -> None:
+        auth = request.headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            token = auth[7:].strip()
+            users.logout(token)
+
+    # -- Admin routes ------------------------------------------------------
+
+    @app.get(
+        "/api/admin/users",
+        response_model=list[ClientUserPublic],
+        dependencies=[Depends(_require_analyst)],
+    )
+    def list_users() -> list[ClientUserPublic]:
+        return [u.public() for u in users.list_users()]
+
+    @app.post(
+        "/api/admin/users",
+        response_model=ClientUserPublic,
+        status_code=201,
+        dependencies=[Depends(_require_analyst)],
+    )
+    def create_user(body: ClientUserCreate) -> ClientUserPublic | JSONResponse:
+        try:
+            user = users.create_user(body)
+        except ValueError as exc:
+            return JSONResponse(status_code=409, content={"detail": str(exc)})
+        _logger.info(
+            "user_created",
+            extra={"user_id": user.id, "username": user.username, "role": user.role},
+        )
+        return user.public()
+
+    @app.get(
+        "/api/admin/users/{user_id}",
+        response_model=ClientUserPublic,
+        dependencies=[Depends(_require_analyst)],
+    )
+    def get_user(user_id: str) -> ClientUserPublic | JSONResponse:
+        try:
+            return users.get_user(user_id).public()
+        except KeyError:
+            return JSONResponse(status_code=404, content={"detail": "User not found"})
+
+    @app.put(
+        "/api/admin/users/{user_id}",
+        response_model=ClientUserPublic,
+        dependencies=[Depends(_require_analyst)],
+    )
+    def update_user(user_id: str, body: ClientUserUpdate) -> ClientUserPublic | JSONResponse:
+        try:
+            user = users.update_user(user_id, body)
+        except KeyError:
+            return JSONResponse(status_code=404, content={"detail": "User not found"})
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
+        return user.public()
+
+    @app.delete(
+        "/api/admin/users/{user_id}",
+        status_code=204,
+        dependencies=[Depends(_require_analyst)],
+        response_model=None,
+    )
+    def delete_user(user_id: str) -> Response | JSONResponse:
+        try:
+            users.delete_user(user_id)
+        except KeyError:
+            return JSONResponse(status_code=404, content={"detail": "User not found"})
+        return Response(status_code=204)
