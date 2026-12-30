@@ -147,7 +147,10 @@ positive sentences, sentences that were not about the brand, and the answers
 they came from. The client is first, then rivals by sentences. Only sentences
 from the answers in scope count. Two spellings of one brand share a row and a
 sentence both matched counts once. Sentences are pooled per brand, never
-averaged per answer. `enrichment.answers_scored` over `answers_naming` says
+averaged per answer. Each row carries its three shares (`negative_share`,
+`neutral_share`, `positive_share`): the count over the sentences about the
+brand, worked out by the server and empty when there are none. The page prints
+them and does not divide. `enrichment.answers_scored` over `answers_naming` says
 how far the scoring has reached, and a note appears when it is partial.
 
 ## Consequences

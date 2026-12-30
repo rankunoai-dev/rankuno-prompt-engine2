@@ -463,6 +463,18 @@ class VisibilitySentiment(StrictModel):
     sentences: int = Field(
         default=0, description="Sentences scored about the brand: the three counts added up."
     )
+    negative_share: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="`negative` over `sentences`, pooled. None when none is about the brand.",
+    )
+    neutral_share: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="`neutral` over `sentences`, on the same terms."
+    )
+    positive_share: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="`positive` over `sentences`, on the same terms."
+    )
     answers: int = Field(default=0, description="Answers holding at least one such sentence.")
 
 
@@ -1645,19 +1657,25 @@ def _sentiment_rows(
             tallies["client" if own else "competitor", brand][polarity] += 1
             if polarity != NOT_ABOUT:
                 holders["client" if own else "competitor", brand].add(answer)
-    out = [
-        VisibilitySentiment(
-            brand=brand,
-            owner="client" if owner == "client" else "competitor",
-            positive=counts["positive"],
-            neutral=counts["neutral"],
-            negative=counts["negative"],
-            not_about=counts[NOT_ABOUT],
-            sentences=counts["positive"] + counts["neutral"] + counts["negative"],
-            answers=len(holders[owner, brand]),
+    out: list[VisibilitySentiment] = []
+    for (owner, brand), counts in tallies.items():
+        about = counts["positive"] + counts["neutral"] + counts["negative"]
+        out.append(
+            VisibilitySentiment(
+                brand=brand,
+                owner="client" if owner == "client" else "competitor",
+                positive=counts["positive"],
+                neutral=counts["neutral"],
+                negative=counts["negative"],
+                not_about=counts[NOT_ABOUT],
+                sentences=about,
+                # Worked out here and only here: the page prints these, it does not divide.
+                negative_share=round(counts["negative"] / about, 4) if about else None,
+                neutral_share=round(counts["neutral"] / about, 4) if about else None,
+                positive_share=round(counts["positive"] / about, 4) if about else None,
+                answers=len(holders[owner, brand]),
+            )
         )
-        for (owner, brand), counts in tallies.items()
-    ]
     out.sort(key=lambda r: (r.owner != "client", -r.sentences, r.brand.lower()))
     return out, len(scored)
 

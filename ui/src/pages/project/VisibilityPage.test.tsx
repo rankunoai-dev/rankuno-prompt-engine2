@@ -1,7 +1,11 @@
+import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "@/test/render";
 import { App } from "@/App";
+import type { VisibilityOverview } from "@/api/endpoints";
+import visibilityFixture from "@/mocks/fixtures/visibility.json";
 import { PROJECT_ID, PROJECT_2_ID, mockState } from "@/mocks/handlers";
+import { server } from "@/mocks/server";
 
 const route = (id: string) => `/projects/${id}/visibility`;
 
@@ -311,6 +315,36 @@ describe("visibility tab", () => {
         );
         const ariba = within(card).getByText("Ariba").closest("tr") as HTMLElement;
         expect(within(ariba).getByText("—")).toBeInTheDocument();
+    });
+
+    it("prints the server's sentiment shares instead of dividing the counts", async () => {
+        // Shares that the counts do not give: only the server can have said them.
+        const view = structuredClone(visibilityFixture) as unknown as VisibilityOverview;
+        Object.assign(view.sentiment![0]!, {
+            negative_share: 0.42,
+            neutral_share: 0.3,
+            positive_share: 0.28,
+        });
+        server.use(
+            http.get(`/api/projects/${PROJECT_ID}/visibility`, () => HttpResponse.json(view)),
+        );
+        renderApp(<App />, { route: route(PROJECT_ID) });
+
+        const charts = await screen.findByTestId("visibility-charts");
+        const card = within(charts)
+            .getByText("How the answers describe each brand")
+            .closest(".ant-card") as HTMLElement;
+        const bars = within(card).getByTestId("brand-sentiment");
+        // GEP's counts are 4 negative of 40, which would be 10%
+        expect(within(bars).getByLabelText("GEP, negative 42%")).toBeInTheDocument();
+        expect(within(bars).getByLabelText("GEP, positive 28%")).toBeInTheDocument();
+        expect(within(bars).queryByLabelText("GEP, negative 10%")).not.toBeInTheDocument();
+        fireEvent.click(within(card).getByRole("button", { name: "Table view" }));
+        await waitFor(() =>
+            expect(card.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(4),
+        );
+        const gep = within(card).getByText("GEP").closest("tr") as HTMLElement;
+        expect(within(gep).getByText("42%")).toBeInTheDocument();
     });
 
     it("draws no dashboard for an empty period", async () => {

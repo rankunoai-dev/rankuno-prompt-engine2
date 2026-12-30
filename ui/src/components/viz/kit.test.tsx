@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
     ChartCard,
+    DivergingBars,
     Donut,
     LineChart,
     OverlapChart,
@@ -12,6 +13,39 @@ import {
     overlapRows,
 } from "@/components/viz";
 import { flowLayout, squarify } from "./layout";
+
+describe("DivergingBars", () => {
+    const colors = { negative: "#a00", neutral: "#888", positive: "#0a0" };
+    const row = {
+        key: "a",
+        label: "Acme",
+        labelText: "Acme",
+        negative: 1,
+        neutral: 1,
+        positive: 2,
+    };
+
+    it("prints the shares it is given, not the shares of its counts", () => {
+        render(
+            <DivergingBars
+                unit="sentences"
+                colors={colors}
+                rows={[{ ...row, shares: { negative: 0.4, neutral: 0.35, positive: 0.25 } }]}
+            />,
+        );
+        // 1 of 4 is 25%: the label says what the server said instead
+        expect(screen.getByLabelText("Acme, negative 40%")).toBeInTheDocument();
+        expect(screen.getByLabelText("Acme, neutral 35%")).toBeInTheDocument();
+        expect(screen.getByLabelText("Acme, positive 25%")).toBeInTheDocument();
+        expect(screen.getByText("40%")).toBeInTheDocument();
+    });
+
+    it("falls back to the shares of its counts when it is given none", () => {
+        render(<DivergingBars unit="sentences" colors={colors} rows={[row]} />);
+        expect(screen.getByLabelText("Acme, negative 25%")).toBeInTheDocument();
+        expect(screen.getByLabelText("Acme, positive 50%")).toBeInTheDocument();
+    });
+});
 
 describe("set arithmetic", () => {
     const order = ["A", "B", "C"];
