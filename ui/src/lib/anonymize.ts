@@ -7,20 +7,48 @@
  */
 
 const BRAND_NAMES = [
-    "Acme Corp", "Zenith Labs", "Nova Systems", "Prism Tech", "Apex Digital",
-    "Vertex AI", "Orion Data", "Nebula Co", "Titan Group", "Lunar Inc",
+    "Acme Corp",
+    "Zenith Labs",
+    "Nova Systems",
+    "Prism Tech",
+    "Apex Digital",
+    "Vertex AI",
+    "Orion Data",
+    "Nebula Co",
+    "Titan Group",
+    "Lunar Inc",
 ];
 const DOMAIN_NAMES = [
-    "acme-corp.com", "zenith-labs.com", "nova-sys.com", "prismtech.io", "apex-digital.com",
-    "vertex-ai.com", "orion-data.com", "nebula-co.com", "titan-grp.com", "lunar-inc.com",
+    "acme-corp.com",
+    "zenith-labs.com",
+    "nova-sys.com",
+    "prismtech.io",
+    "apex-digital.com",
+    "vertex-ai.com",
+    "orion-data.com",
+    "nebula-co.com",
+    "titan-grp.com",
+    "lunar-inc.com",
 ];
 const COMPETITOR_NAMES = [
-    "Rival Alpha", "Contender Beta", "Challenger Gamma", "Opponent Delta",
-    "Adversary Epsilon", "Peer Zeta", "Foe Eta", "Match Theta",
+    "Rival Alpha",
+    "Contender Beta",
+    "Challenger Gamma",
+    "Opponent Delta",
+    "Adversary Epsilon",
+    "Peer Zeta",
+    "Foe Eta",
+    "Match Theta",
 ];
 const PROJECT_NAMES = [
-    "Project Mercury", "Project Venus", "Project Mars", "Project Jupiter",
-    "Project Saturn", "Project Neptune", "Project Pluto", "Project Comet",
+    "Project Mercury",
+    "Project Venus",
+    "Project Mars",
+    "Project Jupiter",
+    "Project Saturn",
+    "Project Neptune",
+    "Project Pluto",
+    "Project Comet",
 ];
 
 const _map = new Map<string, string>();

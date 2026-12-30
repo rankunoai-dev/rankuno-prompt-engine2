@@ -51,121 +51,121 @@ const fallback = <Skeleton active paragraph={{ rows: 6 }} />;
 export function App() {
     return (
         <AuthGate>
-        <Routes>
-            {/* Outside the shell: a redirect inside the animated outlet would be
+            <Routes>
+                {/* Outside the shell: a redirect inside the animated outlet would be
                 frozen with the exiting page and could fire again on the next
                 navigation. */}
-            <Route path="/" element={<Navigate to="/projects" replace />} />
-            <Route element={<AppShell />}>
-                <Route
-                    path="/projects"
-                    element={
-                        <Suspense fallback={fallback}>
-                            <ProjectsPage />
-                        </Suspense>
-                    }
-                />
-                <Route
-                    path="/projects/:id"
-                    element={
-                        <Suspense fallback={fallback}>
-                            <ProjectLayout />
-                        </Suspense>
-                    }
-                >
-                    <Route index element={<Navigate to="overview" replace />} />
+                <Route path="/" element={<Navigate to="/projects" replace />} />
+                <Route element={<AppShell />}>
                     <Route
-                        path="overview"
+                        path="/projects"
                         element={
                             <Suspense fallback={fallback}>
-                                <OverviewPage />
+                                <ProjectsPage />
                             </Suspense>
                         }
                     />
                     <Route
-                        path="battleground"
+                        path="/projects/:id"
                         element={
                             <Suspense fallback={fallback}>
-                                <BattlegroundPage />
+                                <ProjectLayout />
+                            </Suspense>
+                        }
+                    >
+                        <Route index element={<Navigate to="overview" replace />} />
+                        <Route
+                            path="overview"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <OverviewPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="battleground"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <BattlegroundPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="prompts"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <PromptsPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="runs"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <RunsPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="actions"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <ActionsPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="visibility"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <VisibilityPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="crawlers"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <CrawlerLogsPage />
+                                </Suspense>
+                            }
+                        />
+                        <Route
+                            path="reports"
+                            element={
+                                <Suspense fallback={fallback}>
+                                    <ReportsPage />
+                                </Suspense>
+                            }
+                        />
+                    </Route>
+                    <Route
+                        path="/atlas"
+                        element={
+                            <Suspense fallback={fallback}>
+                                <AtlasPage />
                             </Suspense>
                         }
                     />
                     <Route
-                        path="prompts"
+                        path="/trends"
                         element={
                             <Suspense fallback={fallback}>
-                                <PromptsPage />
+                                <TrendsPage />
                             </Suspense>
                         }
                     />
                     <Route
-                        path="runs"
+                        path="/costs"
                         element={
                             <Suspense fallback={fallback}>
-                                <RunsPage />
+                                <CostsPage />
                             </Suspense>
                         }
                     />
-                    <Route
-                        path="actions"
-                        element={
-                            <Suspense fallback={fallback}>
-                                <ActionsPage />
-                            </Suspense>
-                        }
-                    />
-                    <Route
-                        path="visibility"
-                        element={
-                            <Suspense fallback={fallback}>
-                                <VisibilityPage />
-                            </Suspense>
-                        }
-                    />
-                    <Route
-                        path="crawlers"
-                        element={
-                            <Suspense fallback={fallback}>
-                                <CrawlerLogsPage />
-                            </Suspense>
-                        }
-                    />
-                    <Route
-                        path="reports"
-                        element={
-                            <Suspense fallback={fallback}>
-                                <ReportsPage />
-                            </Suspense>
-                        }
-                    />
+                    <Route path="*" element={<NotFoundPage />} />
                 </Route>
-                <Route
-                    path="/atlas"
-                    element={
-                        <Suspense fallback={fallback}>
-                            <AtlasPage />
-                        </Suspense>
-                    }
-                />
-                <Route
-                    path="/trends"
-                    element={
-                        <Suspense fallback={fallback}>
-                            <TrendsPage />
-                        </Suspense>
-                    }
-                />
-                <Route
-                    path="/costs"
-                    element={
-                        <Suspense fallback={fallback}>
-                            <CostsPage />
-                        </Suspense>
-                    }
-                />
-                <Route path="*" element={<NotFoundPage />} />
-            </Route>
-        </Routes>
+            </Routes>
         </AuthGate>
     );
 }

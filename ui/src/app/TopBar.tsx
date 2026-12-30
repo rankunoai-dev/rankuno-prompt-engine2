@@ -1,5 +1,12 @@
 import { Badge, Button, Dropdown, Segmented, Select, Tooltip } from "antd";
-import { BulbOutlined, DesktopOutlined, LogoutOutlined, MoonOutlined, SearchOutlined, UserOutlined } from "@ant-design/icons";
+import {
+    BulbOutlined,
+    DesktopOutlined,
+    LogoutOutlined,
+    MoonOutlined,
+    SearchOutlined,
+    UserOutlined,
+} from "@ant-design/icons";
 import { useMatch, useNavigate } from "react-router-dom";
 import { useActiveJobs } from "@/api/queries";
 import { useViewProjects } from "@/lib/useViewProjects";
@@ -120,7 +127,9 @@ export function TopBar() {
                                 onClick: () => {
                                     fetch("/api/auth/logout", {
                                         method: "POST",
-                                        headers: { Authorization: `Bearer ${useAuthStore.getState().token}` },
+                                        headers: {
+                                            Authorization: `Bearer ${useAuthStore.getState().token}`,
+                                        },
                                     }).catch(() => {});
                                     authLogout();
                                 },

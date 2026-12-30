@@ -25,8 +25,7 @@ export function useViewProjects() {
 
     const demoQuery = useQuery({
         queryKey: ["demo-project", demoProjectId],
-        queryFn: ({ signal }) =>
-            http.get<Project>("/api/demo/project", { signal }),
+        queryFn: ({ signal }) => http.get<Project>("/api/demo/project", { signal }),
         enabled: needDemo,
         staleTime: 60_000,
     });
@@ -40,7 +39,9 @@ export function useViewProjects() {
         if (isBetaV) {
             // Client in beta-v: show only the demo project, anonymized.
             if (!demoQuery.data) return [];
-            return [anonymizeProject(demoQuery.data as unknown as AnonProject) as unknown as Project];
+            return [
+                anonymizeProject(demoQuery.data as unknown as AnonProject) as unknown as Project,
+            ];
         }
 
         // Client in c-deliverable: the server already filtered by project_ids.
