@@ -25,7 +25,8 @@ from __future__ import annotations
 import secrets
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -172,10 +173,15 @@ class ProjectAccessGuard:
 
 
 def register_project_access(
-    app: FastAPI, store: ProjectStore, settings: Callable[[], Settings]
+    app: FastAPI,
+    store: ProjectStore,
+    settings: Callable[[], Settings],
+    *,
+    project_read: Sequence[Any] | None = None,
 ) -> ProjectAccessGuard:
     """Install the access routes and error handlers; return the guard for write routes."""
     guard = ProjectAccessGuard(store, settings)
+    read_guard = list(project_read) if project_read else []
 
     @app.exception_handler(ProjectLocked)
     async def _locked(_: Request, exc: ProjectLocked) -> JSONResponse:
@@ -202,11 +208,19 @@ def register_project_access(
             headers={"Retry-After": str(exc.retry_after), "Cache-Control": "no-store"},
         )
 
-    @app.get("/api/projects/{project_id}/access", response_model=ProjectAccess)
+    @app.get(
+        "/api/projects/{project_id}/access",
+        response_model=ProjectAccess,
+        dependencies=read_guard,
+    )
     def project_access(project_id: str, request: Request) -> ProjectAccess:
         return guard.evaluate(project_id, request.headers.get(PROJECT_AUTH_HEADER))
 
-    @app.put("/api/projects/{project_id}/credentials", response_model=ProjectAccess)
+    @app.put(
+        "/api/projects/{project_id}/credentials",
+        response_model=ProjectAccess,
+        dependencies=read_guard,
+    )
     def set_project_credentials(
         project_id: str, body: ProjectCredentials, request: Request
     ) -> ProjectAccess:

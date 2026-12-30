@@ -186,10 +186,26 @@ def create_app(
             status_code=429, content={"detail": str(exc)}, headers={"Retry-After": "60"}
         )
 
+    # Client-role project isolation: a CLIENT user may only reach projects in
+    # their `project_ids` list.  Applied to every `/api/projects/{project_id}`
+    # route — both reads and writes — so that knowing an id is not enough.
+    def _project_isolation(request: Request, project_id: str) -> None:
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if (
+            client_user is not None
+            and client_user.role == ClientRole.CLIENT
+            and project_id not in client_user.project_ids
+        ):
+            raise KeyError(project_id)
+
+    project_read = [Depends(_project_isolation)]
+
     # Everyone reads; changing, running or deleting a protected project needs its
     # owner credential (ADR 0019). Applied to every mutating project route below.
-    guard = register_project_access(app, store, store_settings)
-    owner_only = [Depends(guard.require_write)]
+    guard = register_project_access(
+        app, store, store_settings, project_read=project_read,
+    )
+    project_write = [Depends(_project_isolation), Depends(guard.require_write)]
 
     # -- UI --------------------------------------------------------------------
 
@@ -211,7 +227,7 @@ def create_app(
 
     @app.get("/reports/prompt-atlas-data.json", include_in_schema=False)
     @app.get("/docs/prompt-atlas-data.json", include_in_schema=False)
-    async def atlas_data(lob: str | None = None) -> JSONResponse:
+    async def atlas_data(request: Request, lob: str | None = None) -> JSONResponse:
         """Prompt Atlas dataset built live from the tracker store (never stale).
 
         With `lob` given, only the projects on that line of business say which
@@ -219,6 +235,10 @@ def create_app(
         project labelled another client's site as the brand's own.
         """
         projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            allowed = set(client_user.project_ids)
+            projects = [p for p in projects if p.id in allowed]
         domains = sorted({d for p in projects for d in p.client.domains})
         competitors = sorted({d for p in projects for d in p.client.competitor_domains})
         try:
@@ -294,19 +314,11 @@ def create_app(
     async def create_project(body: ProjectCreate) -> Project:
         return store.create_project(body)
 
-    @app.get("/api/projects/{project_id}", response_model=Project)
-    async def get_project(project_id: str, request: Request) -> Project:
-        project = store.get_project(project_id)
-        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
-        if (
-            client_user is not None
-            and client_user.role == ClientRole.CLIENT
-            and project_id not in client_user.project_ids
-        ):
-            raise KeyError(project_id)
-        return project
+    @app.get("/api/projects/{project_id}", response_model=Project, dependencies=project_read)
+    async def get_project(project_id: str) -> Project:
+        return store.get_project(project_id)
 
-    @app.put("/api/projects/{project_id}", response_model=Project, dependencies=owner_only)
+    @app.put("/api/projects/{project_id}", response_model=Project, dependencies=project_write)
     async def update_project(project_id: str, body: ProjectUpdate) -> Project:
         if body.locale is not None:
             current = store.get_project(project_id)
@@ -318,7 +330,7 @@ def create_app(
                 raise ValueError(msg)
         return store.update_project(project_id, body)
 
-    @app.delete("/api/projects/{project_id}", status_code=204, dependencies=owner_only)
+    @app.delete("/api/projects/{project_id}", status_code=204, dependencies=project_write)
     async def delete_project(project_id: str) -> Response:
         store.delete_project(project_id)
         runner.crawler_logs.delete_project_data(project_id)  # no FK reaches across stores
@@ -326,7 +338,11 @@ def create_app(
 
     # -- prompts -----------------------------------------------------------------
 
-    @app.get("/api/projects/{project_id}/prompts", response_model=list[TrackedPrompt])
+    @app.get(
+        "/api/projects/{project_id}/prompts",
+        response_model=list[TrackedPrompt],
+        dependencies=project_read,
+    )
     async def list_prompts(project_id: str) -> list[TrackedPrompt]:
         store.get_project(project_id)
         return store.list_prompts(project_id)
@@ -335,7 +351,7 @@ def create_app(
         "/api/projects/{project_id}/prompts",
         response_model=TrackedPrompt,
         status_code=201,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def add_prompt(project_id: str, body: TrackedPromptCreate) -> TrackedPrompt:
         return store.add_prompt(project_id, body)
@@ -343,7 +359,7 @@ def create_app(
     @app.post(
         "/api/projects/{project_id}/prompts/import",
         response_model=list[TrackedPrompt],
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def import_prompts(project_id: str, body: ImportBody) -> list[TrackedPrompt]:
         store.get_project(project_id)
@@ -352,7 +368,7 @@ def create_app(
     @app.post(
         "/api/projects/{project_id}/prompts/import-file",
         response_model=PromptFileResult,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def import_prompt_file(
         project_id: str,
@@ -400,18 +416,26 @@ def create_app(
             skipped=len(parsed) - len(added),
         )
 
-    @app.get("/api/projects/{project_id}/prompts/{tracked_id}", response_model=TrackedPrompt)
+    @app.get(
+        "/api/projects/{project_id}/prompts/{tracked_id}",
+        response_model=TrackedPrompt,
+        dependencies=project_read,
+    )
     async def get_prompt(project_id: str, tracked_id: str) -> TrackedPrompt:
         return store.get_prompt(project_id, tracked_id)
 
-    @app.get("/api/projects/{project_id}/prompts/{tracked_id}/detail", response_model=PromptDetail)
+    @app.get(
+        "/api/projects/{project_id}/prompts/{tracked_id}/detail",
+        response_model=PromptDetail,
+        dependencies=project_read,
+    )
     async def prompt_detail(project_id: str, tracked_id: str) -> PromptDetail:
         return runner.prompt_detail(project_id, tracked_id)
 
     @app.put(
         "/api/projects/{project_id}/prompts/{tracked_id}",
         response_model=TrackedPrompt,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def update_prompt(
         project_id: str, tracked_id: str, body: TrackedPromptUpdate
@@ -419,7 +443,9 @@ def create_app(
         return store.update_prompt(project_id, tracked_id, body)
 
     @app.delete(
-        "/api/projects/{project_id}/prompts/{tracked_id}", status_code=204, dependencies=owner_only
+        "/api/projects/{project_id}/prompts/{tracked_id}",
+        status_code=204,
+        dependencies=project_write,
     )
     async def delete_prompt(project_id: str, tracked_id: str) -> Response:
         store.delete_prompt(project_id, tracked_id)
@@ -427,7 +453,11 @@ def create_app(
 
     # -- runs, jobs & results ----------------------------------------------------
 
-    @app.get("/api/projects/{project_id}/results", response_model=list[PromptResult])
+    @app.get(
+        "/api/projects/{project_id}/results",
+        response_model=list[PromptResult],
+        dependencies=project_read,
+    )
     async def results(project_id: str) -> list[PromptResult]:
         return runner.results(project_id)
 
@@ -435,19 +465,28 @@ def create_app(
         "/api/projects/{project_id}/run",
         response_model=RunJob,
         status_code=202,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def run(project_id: str, body: RunRequest | None = None) -> RunJob:
         return manager.submit(project_id, body or RunRequest())
 
-    @app.get("/api/projects/{project_id}/jobs", response_model=list[RunJob])
+    @app.get(
+        "/api/projects/{project_id}/jobs",
+        response_model=list[RunJob],
+        dependencies=project_read,
+    )
     async def project_jobs(project_id: str, limit: int = 20) -> list[RunJob]:
         store.get_project(project_id)
         return manager.list_jobs(project_id, limit=max(1, min(limit, 200)))
 
     @app.get("/api/jobs", response_model=list[RunJob])
-    async def all_jobs(active: bool = False, limit: int = 50) -> list[RunJob]:
-        return manager.active() if active else manager.list_jobs(limit=max(1, min(limit, 200)))
+    async def all_jobs(request: Request, active: bool = False, limit: int = 50) -> list[RunJob]:
+        jobs = manager.active() if active else manager.list_jobs(limit=max(1, min(limit, 200)))
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            allowed = set(client_user.project_ids)
+            return [j for j in jobs if j.project_id in allowed]
+        return jobs
 
     @app.get("/api/jobs/{job_id}", response_model=RunJob)
     async def get_job(job_id: str) -> RunJob:
@@ -456,21 +495,33 @@ def create_app(
     @app.post(
         "/api/projects/{project_id}/consolidate",
         response_model=Consolidation,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def consolidate(project_id: str, body: ConsolidateRequest | None = None) -> Consolidation:
         """Recompute the project's positions now, over its window (or a custom one)."""
         return runner.consolidate(project_id, body or ConsolidateRequest())
 
-    @app.get("/api/projects/{project_id}/positions", response_model=PositionsView)
+    @app.get(
+        "/api/projects/{project_id}/positions",
+        response_model=PositionsView,
+        dependencies=project_read,
+    )
     async def positions(project_id: str, consolidation_id: str | None = None) -> PositionsView:
         return runner.positions(project_id, consolidation_id)
 
-    @app.get("/api/projects/{project_id}/crawls", response_model=list[ProjectRunRecord])
+    @app.get(
+        "/api/projects/{project_id}/crawls",
+        response_model=list[ProjectRunRecord],
+        dependencies=project_read,
+    )
     async def crawls(project_id: str) -> list[ProjectRunRecord]:
         return runner.crawls(project_id)
 
-    @app.get("/api/projects/{project_id}/insights", response_model=InsightsView)
+    @app.get(
+        "/api/projects/{project_id}/insights",
+        response_model=InsightsView,
+        dependencies=project_read,
+    )
     async def insights(
         project_id: str, consolidation_id: str | None = None, prompt_id: str | None = None
     ) -> InsightsView:
@@ -484,12 +535,16 @@ def create_app(
     @app.put(
         "/api/projects/{project_id}/actions/{action_id}",
         response_model=ActionCard,
-        dependencies=owner_only,
+        dependencies=project_write,
     )
     async def update_action(project_id: str, action_id: str, body: ActionUpdate) -> ActionCard:
         return runner.update_action(project_id, action_id, body)
 
-    @app.get("/api/projects/{project_id}/samples", response_model=list[AnswerSample])
+    @app.get(
+        "/api/projects/{project_id}/samples",
+        response_model=list[AnswerSample],
+        dependencies=project_read,
+    )
     async def samples(
         project_id: str,
         prompt_id: str,
@@ -502,6 +557,7 @@ def create_app(
 
     @app.get("/api/costs", response_model=CostReport)
     async def costs(
+        request: Request,
         project_id: str | None = None,
         days: int | None = None,
         exclude_source: str | None = None,
@@ -513,6 +569,12 @@ def create_app(
         `prompt_id` (with `project_id`) narrows to that prompt's direct engine
         calls and reports the run-level remainder separately.
         """
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            if project_id is None:
+                raise ValueError("Client users must specify a project_id.")
+            if project_id not in client_user.project_ids:
+                raise KeyError(project_id)
         run_ids: list[str] | None = None
         if project_id is not None:
             project = store.get_project(project_id)
@@ -533,12 +595,16 @@ def create_app(
             prompt_id=prompt_id,
         )
 
-    @app.get("/api/projects/{project_id}/runs", response_model=list[RunRow])
+    @app.get(
+        "/api/projects/{project_id}/runs",
+        response_model=list[RunRow],
+        dependencies=project_read,
+    )
     async def runs(project_id: str) -> list[RunRow]:
         project = store.get_project(project_id)
         return [RunRow.model_validate(row) for row in db.runs_for(project.client.lob, limit=50)]
 
-    @app.get("/api/projects/{project_id}/export")
+    @app.get("/api/projects/{project_id}/export", dependencies=project_read)
     async def export(project_id: str) -> JSONResponse:
         project = store.get_project(project_id)
         prompts = store.list_prompts(project_id)
@@ -559,11 +625,17 @@ def create_app(
         crawler_logs=runner.crawler_logs,
         guard=guard,
         settings=store_settings,
+        project_read=project_read,
+        project_write=project_write,
     )
     runner.crawler_logs.purge(active.crawler_log_retention_days)
-    register_sampling_routes(app, runner=runner)
+    register_sampling_routes(app, runner=runner, project_read=project_read)
     register_visibility_routes(
-        app, store=store, db_path=db.path, default_database=active.semrush_database
+        app,
+        store=store,
+        db_path=db.path,
+        default_database=active.semrush_database,
+        project_read=project_read,
     )
 
     # Executive reports and alert destinations (ADR 0024). The report worker is
@@ -660,6 +732,8 @@ def create_app(
         alerts=runner.alerts,
         guard=guard,
         settings=store_settings,
+        project_read=project_read,
+        project_write=project_write,
     )
     register_export_routes(app, store=store, reports=report_store)
     report_store.purge(active.report_retention_days)

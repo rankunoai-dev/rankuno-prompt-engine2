@@ -21,9 +21,9 @@ runs rather than by a consolidation window.
 from __future__ import annotations
 
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -105,9 +105,12 @@ def register_report_routes(
     alerts: AlertStore,
     guard: ProjectAccessGuard,
     settings: Callable[[], Settings],
+    project_read: Sequence[Any] | None = None,
+    project_write: Sequence[Any] | None = None,
 ) -> None:
     """Install the report, branding and alert routes."""
-    owner_only = [Depends(guard.require_write)]
+    owner_only = list(project_write) if project_write else [Depends(guard.require_write)]
+    read_guard = list(project_read) if project_read else []
 
     @app.exception_handler(QueueFull)
     async def _queue_full(_: Request, exc: QueueFull) -> JSONResponse:
@@ -171,7 +174,11 @@ def register_report_routes(
         )
         return record
 
-    @app.get("/api/projects/{project_id}/reports", response_model=list[ReportRecord])
+    @app.get(
+        "/api/projects/{project_id}/reports",
+        response_model=list[ReportRecord],
+        dependencies=read_guard,
+    )
     async def list_reports(
         project_id: str,
         limit: int = Query(default=50, ge=1, le=200),
@@ -184,7 +191,11 @@ def register_report_routes(
         store.get_project(project_id)
         return reports.list_for(project_id, limit=limit, kind=kind)
 
-    @app.get("/api/projects/{project_id}/reports/{report_id}", response_model=ReportRecord)
+    @app.get(
+        "/api/projects/{project_id}/reports/{report_id}",
+        response_model=ReportRecord,
+        dependencies=read_guard,
+    )
     async def get_report(project_id: str, report_id: str) -> ReportRecord:
         """One report row, for polling while it generates."""
         record = reports.get(report_id)
@@ -193,7 +204,11 @@ def register_report_routes(
             raise KeyError(msg)
         return record
 
-    @app.get("/api/projects/{project_id}/reports/{report_id}/download", response_class=FileResponse)
+    @app.get(
+        "/api/projects/{project_id}/reports/{report_id}/download",
+        response_class=FileResponse,
+        dependencies=read_guard,
+    )
     async def download_report(
         project_id: str, report_id: str, format: DownloadFormat | None = None
     ) -> FileResponse:
@@ -259,7 +274,11 @@ def register_report_routes(
         )
         return {"logo_id": logo_id}
 
-    @app.get("/api/projects/{project_id}/branding/logo", response_class=FileResponse)
+    @app.get(
+        "/api/projects/{project_id}/branding/logo",
+        response_class=FileResponse,
+        dependencies=read_guard,
+    )
     async def get_logo(project_id: str) -> FileResponse:
         """Serve the stored logo so the UI can preview what the PDF will show."""
         project = store.get_project(project_id)
@@ -275,7 +294,11 @@ def register_report_routes(
 
     # -- alerts ------------------------------------------------------------
 
-    @app.get("/api/projects/{project_id}/alerts", response_model=AlertDestinationView)
+    @app.get(
+        "/api/projects/{project_id}/alerts",
+        response_model=AlertDestinationView,
+        dependencies=read_guard,
+    )
     async def alert_destination(project_id: str) -> AlertDestinationView:
         """The destination, masked: never the webhook, never a full address."""
         store.get_project(project_id)
@@ -293,7 +316,11 @@ def register_report_routes(
         store.get_project(project_id)
         return alerts.save_destination(project_id, body)
 
-    @app.get("/api/projects/{project_id}/alerts/history", response_model=list[AlertRecord])
+    @app.get(
+        "/api/projects/{project_id}/alerts/history",
+        response_model=list[AlertRecord],
+        dependencies=read_guard,
+    )
     async def alert_history(
         project_id: str, limit: int = Query(default=50, ge=1, le=200)
     ) -> list[AlertRecord]:

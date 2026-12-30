@@ -9,8 +9,10 @@ passes themselves are started elsewhere, by an owner, with a stated cost.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Query
 from fastapi.concurrency import run_in_threadpool
@@ -30,7 +32,12 @@ MAX_ROW_LIMIT = 1000
 
 
 def register_visibility_routes(
-    app: FastAPI, *, store: ProjectStore, db_path: Path, default_database: str = "us"
+    app: FastAPI,
+    *,
+    store: ProjectStore,
+    db_path: Path,
+    default_database: str = "us",
+    project_read: Sequence[Any] | None = None,
 ) -> None:
     """Install `GET /api/projects/{id}/visibility`.
 
@@ -68,7 +75,11 @@ def register_visibility_routes(
                 ),
             )
 
-    @app.get("/api/projects/{project_id}/visibility", response_model=VisibilityOverview)
+    @app.get(
+        "/api/projects/{project_id}/visibility",
+        response_model=VisibilityOverview,
+        dependencies=list(project_read) if project_read else [],
+    )
     async def visibility(
         project_id: str,
         period: str | None = Query(

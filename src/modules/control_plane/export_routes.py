@@ -106,8 +106,18 @@ def register_export_routes(app: FastAPI, *, store: ProjectStore, reports: Report
     # A plain `def`: FastAPI runs it in a worker thread, so a long file does
     # not hold up every other request.
     @router.post("/api/export", response_class=Response)
-    def export_document(body: ExportDocument, format: FileFormat) -> Response:
+    def export_document(body: ExportDocument, format: FileFormat, request: Request) -> Response:
         """Render the posted document and return the file."""
+        from src.modules.control_plane.client_auth import ClientRole, ClientUserPublic
+
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if (
+            body.project_id is not None
+            and client_user is not None
+            and client_user.role == ClientRole.CLIENT
+            and body.project_id not in client_user.project_ids
+        ):
+            raise KeyError(body.project_id)
         dress = _dress(body, store, reports)
         data = render(body, format, dress)
         _logger.info(

@@ -10,8 +10,8 @@ decompressed bytes, parses in the thread pool, and deletes the spool.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Iterator
-from typing import IO
+from collections.abc import Callable, Iterator, Sequence
+from typing import IO, Any
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -62,9 +62,12 @@ def register_crawler_routes(
     crawler_logs: CrawlerLogStore,
     guard: ProjectAccessGuard,
     settings: Callable[[], Settings],
+    project_read: Sequence[Any] | None = None,
+    project_write: Sequence[Any] | None = None,
 ) -> None:
     """Install the four routes and the two error mappings they need."""
-    owner_only = [Depends(guard.require_write)]
+    owner_only = project_write or [Depends(guard.require_write)]
+    read_guard = project_read or []
 
     @app.exception_handler(DuplicateImport)
     async def _duplicate(_: Request, exc: DuplicateImport) -> JSONResponse:
@@ -152,7 +155,11 @@ def register_crawler_routes(
                 raise ValueError(msg)
             return await run_in_threadpool(_ingest, project_id, spool, note)
 
-    @app.get("/api/projects/{project_id}/crawler-logs", response_model=CrawlerLogView)
+    @app.get(
+        "/api/projects/{project_id}/crawler-logs",
+        response_model=CrawlerLogView,
+        dependencies=read_guard,
+    )
     async def crawler_logs_view(
         project_id: str, days: int = Query(default=30, ge=1, le=400)
     ) -> CrawlerLogView:

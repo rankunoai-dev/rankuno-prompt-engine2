@@ -6,6 +6,9 @@ field changed through `PUT /api/projects/{id}`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
 from fastapi import FastAPI, Query
 from fastapi.concurrency import run_in_threadpool
 
@@ -15,10 +18,19 @@ from src.modules.control_plane.schemas import SamplingView
 __all__ = ["register_sampling_routes"]
 
 
-def register_sampling_routes(app: FastAPI, *, runner: ProjectRunner) -> None:
+def register_sampling_routes(
+    app: FastAPI,
+    *,
+    runner: ProjectRunner,
+    project_read: Sequence[Any] | None = None,
+) -> None:
     """Install `GET /api/projects/{id}/sampling`."""
 
-    @app.get("/api/projects/{project_id}/sampling", response_model=SamplingView)
+    @app.get(
+        "/api/projects/{project_id}/sampling",
+        response_model=SamplingView,
+        dependencies=list(project_read) if project_read else [],
+    )
     async def sampling(
         project_id: str,
         policy: str | None = Query(default=None, pattern="^(fixed|save|reallocate)$"),

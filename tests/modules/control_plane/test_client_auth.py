@@ -452,3 +452,66 @@ class TestMasterRoleAndDemoProject:
         resp = tc.get("/api/auth/me", headers={"Authorization": f"Bearer {tc.master_token}"})
         assert resp.status_code == 200
         assert resp.json()["role"] == "master"
+
+    # -- project isolation on sub-routes --
+
+    def test_client_blocked_from_unassigned_prompts(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.demo_id}/prompts",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_client_blocked_from_unassigned_insights(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.demo_id}/insights",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_client_can_reach_assigned_prompts(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.other_id}/prompts",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 200
+
+    def test_client_blocked_from_unassigned_results(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.demo_id}/results",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_client_blocked_from_unassigned_runs(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.demo_id}/runs",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_master_reaches_any_sub_route(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.demo_id}/prompts",
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 200
+
+    def test_costs_requires_project_for_client(self, tc_all):
+        tc = tc_all
+        resp = tc.get("/api/costs", headers={"Authorization": f"Bearer {tc.client_token}"})
+        assert resp.status_code == 400
+
+    def test_costs_blocks_unassigned_project_for_client(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/costs?project_id={tc.demo_id}",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 404
