@@ -203,7 +203,10 @@ def create_app(
     # Everyone reads; changing, running or deleting a protected project needs its
     # owner credential (ADR 0019). Applied to every mutating project route below.
     guard = register_project_access(
-        app, store, store_settings, project_read=project_read,
+        app,
+        store,
+        store_settings,
+        project_read=project_read,
     )
     project_write = [Depends(_project_isolation), Depends(guard.require_write)]
 
@@ -718,9 +721,7 @@ def create_app(
         )
 
     if users is not None:
-        register_client_routes(
-            app, users, store=store, demo_project_id=active.demo_project_id
-        )
+        register_client_routes(app, users, store=store, demo_project_id=active.demo_project_id)
 
     register_report_routes(
         app,

@@ -159,9 +159,7 @@ class TestClientRoutes:
         # Access the store via the middleware — but in tests, just POST login.
         # We need to bootstrap: create the first user via direct store access,
         # then use the API for everything else.
-        resp = tc.post(
-            "/api/auth/login", json={"username": "admin", "password": "adminpass"}
-        )
+        resp = tc.post("/api/auth/login", json={"username": "admin", "password": "adminpass"})
         # Won't work yet — no users. Create one through the store first.
         return None
 
@@ -198,9 +196,7 @@ class TestProjectIsolation:
 
         # Create an analyst and a client user
         analyst = users.create_user(
-            ClientUserCreate(
-                username="analyst1", password="secret123", role=ClientRole.ANALYST
-            )
+            ClientUserCreate(username="analyst1", password="secret123", role=ClientRole.ANALYST)
         )
         client_user = users.create_user(
             ClientUserCreate(
@@ -265,25 +261,19 @@ class TestProjectIsolation:
 
     def test_logout_invalidates_token(self, tc_with_users):
         tc = tc_with_users
-        resp = tc.post(
-            "/api/auth/logout", headers={"Authorization": f"Bearer {tc.client_token}"}
-        )
+        resp = tc.post("/api/auth/logout", headers={"Authorization": f"Bearer {tc.client_token}"})
         assert resp.status_code == 204
         resp2 = tc.get("/api/projects", headers={"Authorization": f"Bearer {tc.client_token}"})
         assert resp2.status_code == 401
 
     def test_admin_routes_blocked_for_client(self, tc_with_users):
         tc = tc_with_users
-        resp = tc.get(
-            "/api/admin/users", headers={"Authorization": f"Bearer {tc.client_token}"}
-        )
+        resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.client_token}"})
         assert resp.status_code == 403
 
     def test_admin_routes_open_for_analyst(self, tc_with_users):
         tc = tc_with_users
-        resp = tc.get(
-            "/api/admin/users", headers={"Authorization": f"Bearer {tc.analyst_token}"}
-        )
+        resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.analyst_token}"})
         assert resp.status_code == 200
         assert len(resp.json()) == 2
 
