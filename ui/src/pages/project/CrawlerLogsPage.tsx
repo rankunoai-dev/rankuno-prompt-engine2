@@ -105,6 +105,8 @@ function ByBot({ rows }: { rows: BotSummary[] }) {
                 rowKey="bot"
                 size="small"
                 pagination={false}
+                scroll={{ x: 1000 }}
+                locale={{ emptyText: "No crawler fetched a page in this window." }}
                 columns={[
                     {
                         title: "Crawler",
@@ -325,6 +327,8 @@ function Funnel({ view, project }: { view: CrawlerLogView; project: Project }) {
                 dataSource={rows}
                 rowKey="url_key"
                 size="small"
+                scroll={{ x: 1000 }}
+                locale={{ emptyText: "No page matches this window and these filters." }}
                 pagination={{ pageSize: 20, hideOnSinglePage: true }}
                 rowClassName={(row) => (row.is_asset ? "pe-row-muted" : "")}
                 columns={[
@@ -458,7 +462,7 @@ function NeverCited({ rows, project }: { rows: FetchedNotCited[]; project: Proje
                 <ExportButton title="Fetched, never cited" blocks={() => neverCitedBlocks(rows)} />
             }
         >
-            <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
                 {shown.map((row) => (
                     <Card key={`${row.bot}:${row.url_key}`} size="small" type="inner">
                         <Space direction="vertical" size={4} style={{ width: "100%" }}>
@@ -524,6 +528,7 @@ function Imports({
                     dataSource={rows}
                     rowKey="id"
                     size="small"
+                    scroll={{ x: 1100 }}
                     pagination={{ pageSize: 10, hideOnSinglePage: true }}
                     columns={[
                         {
@@ -617,7 +622,7 @@ export function CrawlerLogsPage() {
             scope={[{ label: "Window", value: `Last ${days} days` }]}
             notes={[data && coverageNote(data)]}
         >
-            <div style={{ display: "grid", gap: 24 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24 }}>
                 <CrawlerImportCard projectId={project.id} onOpenImports={openImports} />
 
                 {isLoading && <Skeleton active paragraph={{ rows: 6 }} />}

@@ -26,7 +26,6 @@ import {
     RankedBars,
     RateBars,
     STATUS,
-    Treemap,
     Venn,
     engineColor,
     engineName,
@@ -104,7 +103,7 @@ export function VisibilityCharts({ view }: { view: VisibilityOverview }) {
                     <PairStates view={view} />
                 </Col>
                 <Col span={24}>
-                    <TopicMap view={view} />
+                    <TopicRates view={view} />
                 </Col>
                 <Col xs={24} xl={12}>
                     <SourceBars view={view} />
@@ -357,27 +356,23 @@ function PairStates({ view }: { view: VisibilityOverview }) {
     );
 }
 
-function TopicMap({ view }: { view: VisibilityOverview }) {
-    const topics = useMemo(() => topicsOnce(view), [view]);
-    const top = Math.max(...topics.map((t) => t.visibility.rate ?? 0), 0);
+function TopicRates({ view }: { view: VisibilityOverview }) {
+    const topics = useMemo(
+        () =>
+            [...topicsOnce(view)].sort(
+                (a, b) =>
+                    (b.visibility.rate ?? -1) - (a.visibility.rate ?? -1) || b.prompts - a.prompts,
+            ),
+        [view],
+    );
     const open = view.counters?.open_field_topics ?? 0;
-    const title = (t: VisibilityTopic) =>
-        [
-            `${t.topic}: named in ${pct(t.visibility.rate)} of answers (${num(t.visibility.hits)} of ${num(t.visibility.total)})`,
-            t.visibility.low != null && `likely ${pctRange(t.visibility.low, t.visibility.high)}`,
-            `${num(t.prompts)} prompt${t.prompts === 1 ? "" : "s"}`,
-            t.opportunity_pairs > 0 &&
-                `${num(t.opportunity_pairs)} pairs held by a rival without you`,
-        ]
-            .filter(Boolean)
-            .join(" · ");
     return (
         <ChartCard<VisibilityTopic>
-            title="Topics by size and visibility"
-            basis="Tile area is the number of prompts in the topic; its shade is the share of answers that name the brand, on the scale below."
+            title="Visibility by topic"
+            basis="Share of each topic's answers that name the brand, highest first. The whisker is the 95% range."
             exportAs={{ shape: "bars", series: ["v"] }}
             exportText={{ basis: "Share of the topic's answers that name the brand." }}
-            label="Topics as tiles sized by their prompt count and shaded by the share of answers that name the brand."
+            label="Share of answers that name the brand, per topic, highest first, each with its 95% range."
             empty="No topic has the brand or a rival in its answers in this period."
             note={
                 open > 0
@@ -412,16 +407,32 @@ function TopicMap({ view }: { view: VisibilityOverview }) {
                 ],
             }}
         >
-            <Treemap
-                height={topics.length > 8 ? 260 : 200}
-                scale={["0% named", `${pct(top)} named`]}
-                items={topics.map((t) => ({
+            <RateBars
+                rows={topics.map((t) => ({
                     key: t.topic,
-                    label: t.topic,
-                    value: Math.max(1, t.prompts),
-                    t: t.visibility.total > 0 && top > 0 ? (t.visibility.rate ?? 0) / top : null,
-                    text: `${pct(t.visibility.rate)} named · ${num(t.prompts)} prompts`,
-                    title: title(t),
+                    label: (
+                        <span className="pe-viz-text" title={t.topic}>
+                            {t.topic}
+                        </span>
+                    ),
+                    labelText: t.topic,
+                    color: ROLE.client,
+                    aside: `${num(t.prompts)} prompt${t.prompts === 1 ? "" : "s"}`,
+                    bars: [
+                        {
+                            name: "Named",
+                            value: t.visibility.total > 0 ? (t.visibility.rate ?? null) : null,
+                            low: t.visibility.low,
+                            high: t.visibility.high,
+                            basis: [
+                                `${num(t.visibility.hits)} of ${num(t.visibility.total)} answers`,
+                                t.opportunity_pairs > 0 &&
+                                    `${num(t.opportunity_pairs)} pairs held by a rival without you`,
+                            ]
+                                .filter(Boolean)
+                                .join(" · "),
+                        },
+                    ],
                 }))}
             />
         </ChartCard>

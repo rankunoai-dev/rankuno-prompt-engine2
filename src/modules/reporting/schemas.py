@@ -308,7 +308,7 @@ class WindowFact(StrictModel):
     """What the report covers."""
 
     consolidation_id: str | None = None
-    computed_from: str = Field(description="consolidation | latest_crawl | none")
+    computed_from: str = Field(description="consolidation | latest_crawl | stored_run | none")
     first_run_at: datetime | None = None
     last_run_at: datetime | None = None
     crawls: int = Field(ge=0)

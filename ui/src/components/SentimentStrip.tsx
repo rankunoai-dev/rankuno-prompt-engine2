@@ -11,6 +11,7 @@ import { ENGINE_LABEL } from "@/app/theme";
 import { sentimentBlocks } from "@/lib/exports/overview";
 import { EngineDot } from "./EngineTag";
 import { ExportButton } from "./export";
+import { orderEngines } from "./viz";
 
 export const POLARITY_COLOR: Record<string, string> = {
     positive: "success",
@@ -32,7 +33,10 @@ export function SentimentStrip({ insights }: { insights: Insights }) {
             />
         );
     }
-    const client = insights.sentiment.filter((p) => p.entity === "client");
+    const mine = insights.sentiment.filter((p) => p.entity === "client");
+    const client = orderEngines(mine.map((p) => p.engine)).map((e) =>
+        mine.find((p) => p.engine === e)!,
+    );
     return (
         <section aria-label="How engines describe you" data-testid="sentiment-strip">
             <Space

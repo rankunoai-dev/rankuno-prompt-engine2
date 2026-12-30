@@ -318,6 +318,50 @@ class PositionStore:
         if not crawls:
             return [], []
         run_ids = sorted({rid for c in crawls for rid in c.run_ids})
+        return self._aggregate(project, prompts, run_ids), crawls
+
+    def compute_stored_run(
+        self, project: Project, prompts: list[TrackedPrompt]
+    ) -> tuple[list[ConsolidatedPosition], str | None]:
+        """Positions from the one stored run that covers most of the project, newest on a tie.
+
+        For a project with no full crawl of its own: one created over an earlier
+        one-off run, or one only ever run in part. The answers exist under the same
+        prompt ids, so they are read, but the run is not a crawl of this project and
+        never counts towards its consolidation window.
+
+        Two projects can track the same prompt ids, so a run recorded as another
+        project's crawl is left out. Only pairs with an answer count as covered: a
+        run whose calls failed does not win over one that was answered.
+        """
+        wanted = [
+            [prompt.prompt_id, engine.value]
+            for prompt in prompts
+            for engine in effective_engines(project, prompt)
+        ]
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT s.run_id FROM json_each(?) w JOIN snapshots s "
+                "ON s.prompt_id = json_extract(w.value, '$[0]') "
+                "AND s.engine = json_extract(w.value, '$[1]') "
+                "WHERE s.samples > s.failed_samples AND (s.run_id NOT IN "
+                "(SELECT r.value FROM project_runs p, json_each(p.run_ids) r "
+                "WHERE p.project_id <> ?) OR s.run_id IN "
+                "(SELECT r.value FROM project_runs p, json_each(p.run_ids) r "
+                "WHERE p.project_id = ?)) "
+                "GROUP BY s.run_id ORDER BY COUNT(DISTINCT w.key) DESC, MAX(s.captured_at) DESC "
+                "LIMIT 1",
+                (json.dumps(wanted), project.id, project.id),
+            ).fetchone()
+        if row is None:
+            return [], None
+        run_id = str(row[0])
+        return self._aggregate(project, prompts, [run_id]), run_id
+
+    def _aggregate(
+        self, project: Project, prompts: list[TrackedPrompt], run_ids: list[str]
+    ) -> list[ConsolidatedPosition]:
+        """One position per prompt and platform that has data in `run_ids`."""
         positions: list[ConsolidatedPosition] = []
         for prompt in prompts:
             for engine in effective_engines(project, prompt):
@@ -330,7 +374,7 @@ class PositionStore:
                 )
                 if position is not None:
                     positions.append(position)
-        return positions, crawls
+        return positions
 
     def consolidate(
         self,

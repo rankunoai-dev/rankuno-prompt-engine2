@@ -95,7 +95,7 @@ export function ProjectUnlockDialog() {
             confirmLoading={busy}
             onOk={() => form.submit()}
             onCancel={() => close(false)}
-            destroyOnClose
+            destroyOnHidden
             width={420}
         >
             <Typography.Paragraph type="secondary">
@@ -170,7 +170,7 @@ function CredentialsDialog({
             confirmLoading={save.isPending}
             onOk={() => form.submit()}
             onCancel={onClose}
-            destroyOnClose
+            destroyOnHidden
             width={440}
         >
             <Typography.Paragraph type="secondary">

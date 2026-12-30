@@ -7,6 +7,7 @@ import {
     LineChartOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation } from "react-router-dom";
+import { BRAND } from "@/app/theme";
 import { useActiveJobs, useProjects } from "@/api/queries";
 import { useUiStore } from "@/store/ui";
 
@@ -47,7 +48,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
                         width: 24,
                         height: 24,
                         borderRadius: 6,
-                        background: "var(--ant-color-primary)",
+                        background: BRAND.accent,
                         color: "#fff",
                         display: "grid",
                         placeItems: "center",

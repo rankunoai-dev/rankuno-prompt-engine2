@@ -3,10 +3,22 @@ import { theme as antTheme, type ThemeConfig } from "antd";
 
 export const BRAND = {
     accent: "#1f5eff",
-    success: "#1a8f4d",
-    warning: "#b7791f",
+    success: "#157a41",
+    warning: "#91600f",
     danger: "#c0392b",
     star: "#e0a400",
+} as const;
+
+/**
+ * The same four roles for the dark surface. Ant Design darkens a seed again in
+ * dark mode, so the light seeds came out near-black on near-black: links sat at
+ * about 2.6:1 against a card, status tags lower.
+ */
+const DARK_SEED = {
+    accent: "#7da5ff",
+    success: "#45d08a",
+    warning: "#f0b354",
+    danger: "#ff8278",
 } as const;
 
 /**
@@ -44,16 +56,18 @@ export const ENGINE_SHORT: Record<string, string> = {
 };
 
 export function buildTheme(dark: boolean, reducedMotion = false): ThemeConfig {
+    const seed = dark ? DARK_SEED : BRAND;
     return {
         cssVar: true,
         hashed: false,
         algorithm: dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
         token: {
-            colorPrimary: BRAND.accent,
-            colorSuccess: BRAND.success,
-            colorWarning: BRAND.warning,
-            colorError: BRAND.danger,
-            colorInfo: BRAND.accent,
+            colorPrimary: seed.accent,
+            colorSuccess: seed.success,
+            colorWarning: seed.warning,
+            colorError: seed.danger,
+            colorInfo: seed.accent,
+            colorLink: seed.accent,
             motion: !reducedMotion,
             borderRadius: 8,
             fontFamily:
@@ -62,6 +76,19 @@ export function buildTheme(dark: boolean, reducedMotion = false): ThemeConfig {
             colorBgLayout: dark ? "#0f1218" : "#f6f7f9",
             colorBgContainer: dark ? "#171b23" : "#ffffff",
             colorBorderSecondary: dark ? "#2a3140" : "#e3e6eb",
+            // Secondary words must still be read: 4.5:1 or better on a card.
+            colorTextTertiary: dark ? "rgba(255, 255, 255, 0.58)" : "rgba(0, 0, 0, 0.58)",
+            // The generated light green is a murky grey-green; these are the tints meant.
+            ...(dark
+                ? { colorPrimaryBg: "#1b2a4d" }
+                : {
+                      colorSuccessBg: "#e9f7ef",
+                      colorSuccessBgHover: "#d5efe0",
+                      colorSuccessBorder: "#9ad5b4",
+                      colorWarningBg: "#fff7e6",
+                      colorWarningBgHover: "#ffeecb",
+                      colorWarningBorder: "#e8cf9a",
+                  }),
         },
         components: {
             Layout: {
@@ -69,8 +96,20 @@ export function buildTheme(dark: boolean, reducedMotion = false): ThemeConfig {
                 headerBg: dark ? "#171b23" : "#ffffff",
                 headerHeight: 52,
                 headerPadding: "0 16px",
+                triggerBg: dark ? "#12151c" : "#ffffff",
+                triggerColor: dark ? "rgba(255, 255, 255, 0.65)" : "rgba(0, 0, 0, 0.65)",
             },
-            Menu: { itemBorderRadius: 8 },
+            Menu: {
+                itemBorderRadius: 8,
+                itemBg: "transparent",
+                ...(dark ? { itemSelectedColor: "#a9c4ff" } : {}),
+            },
+            // White words sit on these, so they keep the deeper brand fills.
+            Button: {
+                colorPrimary: BRAND.accent,
+                colorPrimaryHover: "#4a7dff",
+                colorPrimaryActive: "#1749cc",
+            },
             Card: { paddingLG: 16 },
             Table: { cellPaddingBlock: 10 },
         },

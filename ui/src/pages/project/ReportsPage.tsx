@@ -348,7 +348,14 @@ function AlertsCard({ project }: { project: Project }) {
 
                 <div>
                     <Typography.Text strong>What to send</Typography.Text>
-                    <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "minmax(0, 1fr)",
+                            gap: 6,
+                            marginTop: 8,
+                        }}
+                    >
                         {RULES.map((rule) => (
                             <Tooltip key={rule.value} title={rule.help} placement="left">
                                 <Checkbox
@@ -400,6 +407,7 @@ function AlertHistory({ project }: { project: Project }) {
         >
             <Table<AlertRecord>
                 dataSource={data}
+                scroll={{ x: 760 }}
                 rowKey="id"
                 size="small"
                 pagination={{ pageSize: 8, hideOnSinglePage: true }}
@@ -590,7 +598,7 @@ export function ReportsPage() {
     ];
 
     return (
-        <div style={{ display: "grid", gap: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24 }}>
             <Card
                 title="Executive reports"
                 extra={
@@ -670,6 +678,7 @@ export function ReportsPage() {
                     </div>
                     <Table<ReportRecord>
                         dataSource={reports}
+                        scroll={{ x: 1000 }}
                         rowKey="id"
                         columns={columns}
                         pagination={{ pageSize: 10, hideOnSinglePage: true }}

@@ -9,6 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import type { AtlasPrompt, Engine, Project, PromptResult } from "@/api/endpoints";
 import { useAtlas, useProjects, usePositions } from "@/api/queries";
 import { fmtDate, fmtDateTime } from "@/app/format";
+import { ENGINE_LABEL } from "@/app/theme";
 import { EngineDot } from "@/components/EngineTag";
 import { ExportPage } from "@/components/export";
 import { atlasScope } from "@/lib/exports/atlas";
@@ -225,7 +226,7 @@ export function AtlasPage() {
                                             });
                                     }}
                                 >
-                                    <EngineDot engine={e} /> {e.replace(/_/g, " ").toLowerCase()}
+                                    <EngineDot engine={e} /> {ENGINE_LABEL[e] ?? e}
                                 </Button>
                             );
                         })}

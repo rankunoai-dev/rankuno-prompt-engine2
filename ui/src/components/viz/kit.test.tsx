@@ -13,6 +13,33 @@ import {
     overlapRows,
 } from "@/components/viz";
 import { flowLayout, squarify } from "./layout";
+import { inkOn } from "./palette";
+import { labelIndexes } from "./time";
+
+describe("labelIndexes", () => {
+    it("prints every label when they fit", () => {
+        expect(labelIndexes(0, 500)).toEqual([]);
+        expect(labelIndexes(4, 500)).toEqual([0, 1, 2, 3]);
+    });
+
+    it("always prints the last label and drops the one before it when they would touch", () => {
+        // 12 points over 300px: 9 and 11 are 55px apart, closer than one label
+        expect(labelIndexes(12, 300)).toEqual([0, 3, 6, 11]);
+        // with room between them both stay
+        expect(labelIndexes(12, 330)).toEqual([0, 3, 6, 9, 11]);
+    });
+});
+
+describe("inkOn", () => {
+    it("picks the ink with the higher contrast", () => {
+        expect(inkOn("#ffffff")).toBe("#0b0b0b");
+        expect(inkOn("#0b0b0b")).toBe("#ffffff");
+        expect(inkOn("#1f5eff")).toBe("#ffffff");
+        // a mid-tone orange: black reads better, though the fill is not light
+        expect(inkOn("#eb6834")).toBe("#0b0b0b");
+        expect(inkOn("rgb(235, 104, 52)")).toBe("#0b0b0b");
+    });
+});
 
 describe("DivergingBars", () => {
     const colors = { negative: "#a00", neutral: "#888", positive: "#0a0" };

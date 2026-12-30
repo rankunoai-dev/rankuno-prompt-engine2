@@ -41,7 +41,7 @@ function Frame({ chart, table, label }: { chart: ReactNode; table: ReactNode; la
                 <Button
                     size="small"
                     type="link"
-                    style={{ paddingInline: 0 }}
+                    style={{ display: "block", marginInlineStart: "auto", paddingInline: 0 }}
                     onClick={() => setShowTable((v) => !v)}
                 >
                     {showTable ? "Chart view" : "Table view"}
@@ -87,7 +87,10 @@ export function TrendLine({ points, label }: { points: TrendPoint[]; label: stri
                         color: { domain: Object.keys(colorMap), range: Object.values(colorMap) },
                         y: { domainMin: 0, domainMax: 100 },
                     }}
-                    axis={{ y: { labelFormatter: (v: number) => `${v}%` } }}
+                    axis={{
+                        x: { labelAutoRotate: false, labelAutoHide: true },
+                        y: { labelFormatter: (v: number) => `${v}%` },
+                    }}
                     style={{ lineWidth: 2 }}
                     point={{ sizeField: 3 }}
                     tooltip={{ items: [{ channel: "y", valueFormatter: (v: number) => `${v}%` }] }}

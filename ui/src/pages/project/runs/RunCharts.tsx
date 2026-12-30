@@ -42,6 +42,12 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
                         title="Platform calls per run"
                         basis={`${scope}, oldest first: ${num(calls)} calls, ${num(failed)} failed (${pct(calls ? failed / calls : null)}).`}
                         label="Platform calls per pipeline run, split into answered and failed."
+                        exportAs={{
+                            shape: "stacked",
+                            series: ["a", "f"],
+                            colours: { a: CALLS[0]!.color, f: CALLS[1]!.color },
+                            limit: SHOWN,
+                        }}
                         table={{
                             rowKey: (p) => p.runId,
                             rows: points,
@@ -50,6 +56,8 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
                                     title: "Started",
                                     key: "s",
                                     render: (p) => fmtDateTime(p.startedAt),
+                                    value: (p) => p.startedAt,
+                                    kind: "datetime",
                                 },
                                 {
                                     title: "Answered",
@@ -85,6 +93,12 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
                         basis={`${scope}: ${money(last.running)} reserved in all. The estimate is what the ledger set aside; the Costs screen has what was paid.`}
                         label="The running total of estimated spend across pipeline runs."
                         empty="A running total needs at least two runs."
+                        exportAs={{
+                            shape: "line",
+                            series: ["r"],
+                            colours: { r: ROLE.client },
+                            limit: SHOWN,
+                        }}
                         table={{
                             rowKey: (p) => p.runId,
                             rows: points.length > 1 ? points : [],
@@ -93,6 +107,8 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
                                     title: "Started",
                                     key: "s",
                                     render: (p) => fmtDateTime(p.startedAt),
+                                    value: (p) => p.startedAt,
+                                    kind: "datetime",
                                 },
                                 {
                                     title: "This run",

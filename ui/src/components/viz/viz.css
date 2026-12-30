@@ -54,12 +54,22 @@
 }
 
 /* Cards that share a row share its height. */
-.pe-viz-card {
+.pe-viz-card.ant-card {
+    display: flex;
+    flex-direction: column;
     height: 100%;
 }
 
-.pe-viz-card .ant-card-head {
-    min-height: 0;
+.pe-viz-card > .ant-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.pe-viz-card > .ant-card-body > .pe-viz {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
 }
 
 .pe-viz-basis {
@@ -77,7 +87,8 @@
 .pe-viz-foot {
     display: flex;
     justify-content: flex-end;
-    margin-top: 6px;
+    margin-top: auto;
+    padding-top: 6px;
 }
 
 .pe-viz-empty {
@@ -271,6 +282,14 @@
     white-space: nowrap;
     overflow: visible;
     animation: pe-viz-fade 0.45s ease-out both;
+}
+
+/* On its own chip, so the share reads on any fill in either mode. */
+.pe-viz-seg-text {
+    padding-inline: 4px;
+    border-radius: 3px;
+    background: var(--viz-surface);
+    color: var(--viz-ink);
 }
 
 .pe-viz-seg:first-child {
