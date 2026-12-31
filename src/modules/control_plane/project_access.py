@@ -91,6 +91,8 @@ class AttemptLimiter:
 
     def retry_after(self, project_id: str) -> int | None:
         """Seconds to wait when the project is throttled, else `None`."""
+        if len(self._failures) > 1000:
+            self._evict_stale()
         now = self._clock()
         failures = self._failures.get(project_id)
         if not failures:
@@ -108,6 +110,13 @@ class AttemptLimiter:
     def reset(self, project_id: str) -> None:
         """Forget the failures of a project after a correct credential."""
         self._failures.pop(project_id, None)
+
+    def _evict_stale(self) -> None:
+        """Remove keys whose failures have all expired."""
+        now = self._clock()
+        stale = [k for k, dq in self._failures.items() if not dq or now - dq[-1] >= self._window]
+        for k in stale:
+            del self._failures[k]
 
 
 class ProjectAccessGuard:

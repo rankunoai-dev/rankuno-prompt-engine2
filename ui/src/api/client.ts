@@ -151,13 +151,18 @@ export async function postForFile(
     body: unknown,
     query?: RequestOptions["query"],
 ): Promise<{ blob: Blob; name: string | null }> {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const authToken = useAuthStore.getState().token;
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
     const res = await fetch(withQuery(path, query), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(body),
     });
     if (!res.ok) {
-        // A refusal is JSON like any other route's; a proxy's error page is not.
+        if (res.status === 401 && authToken) {
+            useAuthStore.getState().logout();
+        }
         const data = (await res.json().catch(() => null)) as { detail?: unknown } | null;
         throw new ApiError(res.status, data?.detail ?? null, res.statusText);
     }

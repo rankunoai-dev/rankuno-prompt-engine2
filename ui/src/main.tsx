@@ -6,7 +6,6 @@ import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "./app/ThemeProvider";
 import { App } from "./App";
 import { setIdentityChangeCallback } from "./store/auth";
-import { resetAnonymization } from "./lib/anonymize";
 import "./app/global.css";
 
 export const queryClient = new QueryClient({
@@ -17,7 +16,6 @@ export const queryClient = new QueryClient({
 
 setIdentityChangeCallback(() => {
     queryClient.clear();
-    resetAnonymization();
 });
 
 async function boot(): Promise<void> {

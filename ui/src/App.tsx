@@ -4,7 +4,14 @@ import { Skeleton } from "antd";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { AuthGate } from "./app/AuthGate";
+import { useAuthStore } from "./store/auth";
 import { NotFoundPage } from "./pages/NotFoundPage";
+
+function TeamOnly({ children }: { children: React.ReactNode }) {
+    const role = useAuthStore((s) => s.user?.role);
+    if (role === "client") return <Navigate to="/projects" replace />;
+    return <>{children}</>;
+}
 
 const ProjectsPage = lazy(() =>
     import("./pages/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
@@ -142,25 +149,31 @@ export function App() {
                     <Route
                         path="/atlas"
                         element={
-                            <Suspense fallback={fallback}>
-                                <AtlasPage />
-                            </Suspense>
+                            <TeamOnly>
+                                <Suspense fallback={fallback}>
+                                    <AtlasPage />
+                                </Suspense>
+                            </TeamOnly>
                         }
                     />
                     <Route
                         path="/trends"
                         element={
-                            <Suspense fallback={fallback}>
-                                <TrendsPage />
-                            </Suspense>
+                            <TeamOnly>
+                                <Suspense fallback={fallback}>
+                                    <TrendsPage />
+                                </Suspense>
+                            </TeamOnly>
                         }
                     />
                     <Route
                         path="/costs"
                         element={
-                            <Suspense fallback={fallback}>
-                                <CostsPage />
-                            </Suspense>
+                            <TeamOnly>
+                                <Suspense fallback={fallback}>
+                                    <CostsPage />
+                                </Suspense>
+                            </TeamOnly>
                         }
                     />
                     <Route path="*" element={<NotFoundPage />} />

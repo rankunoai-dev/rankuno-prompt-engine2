@@ -50,6 +50,7 @@ def register_client_routes(
 ) -> None:
     """Mount the auth and user-management routes on the app."""
     _login_limiter = AttemptLimiter(max_failures=5, window_seconds=300.0)
+    _ip_limiter = AttemptLimiter(max_failures=20, window_seconds=300.0)
 
     # -- Helpers -----------------------------------------------------------
 
@@ -78,6 +79,13 @@ def register_client_routes(
     @app.post("/api/auth/login", response_model=LoginResponse)
     def login(body: LoginRequest, request: Request) -> LoginResponse | JSONResponse:
         client_ip = request.client.host if request.client else "unknown"
+        ip_wait = _ip_limiter.retry_after(client_ip)
+        if ip_wait is not None:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts. Try again later."},
+                headers={"Retry-After": str(ip_wait)},
+            )
         key = f"{body.username}:{client_ip}"
         wait = _login_limiter.retry_after(key)
         if wait is not None:
@@ -89,11 +97,13 @@ def register_client_routes(
         result = users.login(body.username, body.password.get_secret_value())
         if result is None:
             _login_limiter.record_failure(key)
+            _ip_limiter.record_failure(client_ip)
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid username or password."},
             )
         _login_limiter.reset(key)
+        _ip_limiter.reset(client_ip)
         return result
 
     @app.get("/api/auth/me", response_model=ClientUserPublic)

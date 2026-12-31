@@ -154,6 +154,19 @@ def create_app(
     if active.client_auth_enabled:
         users = UserStore(active.tracker_db_path)
         users.cleanup_expired()
+        bootstrap_pw = active.client_bootstrap_password
+        if bootstrap_pw and not users.has_users():
+            from src.modules.control_plane.client_auth import ClientUserCreate
+
+            users.create_user(
+                ClientUserCreate(
+                    username="admin",
+                    password=bootstrap_pw,
+                    display_name="Bootstrap admin",
+                    role=ClientRole.MASTER,
+                )
+            )
+            _logger.info("bootstrap_master_created")
         basic_user = str(active.control_plane_user) if active.basic_auth_configured else None
         basic_pw = (
             active.control_plane_password.get_secret_value()

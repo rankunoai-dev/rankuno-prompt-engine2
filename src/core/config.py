@@ -79,10 +79,16 @@ class Settings(BaseSettings):
         description="When true, the app accepts Bearer-token login (c-deliverable client "
         "accounts) alongside Basic auth. When false the app behaves as before.",
     )
+    client_bootstrap_password: str | None = Field(
+        default=None,
+        description="When CLIENT_AUTH_ENABLED and no users exist yet, the app seeds a "
+        "master account (username: admin) with this password. Leave unset once "
+        "the first master exists.",
+    )
     demo_project_id: str | None = Field(
         default=None,
-        description="Project shown to client users in beta-v mode. Entity names are "
-        "anonymized so they cannot identify other clients.",
+        description="Project ID used for the demo endpoint. Only accessible by team "
+        "roles (analyst/master), not client accounts.",
     )
 
     # -- Guardrails --------------------------------------------------------

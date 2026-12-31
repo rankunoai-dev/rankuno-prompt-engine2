@@ -19,6 +19,7 @@ app behaves exactly as before.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -184,6 +185,10 @@ def _new_id() -> str:
     return secrets.token_hex(8)
 
 
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 # ---------------------------------------------------------------------------
 # Store
 # ---------------------------------------------------------------------------
@@ -330,6 +335,7 @@ class UserStore:
 
     def login(self, username: str, password: str) -> LoginResponse | None:
         """Verify credentials and create a session. Returns None on failure."""
+        self.cleanup_expired()
         user = self.get_user_by_username(username)
         if user is None:
             # Constant-time: do a dummy hash so timing doesn't reveal valid usernames.
@@ -353,7 +359,7 @@ class UserStore:
             conn.execute(
                 "INSERT INTO client_sessions (token, user_id, created_at, expires_at) "
                 "VALUES (?, ?, ?, ?)",
-                (token, user.id, now.isoformat(), expires_at.isoformat()),
+                (_hash_token(token), user.id, now.isoformat(), expires_at.isoformat()),
             )
         _logger.info(
             "client_login_ok",
@@ -369,14 +375,14 @@ class UserStore:
                 "SELECT u.* FROM client_sessions s "
                 "JOIN client_users u ON u.id = s.user_id "
                 "WHERE s.token = ? AND s.expires_at > ?",
-                (token, now.isoformat()),
+                (_hash_token(token), now.isoformat()),
             ).fetchone()
         return self._user_from_row(row) if row else None
 
     def logout(self, token: str) -> None:
         """Invalidate one session."""
         with self._connect() as conn:
-            conn.execute("DELETE FROM client_sessions WHERE token = ?", (token,))
+            conn.execute("DELETE FROM client_sessions WHERE token = ?", (_hash_token(token),))
 
     def logout_all(self, user_id: str) -> int:
         """Invalidate all sessions of a user. Returns the count."""

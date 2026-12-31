@@ -7,8 +7,8 @@
  * non-401 error (e.g. the route doesn't exist because client auth is off),
  * the guard passes through — the app falls back to Basic auth as before.
  *
- * A network error shows a retryable error state rather than silently
- * disabling auth (which would leak cached data).
+ * A network error shows a retryable error state when a session exists,
+ * rather than silently disabling auth (which would leak cached data).
  */
 import { useEffect, useState } from "react";
 import { Button, Result, Skeleton } from "antd";
@@ -24,6 +24,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const logout = useAuthStore((s) => s.logout);
     const [probing, setProbing] = useState(!checked);
     const [error, setError] = useState<string | null>(null);
+    const [retryCount, setRetryCount] = useState(0);
 
     useEffect(() => {
         if (checked) return;
@@ -51,8 +52,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                         }
                         return;
                     }
-                    logout();
+                    if (res.status === 401) {
+                        logout();
+                    } else if (!cancelled) {
+                        setError("Server error. Try again in a moment.");
+                        setProbing(false);
+                        return;
+                    }
                 }
+                // No token — check if client auth is active.
                 const probe = await fetch("/api/auth/me");
                 if (probe.status === 401) {
                     if (!cancelled) {
@@ -69,12 +77,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             } catch {
                 if (!cancelled) {
                     if (token) {
-                        // Had a session but can't verify — block to avoid leaking cached data.
                         setError(
                             "Could not reach the server. Check your connection and try again.",
                         );
                     } else {
-                        // No session — safe to fall through (nothing cached to leak).
                         setChecked(false);
                     }
                     setProbing(false);
@@ -84,7 +90,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, [checked, token, logout, setChecked, setDemoProjectId]);
+    }, [checked, token, logout, setChecked, setDemoProjectId, retryCount]);
 
     if (probing) return <Skeleton active paragraph={{ rows: 4 }} style={{ padding: 40 }} />;
 
@@ -101,6 +107,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                             setError(null);
                             setProbing(true);
                             useAuthStore.setState({ checked: false });
+                            setRetryCount((c) => c + 1);
                         }}
                     >
                         Retry
