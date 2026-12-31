@@ -67,9 +67,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                     setProbing(false);
                 }
             } catch {
-                // Network error — do NOT set authEnabled=false (would leak data).
                 if (!cancelled) {
-                    setError("Could not reach the server. Check your connection and try again.");
+                    if (token) {
+                        // Had a session but can't verify — block to avoid leaking cached data.
+                        setError("Could not reach the server. Check your connection and try again.");
+                    } else {
+                        // No session — safe to fall through (nothing cached to leak).
+                        setChecked(false);
+                    }
                     setProbing(false);
                 }
             }
