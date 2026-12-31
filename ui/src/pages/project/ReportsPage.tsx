@@ -450,6 +450,7 @@ export function ReportsPage() {
     const remove = useDeleteReport(project.id);
     const [open, setOpen] = useState(false);
     const [workbookOpen, setWorkbookOpen] = useState(false);
+    const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
 
     if (error) return <Alert type="error" showIcon message={error.message} />;
 
@@ -565,29 +566,36 @@ export function ReportsPage() {
             width: 240,
             render: (_: unknown, row: ReportRecord) => (
                 <Space wrap size={4}>
-                    {downloadable(row).map((format) => (
-                        <Button
-                            key={format}
-                            size="small"
-                            icon={
-                                format === "xlsx" || format === "pdf" ? (
-                                    <DownloadOutlined />
-                                ) : undefined
-                            }
-                            disabled={row.state !== "done" || !!row.purged_at}
-                            onClick={async () => {
-                                try {
-                                    await downloadFile(
-                                        endpoints.reportDownloadUrl(project.id, row.id, format),
-                                    );
-                                } catch {
-                                    message.error("Download failed.");
+                    {downloadable(row).map((format) => {
+                        const key = `${row.id}:${format}`;
+                        return (
+                            <Button
+                                key={format}
+                                size="small"
+                                icon={
+                                    format === "xlsx" || format === "pdf" ? (
+                                        <DownloadOutlined />
+                                    ) : undefined
                                 }
-                            }}
-                        >
-                            {FORMAT_LABEL[format]}
-                        </Button>
-                    ))}
+                                disabled={row.state !== "done" || !!row.purged_at}
+                                loading={downloadingKey === key}
+                                onClick={async () => {
+                                    setDownloadingKey(key);
+                                    try {
+                                        await downloadFile(
+                                            endpoints.reportDownloadUrl(project.id, row.id, format),
+                                        );
+                                    } catch {
+                                        message.error("Download failed.");
+                                    } finally {
+                                        setDownloadingKey(null);
+                                    }
+                                }}
+                            >
+                                {FORMAT_LABEL[format]}
+                            </Button>
+                        );
+                    })}
                     <Popconfirm
                         title="Delete this report?"
                         okText="Delete"

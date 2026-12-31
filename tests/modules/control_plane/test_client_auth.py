@@ -631,3 +631,90 @@ class TestMasterRoleAndDemoProject:
             headers={"Authorization": f"Bearer {tc.analyst_token}"},
         )
         assert resp.status_code == 403
+
+    # -- last-master protection --
+
+    def test_cannot_demote_last_master(self, tc_all):
+        tc = tc_all
+        resp = tc.put(
+            f"/api/admin/users/{tc.master_user_id}",
+            json={"role": "analyst"},
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 400
+        assert "last master" in resp.json()["detail"].lower()
+
+    def test_cannot_delete_last_master(self, tc_all):
+        tc = tc_all
+        resp = tc.delete(
+            f"/api/admin/users/{tc.master_user_id}",
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 400
+        assert "last master" in resp.json()["detail"].lower()
+
+    # -- client runs route strips cost/path --
+
+    def test_client_runs_hide_cost_and_path(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.other_id}/runs",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 200
+        for row in resp.json():
+            assert row.get("estimated_cost_usd") is None
+            assert row.get("report_path") is None
+
+    # -- login throttle normalises username case --
+
+    def test_throttle_normalises_username_case(self, tc_all):
+        tc = tc_all
+        # Exhaust the per-user budget using mixed case
+        for variant in ["Boss", "BOSS", "bOss", "boSS", "boss"]:
+            tc.post("/api/auth/login", json={"username": variant, "password": "wrongpass12xx"})
+        resp = tc.post(
+            "/api/auth/login",
+            json={"username": "boss", "password": "wrongpass12xx"},
+        )
+        assert resp.status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# Bootstrap master seeding
+# ---------------------------------------------------------------------------
+
+
+class TestBootstrapMaster:
+    def test_bootstrap_creates_admin_user(self, store, db, settings):
+        settings = settings.model_copy(
+            update={
+                "client_auth_enabled": True,
+                "control_plane_user": None,
+                "client_bootstrap_password": SecretStr("bootstrap12pass"),
+            }
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)):
+            users = UserStore(settings.tracker_db_path)
+            assert users.has_users() is True
+            admin = users.get_user_by_username("admin")
+            assert admin is not None
+            assert admin.role == ClientRole.MASTER
+
+    def test_bootstrap_short_password_does_not_seed(self, store, db, settings):
+        settings = settings.model_copy(
+            update={
+                "client_auth_enabled": True,
+                "control_plane_user": None,
+                "client_bootstrap_password": SecretStr("short"),
+            }
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)):
+            users = UserStore(settings.tracker_db_path)
+            assert users.has_users() is False

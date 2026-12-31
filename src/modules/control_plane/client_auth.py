@@ -261,24 +261,27 @@ class UserStore:
         now = _now()
         cred = hash_password(body.username, body.password.get_secret_value())
         user_id = _new_id()
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO client_users "
-                "(id, username, display_name, role, project_ids, scheme, salt, digest, "
-                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    user_id,
-                    body.username,
-                    body.display_name,
-                    body.role,
-                    json.dumps(body.project_ids),
-                    cred.scheme,
-                    cred.salt,
-                    cred.digest,
-                    now.isoformat(),
-                    now.isoformat(),
-                ),
-            )
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    "INSERT INTO client_users "
+                    "(id, username, display_name, role, project_ids, scheme, salt, digest, "
+                    "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        user_id,
+                        body.username,
+                        body.display_name,
+                        body.role,
+                        json.dumps(body.project_ids),
+                        cred.scheme,
+                        cred.salt,
+                        cred.digest,
+                        now.isoformat(),
+                        now.isoformat(),
+                    ),
+                )
+        except sqlite3.IntegrityError:
+            raise ValueError(f"Username {body.username!r} is already taken.") from None
         return self.get_user(user_id)
 
     def update_user(self, user_id: str, body: ClientUserUpdate) -> ClientUser:

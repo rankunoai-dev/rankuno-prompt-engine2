@@ -1,12 +1,23 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { renderApp } from "@/test/render";
 import { App } from "@/App";
 import { PROJECT_ID, mockState } from "@/mocks/handlers";
 
+vi.mock("@/api/client", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/api/client")>();
+    return { ...actual, downloadFile: vi.fn().mockResolvedValue(undefined) };
+});
+
+import { downloadFile } from "@/api/client";
+const mockDownloadFile = vi.mocked(downloadFile);
+
 const HOOK = "https://hooks.slack.com/services/T04AB/B05CD/xyz123secret";
 
 describe("reports and alerts", () => {
+    beforeEach(() => mockDownloadFile.mockClear());
+
     it("exports a report and lists it with its provenance and a download link", async () => {
         const user = userEvent.setup();
         renderApp(<App />, { route: `/projects/${PROJECT_ID}/reports` });
@@ -27,7 +38,12 @@ describe("reports and alerts", () => {
         await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument());
         // The reader can always tell who wrote the words and get the file.
         expect(screen.getByText("model")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /PDF/ })).toBeEnabled();
+        const pdfBtn = screen.getByRole("button", { name: /PDF/ });
+        expect(pdfBtn).toBeEnabled();
+        await user.click(pdfBtn);
+        expect(mockDownloadFile).toHaveBeenCalledWith(
+            expect.stringContaining(`/api/projects/${PROJECT_ID}/reports/`),
+        );
         expect(mockState.reports[PROJECT_ID]).toHaveLength(1);
     });
 

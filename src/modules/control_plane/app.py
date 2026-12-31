@@ -126,8 +126,8 @@ class RunRow(BaseModel):
     prompts_selected: int
     engine_calls: int
     failed_engine_calls: int
-    estimated_cost_usd: float
-    report_path: str | None
+    estimated_cost_usd: float | None = None
+    report_path: str | None = None
 
 
 def create_app(
@@ -160,7 +160,7 @@ def create_app(
             if len(bootstrap_pw) < 12:
                 _logger.error(
                     "bootstrap_password_too_short",
-                    extra={"min_length": 12, "actual_length": len(bootstrap_pw)},
+                    extra={"min_length": 12},
                 )
             else:
                 from src.modules.control_plane.client_auth import ClientUserCreate
@@ -651,9 +651,15 @@ def create_app(
         response_model=list[RunRow],
         dependencies=project_read,
     )
-    async def runs(project_id: str) -> list[RunRow]:
+    async def runs(request: Request, project_id: str) -> list[RunRow]:
         project = store.get_project(project_id)
-        return [RunRow.model_validate(row) for row in db.runs_for(project.client.lob, limit=50)]
+        rows = [RunRow.model_validate(row) for row in db.runs_for(project.client.lob, limit=50)]
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            for r in rows:
+                r.estimated_cost_usd = None
+                r.report_path = None
+        return rows
 
     @app.get("/api/projects/{project_id}/export", dependencies=project_read)
     async def export(project_id: str) -> JSONResponse:

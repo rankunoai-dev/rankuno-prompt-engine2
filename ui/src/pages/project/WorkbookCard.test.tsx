@@ -10,10 +10,19 @@
 import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { renderApp } from "@/test/render";
 import { App } from "@/App";
 import { PROJECT_ID, makeWorkbookRecord, mockState } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
+
+vi.mock("@/api/client", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/api/client")>();
+    return { ...actual, downloadFile: vi.fn().mockResolvedValue(undefined) };
+});
+
+import { downloadFile } from "@/api/client";
+const mockDownloadFile = vi.mocked(downloadFile);
 
 async function openDialog() {
     const user = userEvent.setup();
@@ -121,13 +130,17 @@ describe("sheets and formats", () => {
     });
 
     it("offers a download link per format the workbook was asked for", async () => {
+        mockDownloadFile.mockClear();
         const { user, dialog } = await openDialog();
         await user.click(within(dialog).getByRole("checkbox", { name: /JSON/ }));
         await user.click(within(dialog).getByRole("button", { name: "Generate" }));
 
         await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument());
         expect(screen.getByRole("button", { name: /Excel/ })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "JSON" })).toBeInTheDocument();
+        const jsonBtn = screen.getByRole("button", { name: "JSON" });
+        expect(jsonBtn).toBeInTheDocument();
+        await user.click(jsonBtn);
+        expect(mockDownloadFile).toHaveBeenCalledWith(expect.stringContaining("format=json"));
         // Never offered: it was not asked for, and the server would refuse it.
         expect(screen.queryByRole("button", { name: "CSV" })).not.toBeInTheDocument();
     });

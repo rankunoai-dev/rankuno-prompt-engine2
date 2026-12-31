@@ -78,7 +78,7 @@ def register_client_routes(
     @app.post("/api/auth/login", response_model=LoginResponse)
     def login(body: LoginRequest, request: Request) -> LoginResponse | JSONResponse:
         client_ip = request.client.host if request.client else "unknown"
-        key = f"{body.username}:{client_ip}"
+        key = f"{body.username.strip().lower()}:{client_ip}"
         wait = _login_limiter.retry_after(key)
         if wait is not None:
             return JSONResponse(
