@@ -60,6 +60,28 @@ class ModelStub(StubEngine):
         )
 
 
+class MeetingStub(ModelStub):
+    """Holds a call until a second thread is asking too.
+
+    A stub answers at once, so one worker could take every call before another
+    started. Waiting makes the overlap certain. If the pipeline ever runs its
+    calls one at a time, the wait ends and the test fails on the thread count.
+    """
+
+    def __init__(self, engine: Engine, seen: set[str], met: threading.Event):
+        super().__init__(engine)
+        self.threads = seen
+        self._met = met
+
+    def ask(self, prompt: str) -> EngineAnswer:
+        answer = super().ask(prompt)
+        if len(self.threads) > 1:
+            self._met.set()
+        self._met.wait(timeout=10)
+        self._met.set()  # wait once at most: a serial pipeline fails in seconds
+        return answer
+
+
 def _count(db_path: Path, sql: str) -> int:
     conn = sqlite3.connect(db_path)
     try:
@@ -237,7 +259,9 @@ class TestConcurrency:
     def test_engine_calls_run_on_multiple_threads(
         self, permissive_guardrails, ledger, settings, client, db
     ):
-        engines = {e: ModelStub(e) for e in (Engine.PERPLEXITY, Engine.GEMINI)}
+        threads: set[str] = set()
+        met = threading.Event()
+        engines = {e: MeetingStub(e, threads, met) for e in (Engine.PERPLEXITY, Engine.GEMINI)}
         tool = _pipeline(permissive_guardrails, ledger, settings, engines=engines, db=db)
         result = tool.run(
             PipelineInput(
@@ -251,7 +275,6 @@ class TestConcurrency:
         )
         assert result.ok, result.error
         assert result.data.engine_calls == 6
-        threads = set().union(*(stub.threads for stub in engines.values()))
         assert len(threads) > 1
         assert all(len(r.citation_history) == 2 for r in result.data.records)
 
