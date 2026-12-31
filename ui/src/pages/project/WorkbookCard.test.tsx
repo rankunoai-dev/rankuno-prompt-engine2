@@ -16,8 +16,8 @@ import { App } from "@/App";
 import { PROJECT_ID, makeWorkbookRecord, mockState } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 
-vi.mock("@/api/client", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("@/api/client")>();
+vi.mock("@/api/client", async () => {
+    const actual: Record<string, unknown> = await vi.importActual("@/api/client");
     return { ...actual, downloadFile: vi.fn().mockResolvedValue(undefined) };
 });
 
