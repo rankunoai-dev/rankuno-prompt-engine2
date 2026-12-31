@@ -1,6 +1,6 @@
 r"""Competitor and prompt research over stored data, from the command line (ADR 0033, 0035).
 
-Ten verbs, all on what a project has already captured:
+Twelve verbs, all on what a project has already captured:
 
     brands         list the brands the answers name, with each one's ruling
     discover       read stored answers for brands nobody configured (spends, capped)
@@ -8,12 +8,14 @@ Ten verbs, all on what a project has already captured:
     sentiment      score how stored answers frame the brand and its rivals (spends, capped)
     themes         group what the scored sentences say into themes (spends, capped)
     decide-theme   rule on a theme: approve, dismiss, rename, or merge into another
+    advice         list the priorities and write advice about the largest (spends, capped)
+    decide-advice  rule on an advice card: approve it, or dismiss it
     prompts        list the prompts the stored Google pages suggest tracking next
     decide-prompt  rule on a suggested prompt: track it, or dismiss it
     volumes        look up search volume for suggested prompts (spends, capped)
     export         write the research workbook
 
-`discover`, `sentiment`, `themes` and `volumes` are the only verbs that spend.
+`discover`, `sentiment`, `themes`, `advice` and `volumes` are the only verbs that spend.
 Each prints what the pass can cost and stops unless `--approve-spend` is given.
 `discover` stops before the call that could take it past `--budget` (default
 `BRAND_DISCOVERY_BUDGET_USD`); `volumes` before the lookup that could take it
@@ -35,6 +37,15 @@ reads them from the stored sentences. Themes start `pending` and a client
 report shows only approved ones. It stops before the call that could take it
 past `--budget` (default `THEME_SORT_BUDGET_USD`).
 
+`advice` lists the priorities of a period: the gaps the Brand performance
+tables show, counted, at no cost (ADR 0042). With `--approve-spend` it asks the
+report model for one card about each of the largest gaps that has none. The
+model sees numbered facts written by code and nothing else, and a card is kept
+only when every figure in it is in a fact it cites. A refused card was paid for
+and is not stored; the pass says how many and why. Cards start `pending` and a
+client report shows only approved ones. It stops before the call that could
+take it past `--budget` (default `ADVICE_BUDGET_USD`).
+
 Usage (from the repository root, with the venv python):
     python scripts/research.py brands   --project cb2a739d20a2
     python scripts/research.py discover --project cb2a739d20a2 --approve-spend
@@ -47,6 +58,9 @@ Usage (from the repository root, with the venv python):
     python scripts/research.py themes   --project cb2a739d20a2 --approve-spend
     python scripts/research.py decide-theme --project cb2a739d20a2 --approve pricing \
         --rename "support=Service and support" --merge cost --into pricing
+    python scripts/research.py advice   --project cb2a739d20a2
+    python scripts/research.py advice   --project cb2a739d20a2 --approve-spend
+    python scripts/research.py decide-advice --project cb2a739d20a2 --approve 3f9c1a2b7d4e
     python scripts/research.py prompts  --project cb2a739d20a2 --novelty new --limit 30
     python scripts/research.py decide-prompt --project cb2a739d20a2 \
         --track "How much does a copier lease cost?"
@@ -73,7 +87,11 @@ from src.core.sqlite import connect  # noqa: E402
 from src.integrations.openrouter import judge_client  # noqa: E402
 from src.integrations.semrush import SemrushClient  # noqa: E402
 from src.integrations.usage import usage_context  # noqa: E402
-from src.modules.brand.schemas import ThemeStatus  # noqa: E402
+from src.modules.brand.advice import advice_id, chosen, write_advice  # noqa: E402
+from src.modules.brand.advice import estimate_usd as advice_estimate_usd  # noqa: E402
+from src.modules.brand.advice_store import AdviceStore  # noqa: E402
+from src.modules.brand.priorities import SECTION_LABELS, SECTIONS, build_brand_advice  # noqa: E402
+from src.modules.brand.schemas import AdviceStatus, ThemeStatus  # noqa: E402
 from src.modules.brand.theme_sorter import (  # noqa: E402
     brand_names,
     clean_label,
@@ -103,6 +121,7 @@ from src.modules.prompt_tracking.sentiment_backfill import (  # noqa: E402
     plan_backfill,
 )
 from src.modules.prompt_tracking.time_series_db import TimeSeriesDB  # noqa: E402
+from src.modules.reporting.visibility_inputs import load_enrichment  # noqa: E402
 from src.modules.research.brands import RUBRIC_VERSION, brand_key  # noqa: E402
 from src.modules.research.harvest import (  # noqa: E402
     Harvest,
@@ -597,6 +616,134 @@ def _decide_theme(args: argparse.Namespace) -> int:
     return 0 if changed else 2
 
 
+def _advice(args: argparse.Namespace) -> int:  # noqa: PLR0911, PLR0915 - one verb, said in order
+    settings = get_settings()
+    projects, _, research, prompt_ids = _load(args.project)
+    project = projects.get_project(args.project)
+    themes = ThemeStore(settings.tracker_db_path)
+    store = AdviceStore(settings.tracker_db_path)
+    stored = store.cards(args.project)
+    try:
+        with closing(connect(settings.tracker_db_path)) as conn:
+            view = build_brand_advice(
+                conn,
+                project.client,
+                prompt_ids,
+                cards=stored,
+                themes=themes.themes(args.project),
+                phrases=themes.phrases(args.project),
+                enrichment=load_enrichment(
+                    conn,
+                    research,
+                    project_id=args.project,
+                    lob=project.client.lob,
+                    vendor=EnrichmentStore(settings.tracker_db_path),
+                ),
+                period=args.period,
+            )
+    except ValueError as exc:
+        print(exc)
+        return 2
+    scope = view.scope
+    print(
+        f"{project.name}: {scope.answers} answer(s) to {scope.prompts} question(s), "
+        f"period {scope.period}."
+    )
+    if not view.priorities:
+        print(view.notes[0] if view.notes else "No priority in this period.")
+        print("Nothing to write. Nothing was spent.")
+        return 0
+    per_section = (
+        settings.advice_cards_per_section if args.per_section is None else args.per_section
+    )
+    budget = settings.advice_budget_usd if args.budget is None else args.budget
+    ids = {
+        p.key: advice_id(args.project, scope.period, view.scope_hash, p.key)
+        for p in view.priorities
+    }
+    have = {card.advice_id: card for card in stored}
+    picked = chosen(view.priorities, per_section, settings.advice_max_cards_per_run)
+    todo = [p for p in picked if ids[p.key] not in have]
+    for section in SECTIONS:
+        rows = [p for p in view.priorities if p.section == section]
+        if rows:
+            print(SECTION_LABELS[section])
+        for p in rows:
+            card = have.get(ids[p.key])
+            state = (
+                f"{card.status} [{card.advice_id}]" if card else "to write" if p in todo else "-"
+            )
+            print(f"  {p.rank:>2}  {p.size:>5} {p.unit:9}  {p.title}  ({state})")
+    calls, worst = advice_estimate_usd(todo, project.client.brand_name, scope, settings)
+    print(
+        f"{calls} call(s) to {settings.anthropic_report_model}: at most ${worst:.4f}; "
+        f"hard cap ${budget:.2f}."
+    )
+    if worst > budget:
+        print("The cap is below the worst case: the pass may stop early and the rest wait.")
+    if not todo:
+        print("Nothing to write. Nothing was spent.")
+        return 0
+    if not args.approve_spend:
+        print("Nothing was spent. Re-run with --approve-spend to write them.")
+        return 0
+    judge = judge_client(settings)
+    if judge is None:
+        print("No judge model is configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY).")
+        return 1
+    summary = write_advice(
+        judge,
+        view.priorities,
+        scope,
+        settings,
+        project_id=args.project,
+        client=project.client.brand_name,
+        fingerprint=view.scope_hash,
+        stored=stored,
+        budget_usd=budget,
+        per_section=per_section,
+        run_id=f"advice-{datetime.now(UTC):%Y%m%dT%H%M%S}",
+        sink=store.add,
+        progress=lambda d, t: print(f"  {d}/{t}", flush=True),
+    )
+    print(summary.model_dump_json(indent=1))
+    for reason in summary.reasons:
+        print(f"  refused  {reason}")
+    held = summary.held_for_budget + summary.held_for_outage
+    if summary.skipped_reason:
+        print(f"Stopped: {summary.skipped_reason}.")
+    if held or summary.rejected or summary.failed:
+        print(
+            f"{held + summary.rejected + summary.failed} priority(ies) have no card and wait "
+            "for the next pass."
+        )
+    print("A card is not reviewed until an analyst rules on it (decide-advice, or the tab).")
+    clean = not held and not summary.rejected and not summary.failed and not summary.skipped_reason
+    return 0 if clean else 2
+
+
+def _decide_advice(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    store = AdviceStore(settings.tracker_db_path)
+    known = {card.advice_id: card for card in store.cards(args.project)}
+    rulings: list[tuple[AdviceStatus, str]] = [("approved", raw) for raw in args.approve or []]
+    rulings += [("dismissed", raw) for raw in args.dismiss or []]
+    rulings += [("pending", raw) for raw in args.pending or []]
+    if not rulings:
+        print("Give --approve, --dismiss or --pending.")
+        return 2
+    changed = 0
+    for status, raw in rulings:
+        card = known.get(raw.strip())
+        if card is None:
+            print(f"'{raw}' is not an advice card of this project; skipped.")
+            continue
+        store.rule(args.project, card.advice_id, status=status, decided_by=args.by or "")
+        print(f"{status:9} {card.title}")
+        changed += 1
+    return 0 if changed else 2
+
+
 def _discover(args: argparse.Namespace) -> int:
     settings = get_settings()
     projects, db, research, prompt_ids = _load(args.project)
@@ -798,6 +945,22 @@ def main(argv: list[str] | None = None) -> int:
     volumes.add_argument("--max-units", type=int, help="Hard cap in Semrush units for this pass.")
     volumes.add_argument("--approve-spend", action="store_true")
     volumes.set_defaults(run=_volumes)
+
+    advice = verbs.add_parser("advice", help="List the priorities and write advice about them.")
+    advice.add_argument("--project", required=True)
+    advice.add_argument("--period", help="latest (default), all, YYYY-MM or YYYY-Www.")
+    advice.add_argument("--per-section", type=int, help="Gaps written about per section.")
+    advice.add_argument("--budget", type=float, help="Hard cap in USD for this pass.")
+    advice.add_argument("--approve-spend", action="store_true")
+    advice.set_defaults(run=_advice)
+
+    ruling = verbs.add_parser("decide-advice", help="Rule on advice cards.")
+    ruling.add_argument("--project", required=True)
+    ruling.add_argument("--approve", action="append", help="Card id; repeatable.")
+    ruling.add_argument("--dismiss", action="append", help="Card id; repeatable.")
+    ruling.add_argument("--pending", action="append", help="Return a card to not reviewed.")
+    ruling.add_argument("--by", help="Who ruled.")
+    ruling.set_defaults(run=_decide_advice)
 
     export = verbs.add_parser("export", help="Write the research workbook.")
     export.add_argument("--project", required=True)

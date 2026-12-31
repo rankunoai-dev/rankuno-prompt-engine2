@@ -60,7 +60,13 @@ from src.modules.research.brands import SampleKey, brand_key
 from src.modules.research.matrix import Bucket, classify
 from src.modules.research.schemas import BrandDecision
 
-__all__ = ["build_brand_performance", "empty_reason", "is_platform_link", "read_scope"]
+__all__ = [
+    "build_brand_performance",
+    "empty_reason",
+    "is_platform_link",
+    "performance_of",
+    "read_scope",
+]
 
 _PLATFORM_LINKS: Final = {
     "google.com": frozenset({"search", "searchviewer", "maps", "goto", "url"}),
@@ -582,6 +588,24 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         topic=topic,
         names=names,
     )
+    return performance_of(data, scope, client, extra, limit=limit)
+
+
+def performance_of(
+    data: AnswerSet,
+    scope: BrandScope,
+    client: ClientProfile,
+    extra: Enrichment,
+    *,
+    limit: int = DEFAULT_ROW_LIMIT,
+    every_question: bool = False,
+) -> BrandPerformance:
+    """Count a scope that `read_scope` has already read.
+
+    Split from the read so a view built on the page's tables (its priorities)
+    counts the same answers without reading them twice. `every_question` keeps
+    the whole question table whatever `limit` is.
+    """
     if not data.answers:
         return BrandPerformance(scope=scope, notes=[empty_reason(data)])
 
@@ -595,7 +619,7 @@ def build_brand_performance(  # noqa: PLR0913 - the scope's filters, each named
         scope=scope,
         brands=brands,
         unreviewed=unreviewed,
-        questions=questions[:cap],
+        questions=questions if every_question else questions[:cap],
         topics=_topic_rows(data),
         domains=sources.table(domains, cap),
         pages=sources.table(pages, cap),

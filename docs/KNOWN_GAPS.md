@@ -5,6 +5,39 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/brand/`, priorities and advice (cycle 0039, ADR 0042):
+  - No paid pass has been run. No stored project has advice until an owner
+    runs `scripts/research.py advice --approve-spend`; the tab lists the
+    priorities and shows the command until then. The pass has only been
+    exercised with a fake model in tests and a dry run on a copy of the
+    database, so the share of cards the checks refuse is not known.
+  - The rule that a card stays "Not reviewed" until an owner approves it is
+    the investigation's recommended default. The operator has not ruled on it.
+  - `advice.py` `check_card` — a number written as a word below eleven
+    ("three answers") is not checked against the facts. A figure is matched
+    as a number, so a card may use a fact's count in a sentence about
+    something else.
+  - `advice.py` `check_card` — a platform's figure must stand in a sentence
+    that names the platform. Honest wording that names it one sentence earlier
+    is refused, and the call is still paid for.
+  - `advice.py` — a refused card is not asked again in the same pass. The
+    next pass asks again and pays again.
+  - `advice_store.py` — a card's text cannot be edited. An owner approves it
+    as written or dismisses it.
+  - `priorities.py` — a gap is found only where a finder exists. The
+    thresholds (a gap of three, five answers that place the brand) are
+    constants, not settings. One or two negative sentences make no priority,
+    however serious the sentence: the sentiment table and the themes show them.
+  - `priorities.py` `build_brand_advice` — with a platform, topic or question
+    filter on, the cards are left out. There is no advice for a filtered view.
+  - `priorities.py` — a theme priority rests on themes filed by a model. It
+    is marked when the theme is not reviewed, and a dismissed theme makes none.
+  - `control_plane/brand_routes.py` — a ruling made on the page is recorded as
+    "owner, in the app"; the command line takes a name with `--by`.
+  - `ui/src/pages/project/brands/BrandAdvice.tsx` — the page shows the newest
+    card of each gap for the period. Older cards stay stored and are not
+    listed. Priorities are not drawn over time.
+  - Priorities and advice are not in the executive PDF or the data workbook.
 - `src/modules/brand/`, themes (cycle 0038, ADR 0041):
   - No paid pass has been run. No stored project has themes until an owner
     runs `scripts/research.py themes --approve-spend`; the tab shows the
@@ -448,6 +481,11 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0039) The Brand performance tab listed no priorities and gave no
+  advice. Gaps are now counted from the tab's tables and ranked inside four
+  sections, and a capped pass has the report model write a card a gap from
+  numbered facts, checked in code (`brand/priorities.py`, `brand/advice.py`,
+  ADR 0042).
 - (cycle 0038) The Brand performance tab had no themes in what answers say
   about a brand. A capped pass has the judge model name the themes and file the
   stored phrases; counts and quotes are read from stored sentences

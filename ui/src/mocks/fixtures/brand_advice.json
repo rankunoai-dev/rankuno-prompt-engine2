@@ -1,0 +1,537 @@
+{
+  "scope": {
+    "lob": "supply chain and procurement software",
+    "brand": "GEP",
+    "period": "2026-09",
+    "available_periods": ["2026-09"],
+    "available_weeks": ["2026-W37"],
+    "runs": [
+      {
+        "run_id": "run-sep001",
+        "started_at": "2026-09-10T09:00:00Z"
+      }
+    ],
+    "engines": ["CHATGPT_SEARCH", "GOOGLE_AI_OVERVIEW", "PERPLEXITY"],
+    "topics": ["Analytics", "Basics", "Pricing", "Suites"],
+    "prompts": 6,
+    "answers": 24,
+    "empty_answers": 0,
+    "unreadable_answers": 0,
+    "other_prompts": 0,
+    "citations": 36,
+    "platform_citations": 1
+  },
+  "filtered": false,
+  "scope_hash": "5f0c2a9d41b7e386",
+  "priorities": [
+    {
+      "key": "platform-low",
+      "section": "performance",
+      "rank": 1,
+      "title": "GEP is named least on Google AI Overview",
+      "size": 4,
+      "unit": "answers",
+      "facts": [
+        {
+          "fact_id": "named:GEP@GOOGLE_AI_OVERVIEW",
+          "statement": "GEP is named in 2 of 6 answers (33%) on Google AI Overview.",
+          "brand": "GEP",
+          "platform": "GOOGLE_AI_OVERVIEW",
+          "hits": 2,
+          "total": 6,
+          "value": 0.3333,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP@PERPLEXITY",
+          "statement": "GEP is named in 4 of 6 answers (67%) on Perplexity.",
+          "brand": "GEP",
+          "platform": "PERPLEXITY",
+          "hits": 4,
+          "total": 6,
+          "value": 0.6667,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP",
+          "statement": "GEP is named in 12 of 24 answers (50%).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 12,
+          "total": 24,
+          "value": 0.5,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": false
+    },
+    {
+      "key": "not-linked",
+      "section": "performance",
+      "rank": 2,
+      "title": "Answers name GEP more often than they link its site",
+      "size": 3,
+      "unit": "answers",
+      "facts": [
+        {
+          "fact_id": "named:GEP",
+          "statement": "GEP is named in 12 of 24 answers (50%).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 12,
+          "total": 24,
+          "value": 0.5,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "linked:GEP",
+          "statement": "A page of GEP's own site is linked in 9 of 24 answers (38%).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 9,
+          "total": 24,
+          "value": 0.375,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": false
+    },
+    {
+      "key": "questions-missing",
+      "section": "drivers",
+      "rank": 1,
+      "title": "Questions where a rival is named and GEP is not",
+      "size": 4,
+      "unit": "answers",
+      "facts": [
+        {
+          "fact_id": "questions:missing",
+          "statement": "In 1 of the 6 questions a rival is named and GEP is in no answer (4 answers).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 1,
+          "total": 6,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "question:pr-alt0004",
+          "statement": "\"What are the best Coupa alternatives?\": Coupa is named in 4 of 4 answers and GEP in none.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 0,
+          "total": 4,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": false
+    },
+    {
+      "key": "negative-sentences",
+      "section": "perception",
+      "rank": 1,
+      "title": "Some answers describe GEP negatively",
+      "size": 6,
+      "unit": "sentences",
+      "facts": [
+        {
+          "fact_id": "sentiment:GEP",
+          "statement": "Of the 17 scored sentences about GEP: 6 negative, 2 neutral, 9 positive.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 6,
+          "total": 17,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": false
+    },
+    {
+      "key": "theme-negative:ease-of-use",
+      "section": "perception",
+      "rank": 2,
+      "title": "Ease of use: some answers criticise GEP",
+      "size": 4,
+      "unit": "sentences",
+      "facts": [
+        {
+          "fact_id": "theme:ease-of-use:GEP",
+          "statement": "Theme \"Ease of use\": 2 positive, 0 neutral and 4 negative scored sentences about GEP.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 4,
+          "total": 6,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": true
+    },
+    {
+      "key": "theme-rival-only:pricing",
+      "section": "perception",
+      "rank": 3,
+      "title": "Pricing: rivals are praised and GEP is not mentioned",
+      "size": 3,
+      "unit": "sentences",
+      "facts": [
+        {
+          "fact_id": "theme:pricing:GEP",
+          "statement": "Theme \"Pricing\": no scored sentence about GEP.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 0,
+          "total": 0,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "theme:pricing:Coupa",
+          "statement": "Theme \"Pricing\": 3 positive, 0 neutral and 1 negative scored sentences about Coupa.",
+          "brand": "Coupa",
+          "platform": "",
+          "hits": 3,
+          "total": 4,
+          "value": null,
+          "rival_sentiment": true
+        }
+      ],
+      "unreviewed": true
+    },
+    {
+      "key": "questions-open",
+      "section": "questions",
+      "rank": 1,
+      "title": "Questions where no tracked brand is named",
+      "size": 4,
+      "unit": "answers",
+      "facts": [
+        {
+          "fact_id": "questions:open",
+          "statement": "In 1 of the 6 questions no tracked brand is named in any answer (4 answers).",
+          "brand": "",
+          "platform": "",
+          "hits": 1,
+          "total": 6,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "question:pr-s2p0002",
+          "statement": "\"What is source to pay?\": no tracked brand is named in 4 answers.",
+          "brand": "",
+          "platform": "",
+          "hits": 0,
+          "total": 4,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "unreviewed": false
+    }
+  ],
+  "cards": [
+    {
+      "project_id": "p1",
+      "advice_id": "3f9c1a2b7d4e",
+      "period": "2026-09",
+      "scope_hash": "5f0c2a9d41b7e386",
+      "priority_key": "platform-low",
+      "section": "performance",
+      "title": "Close the gap on Google AI Overview",
+      "body": "On Google AI Overview GEP is named in 2 of 6 answers, while on Perplexity it is named in 4 of 6. Across every platform GEP is named in 12 of 24 answers.",
+      "steps": [
+        "List the pages Google AI Overview links for the tracked questions.",
+        "Give each matching GEP page a plain answer to the question in its first paragraph."
+      ],
+      "facts": [
+        {
+          "fact_id": "scope",
+          "statement": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "brand": "",
+          "platform": "",
+          "hits": null,
+          "total": null,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP@GOOGLE_AI_OVERVIEW",
+          "statement": "GEP is named in 2 of 6 answers (33%) on Google AI Overview.",
+          "brand": "GEP",
+          "platform": "GOOGLE_AI_OVERVIEW",
+          "hits": 2,
+          "total": 6,
+          "value": 0.3333,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP@PERPLEXITY",
+          "statement": "GEP is named in 4 of 6 answers (67%) on Perplexity.",
+          "brand": "GEP",
+          "platform": "PERPLEXITY",
+          "hits": 4,
+          "total": 6,
+          "value": 0.6667,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP",
+          "statement": "GEP is named in 12 of 24 answers (50%).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 12,
+          "total": 24,
+          "value": 0.5,
+          "rival_sentiment": false
+        }
+      ],
+      "status": "approved",
+      "model": "anthropic/claude-sonnet-5",
+      "rubric_version": "2026-12-30.1",
+      "cost_usd": 0.0041,
+      "created_at": "2026-09-14T09:00:00Z",
+      "decided_by": "owner, in the app",
+      "decided_at": "2026-09-15T09:00:00Z",
+      "current": true,
+      "moved": [],
+      "closed": false
+    },
+    {
+      "project_id": "p1",
+      "advice_id": "8b21d07c5a96",
+      "period": "2026-09",
+      "scope_hash": "5f0c2a9d41b7e386",
+      "priority_key": "questions-missing",
+      "section": "drivers",
+      "title": "Answer the Coupa alternatives question",
+      "body": "In 1 of the 6 questions a rival is named and GEP is in no answer. For \"What are the best Coupa alternatives?\" Coupa is named in 4 of 4 answers and GEP in none.",
+      "steps": ["Publish a comparison page that answers this question by name."],
+      "facts": [
+        {
+          "fact_id": "scope",
+          "statement": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "brand": "",
+          "platform": "",
+          "hits": null,
+          "total": null,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "questions:missing",
+          "statement": "In 1 of the 6 questions a rival is named and GEP is in no answer (4 answers).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 1,
+          "total": 6,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "question:pr-alt0004",
+          "statement": "\"What are the best Coupa alternatives?\": Coupa is named in 4 of 4 answers and GEP in none.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 0,
+          "total": 4,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "status": "pending",
+      "model": "anthropic/claude-sonnet-5",
+      "rubric_version": "2026-12-30.1",
+      "cost_usd": 0.0041,
+      "created_at": "2026-09-14T09:00:00Z",
+      "decided_by": "",
+      "decided_at": null,
+      "current": true,
+      "moved": [],
+      "closed": false
+    },
+    {
+      "project_id": "p1",
+      "advice_id": "c4e07f19a2d3",
+      "period": "2026-09",
+      "scope_hash": "0d6e1b7a93c2f845",
+      "priority_key": "theme-negative:ease-of-use",
+      "section": "perception",
+      "title": "Address the learning-curve complaints",
+      "body": "Under the theme Ease of use there are 3 negative scored sentences about GEP and 2 positive ones.",
+      "steps": ["Add onboarding material to the product pages the answers cite."],
+      "facts": [
+        {
+          "fact_id": "scope",
+          "statement": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "brand": "",
+          "platform": "",
+          "hits": null,
+          "total": null,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "theme:ease-of-use:GEP",
+          "statement": "Theme \"Ease of use\": 2 positive, 0 neutral and 3 negative scored sentences about GEP.",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 3,
+          "total": 5,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "status": "pending",
+      "model": "anthropic/claude-sonnet-5",
+      "rubric_version": "2026-12-30.1",
+      "cost_usd": 0.0041,
+      "created_at": "2026-09-08T09:00:00Z",
+      "decided_by": "",
+      "decided_at": null,
+      "current": false,
+      "moved": [
+        {
+          "fact_id": "scope",
+          "was": "20 answers to 5 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "now": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity."
+        },
+        {
+          "fact_id": "theme:ease-of-use:GEP",
+          "was": "Theme \"Ease of use\": 2 positive, 0 neutral and 3 negative scored sentences about GEP.",
+          "now": "Theme \"Ease of use\": 2 positive, 0 neutral and 4 negative scored sentences about GEP."
+        }
+      ],
+      "closed": false
+    },
+    {
+      "project_id": "p1",
+      "advice_id": "d91b3e60f7c2",
+      "period": "2026-09",
+      "scope_hash": "0d6e1b7a93c2f845",
+      "priority_key": "behind-leader",
+      "section": "performance",
+      "title": "Coupa is named in more answers",
+      "body": "Coupa is named in 15 of 24 answers and GEP in 11 of 24.",
+      "steps": ["Review the questions where only Coupa is named."],
+      "facts": [
+        {
+          "fact_id": "scope",
+          "statement": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "brand": "",
+          "platform": "",
+          "hits": null,
+          "total": null,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:Coupa",
+          "statement": "Coupa is named in 15 of 24 answers (63%).",
+          "brand": "Coupa",
+          "platform": "",
+          "hits": 15,
+          "total": 24,
+          "value": 0.625,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "named:GEP",
+          "statement": "GEP is named in 11 of 24 answers (46%).",
+          "brand": "GEP",
+          "platform": "",
+          "hits": 11,
+          "total": 24,
+          "value": 0.4583,
+          "rival_sentiment": false
+        }
+      ],
+      "status": "pending",
+      "model": "anthropic/claude-sonnet-5",
+      "rubric_version": "2026-12-30.1",
+      "cost_usd": 0.0041,
+      "created_at": "2026-09-08T09:00:00Z",
+      "decided_by": "",
+      "decided_at": null,
+      "current": false,
+      "moved": [
+        {
+          "fact_id": "named:Coupa",
+          "was": "Coupa is named in 15 of 24 answers (63%).",
+          "now": "Coupa is named in 12 of 24 answers (50%)."
+        },
+        {
+          "fact_id": "named:GEP",
+          "was": "GEP is named in 11 of 24 answers (46%).",
+          "now": "GEP is named in 12 of 24 answers (50%)."
+        },
+        {
+          "fact_id": "share:Coupa",
+          "was": "Coupa holds 38% of the mentions of tracked brands.",
+          "now": ""
+        }
+      ],
+      "closed": true
+    },
+    {
+      "project_id": "p1",
+      "advice_id": "e2a47c805b1f",
+      "period": "2026-09",
+      "scope_hash": "5f0c2a9d41b7e386",
+      "priority_key": "questions-open",
+      "section": "questions",
+      "title": "Take the open question",
+      "body": "In 1 of the 6 questions no tracked brand is named in any answer.",
+      "steps": ["Publish an explainer for the question nobody is named in."],
+      "facts": [
+        {
+          "fact_id": "scope",
+          "statement": "24 answers to 6 questions on ChatGPT Search, Google AI Overview and Perplexity.",
+          "brand": "",
+          "platform": "",
+          "hits": null,
+          "total": null,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "questions:open",
+          "statement": "In 1 of the 6 questions no tracked brand is named in any answer (4 answers).",
+          "brand": "",
+          "platform": "",
+          "hits": 1,
+          "total": 6,
+          "value": null,
+          "rival_sentiment": false
+        },
+        {
+          "fact_id": "question:pr-s2p0002",
+          "statement": "\"What is source to pay?\": no tracked brand is named in 4 answers.",
+          "brand": "",
+          "platform": "",
+          "hits": 0,
+          "total": 4,
+          "value": null,
+          "rival_sentiment": false
+        }
+      ],
+      "status": "dismissed",
+      "model": "anthropic/claude-sonnet-5",
+      "rubric_version": "2026-12-30.1",
+      "cost_usd": 0.0041,
+      "created_at": "2026-09-14T09:00:00Z",
+      "decided_by": "owner, in the app",
+      "decided_at": "2026-09-15T09:00:00Z",
+      "current": true,
+      "moved": [],
+      "closed": false
+    }
+  ],
+  "notes": [
+    "A priority marked not reviewed rests on a theme whose name a model wrote and no analyst has approved.",
+    "3 advice cards have not been reviewed. A model wrote the words from the facts listed under each one: approve or dismiss a card before a client sees it.",
+    "2 advice cards were written before the figures last changed. The facts that moved are listed on the card."
+  ]
+}

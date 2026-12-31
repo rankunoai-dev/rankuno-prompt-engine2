@@ -273,6 +273,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/brand-performance/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Advice
+         * @description The scope's priorities, counted, and the stored advice. Reads only; calls no model.
+         */
+        get: operations["brand_advice_api_projects__project_id__brand_performance_advice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/brand-performance/advice/{advice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rule Advice
+         * @description Approve or dismiss one advice card. Spends nothing; calls no model.
+         */
+        put: operations["rule_advice_api_projects__project_id__brand_performance_advice__advice_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/brand-performance/themes": {
         parameters: {
             query?: never;
@@ -925,6 +965,162 @@ export interface components {
             status?: string | null;
         };
         /**
+         * AdviceCard
+         * @description One piece of advice a model wrote from numbered facts, as stored.
+         */
+        AdviceCard: {
+            /** Advice Id */
+            advice_id: string;
+            /** Body */
+            body: string;
+            /**
+             * Closed
+             * @description Set on read. True when the gap it is about is no longer in the list.
+             * @default false
+             */
+            closed: boolean;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at?: string;
+            /**
+             * Current
+             * @description Set on read. False when the answers in scope are not the ones it was written from.
+             * @default true
+             */
+            current: boolean;
+            /** Decided At */
+            decided_at?: string | null;
+            /**
+             * Decided By
+             * @default
+             */
+            decided_by: string;
+            /**
+             * Facts
+             * @description The facts it cites, as they read when it was written.
+             */
+            facts?: components["schemas"]["AdviceFact"][];
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Moved
+             * @description Set on read: its facts that read differently today.
+             */
+            moved?: components["schemas"]["AdviceFactChange"][];
+            /** Period */
+            period: string;
+            /** Priority Key */
+            priority_key: string;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Rubric Version
+             * @default
+             */
+            rubric_version: string;
+            /**
+             * Scope Hash
+             * @description A fingerprint of the answers it was written from.
+             */
+            scope_hash: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "performance" | "drivers" | "perception" | "questions";
+            /**
+             * Status
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "dismissed";
+            /** Steps */
+            steps?: string[];
+            /** Title */
+            title: string;
+        };
+        /**
+         * AdviceFact
+         * @description One counted statement, written by code from a figure the page prints.
+         */
+        AdviceFact: {
+            /**
+             * Brand
+             * @default
+             */
+            brand: string;
+            /**
+             * Fact Id
+             * @description Stable for the same figure, so a later read can compare.
+             */
+            fact_id: string;
+            /** Hits */
+            hits?: number | null;
+            /**
+             * Platform
+             * @description The platform it is about. Empty: every platform in scope.
+             * @default
+             */
+            platform: string;
+            /**
+             * Rival Sentiment
+             * @description Says how a rival is described. Kept out of a client's report (ADR 0032).
+             * @default false
+             */
+            rival_sentiment: boolean;
+            /** Statement */
+            statement: string;
+            /** Total */
+            total?: number | null;
+            /**
+             * Value
+             * @description A figure that is not a count.
+             */
+            value?: number | null;
+        };
+        /**
+         * AdviceFactChange
+         * @description A fact an advice card was written from that reads differently today.
+         */
+        AdviceFactChange: {
+            /** Fact Id */
+            fact_id: string;
+            /**
+             * Now
+             * @description Empty when the figure is no longer counted.
+             * @default
+             */
+            now: string;
+            /** Was */
+            was: string;
+        };
+        /**
+         * AdviceRuling
+         * @description An analyst's ruling on one advice card.
+         */
+        AdviceRuling: {
+            /**
+             * Decided By
+             * @default
+             */
+            decided_by: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "dismissed";
+        };
+        /**
          * AlertChannel
          * @description Where an alert goes.
          * @enum {string}
@@ -1201,6 +1397,33 @@ export interface components {
              * @default false
              */
             show_spend: boolean;
+        };
+        /**
+         * BrandAdvice
+         * @description What to work on first, and the advice written about it.
+         */
+        BrandAdvice: {
+            /**
+             * Cards
+             * @description The newest card of each priority, for this period.
+             */
+            cards?: components["schemas"]["AdviceCard"][];
+            /**
+             * Filtered
+             * @description A filter is on. Priorities follow it; advice is written for the whole period and is left out.
+             * @default false
+             */
+            filtered: boolean;
+            /** Notes */
+            notes?: string[];
+            /** Priorities */
+            priorities?: components["schemas"]["Priority"][];
+            scope: components["schemas"]["BrandScope"];
+            /**
+             * Scope Hash
+             * @default
+             */
+            scope_hash: string;
         };
         /**
          * BrandEngine
@@ -3010,6 +3233,48 @@ export interface components {
              * @default 0
              */
             runs_since_last: number;
+        };
+        /**
+         * Priority
+         * @description A gap the tables show, with the counts behind it. No model writes any of it.
+         */
+        Priority: {
+            /** Facts */
+            facts?: components["schemas"]["AdviceFact"][];
+            /**
+             * Key
+             * @description Stable for the same kind of gap, so advice can be matched.
+             */
+            key: string;
+            /**
+             * Rank
+             * @description Within its section; 1 is the largest gap.
+             * @default 0
+             */
+            rank: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "performance" | "drivers" | "perception" | "questions";
+            /**
+             * Size
+             * @description The gap, as a count a reader can find in the tables.
+             */
+            size: number;
+            /** Title */
+            title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "answers" | "sentences";
+            /**
+             * Unreviewed
+             * @description Rests on a theme whose name no analyst has reviewed.
+             * @default false
+             */
+            unreviewed: boolean;
         };
         /**
          * Project
@@ -6350,6 +6615,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandPerformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_advice_api_projects__project_id__brand_performance_advice_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. Dates win over `period`. */
+                from?: string | null;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                /** @description `latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`. */
+                period?: string | null;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandAdvice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rule_advice_api_projects__project_id__brand_performance_advice__advice_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advice_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdviceRuling"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdviceCard"];
                 };
             };
             /** @description Validation Error */

@@ -82,6 +82,15 @@ export type ThemeCoverage = Complete<Schemas["ThemeCoverage"]>;
 export type BrandTheme = Complete<Schemas["BrandTheme"]>;
 export type ThemeRuling = Schemas["ThemeRuling"];
 export type ThemeStatus = Schemas["ThemeRow"]["status"];
+// Priorities and advice (ADR 0042).
+export type BrandAdvice = Complete<Schemas["BrandAdvice"]>;
+export type Priority = Complete<Schemas["Priority"]>;
+export type AdviceFact = Complete<Schemas["AdviceFact"]>;
+export type AdviceFactChange = Complete<Schemas["AdviceFactChange"]>;
+export type AdviceCard = Complete<Schemas["AdviceCard"]>;
+export type AdviceRuling = Schemas["AdviceRuling"];
+export type AdviceStatus = Schemas["AdviceCard"]["status"];
+export type AdviceSection = Schemas["AdviceCard"]["section"];
 /**
  * The page's filters; an empty list or `null` keeps everything. `from` and
  * `to` are days (2026-12-01); either one set wins over `period`.
@@ -420,6 +429,22 @@ export const endpoints = {
     ruleTheme: (id: string, themeKey: string, body: ThemeRuling) =>
         http.put<BrandTheme>(
             `${p(id)}/brand-performance/themes/${encodeURIComponent(themeKey)}`,
+            body,
+        ),
+    /** The scope's priorities, counted on request, and the stored advice. Calls no model. */
+    brandAdvice: (id: string, f: BrandFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period: f.period });
+        if (f.from) qs.set("from", f.from);
+        if (f.to) qs.set("to", f.to);
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        return http.get<BrandAdvice>(`${p(id)}/brand-performance/advice?${qs.toString()}`, o);
+    },
+    /** An owner's ruling on one advice card. Calls no model and spends nothing. */
+    ruleAdvice: (id: string, adviceId: string, body: AdviceRuling) =>
+        http.put<AdviceCard>(
+            `${p(id)}/brand-performance/advice/${encodeURIComponent(adviceId)}`,
             body,
         ),
     /** Small, pre-filtered logs go as JSON; see `uploadCrawlerLog` for big ones. */

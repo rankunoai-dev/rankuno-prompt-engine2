@@ -1,9 +1,11 @@
-"""The brand performance view of one project (ADR 0039, 0040, 0041).
+"""The brand performance view of one project (ADR 0039, 0040, 0041, 0042).
 
 Every figure is counted on request from stored answers, like the Visibility
-overview beside it, and no route here spends anything. One route writes: an
-owner's ruling on a theme (approve, rename, merge, dismiss). The model pass
-that proposes themes is a command (`scripts/research.py themes`), never a route.
+overview beside it, and no route here spends anything. Two routes write, both an
+owner's ruling and neither a model call: on a theme (approve, rename, merge,
+dismiss) and on an advice card (approve, dismiss). The model passes that propose
+themes and write advice are commands (`scripts/research.py themes`, `advice`),
+never routes.
 """
 
 from __future__ import annotations
@@ -17,9 +19,14 @@ from fastapi.concurrency import run_in_threadpool
 
 from src.core.sqlite import connect
 from src.integrations.schemas import Engine
+from src.modules.brand.advice_store import AdviceStore
 from src.modules.brand.periods import Grain
+from src.modules.brand.priorities import build_brand_advice
 from src.modules.brand.rollup import build_brand_performance
 from src.modules.brand.schemas import (
+    AdviceCard,
+    AdviceRuling,
+    BrandAdvice,
     BrandPerformance,
     BrandTheme,
     BrandThemes,
@@ -45,11 +52,12 @@ __all__ = ["register_brand_routes"]
 def register_brand_routes(
     app: FastAPI, *, store: ProjectStore, db_path: Path, guard: ProjectAccessGuard
 ) -> None:
-    """Install `GET /api/projects/{id}/brand-performance`, its `/trend` and its `/themes`."""
+    """Install `GET /api/projects/{id}/brand-performance` with `/trend`, `/themes`, `/advice`."""
     # Built here, once: opening a store creates its tables, and a read route must not.
     research = ResearchStore(db_path)
     vendor = EnrichmentStore(db_path)
     theme_store = ThemeStore(db_path)
+    advice_store = AdviceStore(db_path)
     owner_only = [Depends(guard.require_write)]
 
     def _view(  # noqa: PLR0913 - the route's own filters
@@ -288,3 +296,82 @@ def register_brand_routes(
     async def rule_theme(project_id: str, theme_key: str, body: ThemeRuling) -> BrandTheme:
         """Approve, dismiss, rename or merge one theme. Spends nothing; calls no model."""
         return await run_in_threadpool(_rule, project_id, theme_key, body)
+
+    def _advice(
+        project_id: str,
+        period: str | None,
+        days: tuple[date | None, date | None],
+        engines: list[Engine] | None,
+        topic: str | None,
+        names: QuestionKind | None,
+    ) -> BrandAdvice:
+        project = store.get_project(project_id)
+        tracked = [p.prompt_id for p in store.list_prompts(project_id)]
+        with closing(connect(db_path)) as conn:
+            return build_brand_advice(
+                conn,
+                project.client,
+                tracked,
+                cards=advice_store.cards(project_id),
+                themes=theme_store.themes(project_id),
+                phrases=theme_store.phrases(project_id),
+                enrichment=load_enrichment(
+                    conn,
+                    research,
+                    project_id=project.id,
+                    lob=project.client.lob,
+                    vendor=vendor,
+                ),
+                period=period,
+                date_from=days[0],
+                date_to=days[1],
+                engines=[e.value for e in engines] if engines else None,
+                topic=topic,
+                names=names,
+            )
+
+    @app.get("/api/projects/{project_id}/brand-performance/advice", response_model=BrandAdvice)
+    async def brand_advice(
+        project_id: str,
+        period: str | None = Query(
+            default=None,
+            max_length=8,
+            description="`latest` (the newest month with a run), `all`, a month `YYYY-MM` or "
+            "an ISO week `YYYY-Www`.",
+        ),
+        date_from: date | None = Query(  # noqa: B008 - FastAPI reads the default
+            default=None, alias="from", description="First day to read. Dates win over `period`."
+        ),
+        date_to: date | None = Query(  # noqa: B008 - as above
+            default=None, alias="to", description="Last day to read."
+        ),
+        engine: list[Engine] | None = Query(  # noqa: B008 - as above
+            default=None, description="Keep only these platforms; repeat the parameter."
+        ),
+        topic: str | None = Query(default=None, max_length=300, description="Keep one topic."),
+        names: QuestionKind | None = Query(  # noqa: B008 - as above
+            default=None, description="Keep questions naming the client, a rival, or neither."
+        ),
+    ) -> BrandAdvice:
+        """The scope's priorities, counted, and the stored advice. Reads only; calls no model."""
+        return await run_in_threadpool(
+            _advice, project_id, period, (date_from, date_to), engine, topic, names
+        )
+
+    def _rule_advice(project_id: str, advice_id: str, body: AdviceRuling) -> AdviceCard:
+        store.get_project(project_id)
+        ruled = advice_store.rule(
+            project_id, advice_id, status=body.status, decided_by=body.decided_by
+        )
+        if ruled is None:
+            raise KeyError(advice_id)
+        return ruled
+
+    @app.put(
+        "/api/projects/{project_id}/brand-performance/advice/{advice_id}",
+        response_model=AdviceCard,
+        dependencies=owner_only,
+    )
+    async def rule_advice(project_id: str, advice_id: str, body: AdviceRuling) -> AdviceCard:
+        """Approve or dismiss one advice card. Spends nothing; calls no model."""
+        return await run_in_threadpool(_rule_advice, project_id, advice_id, body)

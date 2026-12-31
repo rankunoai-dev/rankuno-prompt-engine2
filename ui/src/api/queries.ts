@@ -15,6 +15,7 @@ import {
     type ActionUpdate,
     type AlertDestinationUpdate,
     type BrandFilters,
+    type AdviceRuling,
     type BrandThemeFilters,
     type BrandTrendFilters,
     type Engine,
@@ -79,6 +80,19 @@ export const qk = {
             f.topic ?? "",
             f.names ?? "",
             f.brand ?? "",
+        ] as const,
+    brandAdvice: (id: string, f: BrandFilters) =>
+        [
+            "projects",
+            id,
+            "brand-performance",
+            "advice",
+            f.period,
+            f.from ?? "",
+            f.to ?? "",
+            [...f.engines].sort().join(","),
+            f.topic ?? "",
+            f.names ?? "",
         ] as const,
     brandTrend: (id: string, f: BrandTrendFilters) =>
         [
@@ -417,6 +431,29 @@ export function useRuleTheme(projectId: string) {
         onSuccess: () =>
             client.invalidateQueries({
                 queryKey: ["projects", projectId, "brand-performance", "themes"],
+            }),
+    });
+}
+
+/** Priorities are counted on each request; stored advice is set beside today's facts. */
+export function useBrandAdvice(id: string | undefined, filters: BrandFilters) {
+    return useQuery({
+        queryKey: qk.brandAdvice(id ?? "", filters),
+        queryFn: ({ signal }) => endpoints.brandAdvice(id!, filters, { signal }),
+        enabled: !!id,
+        placeholderData: (previous) => previous,
+    });
+}
+
+/** Approve or dismiss an advice card, or take the ruling back, then read the advice again. */
+export function useRuleAdvice(projectId: string) {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: ({ adviceId, body }: { adviceId: string; body: AdviceRuling }) =>
+            endpoints.ruleAdvice(projectId, adviceId, body),
+        onSuccess: () =>
+            client.invalidateQueries({
+                queryKey: ["projects", projectId, "brand-performance", "advice"],
             }),
     });
 }

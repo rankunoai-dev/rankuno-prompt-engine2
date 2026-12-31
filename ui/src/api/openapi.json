@@ -2410,6 +2410,225 @@
         }
       }
     },
+    "/api/projects/{project_id}/brand-performance/advice": {
+      "get": {
+        "summary": "Brand Advice",
+        "description": "The scope's priorities, counted, and the stored advice. Reads only; calls no model.",
+        "operationId": "brand_advice_api_projects__project_id__brand_performance_advice_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 8
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`.",
+              "title": "Period"
+            },
+            "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to read. Dates win over `period`.",
+              "title": "From"
+            },
+            "description": "First day to read. Dates win over `period`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to read.",
+              "title": "To"
+            },
+            "description": "Last day to read."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one topic.",
+              "title": "Topic"
+            },
+            "description": "Keep one topic."
+          },
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "rival",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep questions naming the client, a rival, or neither.",
+              "title": "Names"
+            },
+            "description": "Keep questions naming the client, a rival, or neither."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandAdvice"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/brand-performance/advice/{advice_id}": {
+      "put": {
+        "summary": "Rule Advice",
+        "description": "Approve or dismiss one advice card. Spends nothing; calls no model.",
+        "operationId": "rule_advice_api_projects__project_id__brand_performance_advice__advice_id__put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "advice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Advice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdviceRuling"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdviceCard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/reports": {
       "post": {
         "summary": "Create Report",
@@ -3180,6 +3399,269 @@
         "title": "ActionUpdate",
         "description": "Body for `PUT /api/projects/{id}/actions/{action_id}`."
       },
+      "AdviceCard": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "advice_id": {
+            "type": "string",
+            "title": "Advice Id"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "scope_hash": {
+            "type": "string",
+            "title": "Scope Hash",
+            "description": "A fingerprint of the answers it was written from."
+          },
+          "priority_key": {
+            "type": "string",
+            "title": "Priority Key"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "performance",
+              "drivers",
+              "perception",
+              "questions"
+            ],
+            "title": "Section"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/AdviceFact"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "The facts it cites, as they read when it was written."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "default": "pending"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "rubric_version": {
+            "type": "string",
+            "title": "Rubric Version",
+            "default": ""
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0.0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_by": {
+            "type": "string",
+            "title": "Decided By",
+            "default": ""
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "description": "Set on read. False when the answers in scope are not the ones it was written from.",
+            "default": true
+          },
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/AdviceFactChange"
+            },
+            "type": "array",
+            "title": "Moved",
+            "description": "Set on read: its facts that read differently today."
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "Set on read. True when the gap it is about is no longer in the list.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "advice_id",
+          "period",
+          "scope_hash",
+          "priority_key",
+          "section",
+          "title",
+          "body"
+        ],
+        "title": "AdviceCard",
+        "description": "One piece of advice a model wrote from numbered facts, as stored."
+      },
+      "AdviceFact": {
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "title": "Fact Id",
+            "description": "Stable for the same figure, so a later read can compare."
+          },
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand",
+            "default": ""
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform",
+            "description": "The platform it is about. Empty: every platform in scope.",
+            "default": ""
+          },
+          "hits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hits"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "A figure that is not a count."
+          },
+          "rival_sentiment": {
+            "type": "boolean",
+            "title": "Rival Sentiment",
+            "description": "Says how a rival is described. Kept out of a client's report (ADR 0032).",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact_id",
+          "statement"
+        ],
+        "title": "AdviceFact",
+        "description": "One counted statement, written by code from a figure the page prints."
+      },
+      "AdviceFactChange": {
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "title": "Fact Id"
+          },
+          "was": {
+            "type": "string",
+            "title": "Was"
+          },
+          "now": {
+            "type": "string",
+            "title": "Now",
+            "description": "Empty when the figure is no longer counted.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact_id",
+          "was"
+        ],
+        "title": "AdviceFactChange",
+        "description": "A fact an advice card was written from that reads differently today."
+      },
+      "AdviceRuling": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "decided_by": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Decided By",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AdviceRuling",
+        "description": "An analyst's ruling on one advice card."
+      },
       "AlertChannel": {
         "type": "string",
         "enum": [
@@ -3809,6 +4291,53 @@
         "type": "object",
         "title": "Brand",
         "description": "How one project's reports are dressed."
+      },
+      "BrandAdvice": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/BrandScope"
+          },
+          "filtered": {
+            "type": "boolean",
+            "title": "Filtered",
+            "description": "A filter is on. Priorities follow it; advice is written for the whole period and is left out.",
+            "default": false
+          },
+          "scope_hash": {
+            "type": "string",
+            "title": "Scope Hash",
+            "default": ""
+          },
+          "priorities": {
+            "items": {
+              "$ref": "#/components/schemas/Priority"
+            },
+            "type": "array",
+            "title": "Priorities"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/AdviceCard"
+            },
+            "type": "array",
+            "title": "Cards",
+            "description": "The newest card of each priority, for this period."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "BrandAdvice",
+        "description": "What to work on first, and the advice written about it."
       },
       "BrandEngine": {
         "properties": {
@@ -7703,6 +8232,72 @@
         "type": "object",
         "title": "PositionsView",
         "description": "What the Results tab shows in consolidated mode."
+      },
+      "Priority": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable for the same kind of gap, so advice can be matched."
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "performance",
+              "drivers",
+              "perception",
+              "questions"
+            ],
+            "title": "Section"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "description": "Within its section; 1 is the largest gap.",
+            "default": 0
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "The gap, as a count a reader can find in the tables."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "answers",
+              "sentences"
+            ],
+            "title": "Unit"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/AdviceFact"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "unreviewed": {
+            "type": "boolean",
+            "title": "Unreviewed",
+            "description": "Rests on a theme whose name no analyst has reviewed.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "section",
+          "title",
+          "size",
+          "unit"
+        ],
+        "title": "Priority",
+        "description": "A gap the tables show, with the counts behind it. No model writes any of it."
       },
       "Project": {
         "properties": {

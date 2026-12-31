@@ -457,6 +457,32 @@ nothing until repeated with `--approve-spend`. It stops before the call that
 could pass `THEME_SORT_BUDGET_USD`, and a later pass files only new phrases
 under the themes already on file.
 
+Last, the tab lists **priorities and advice**
+(`GET /api/projects/{id}/brand-performance/advice`, ADR 0042). A priority is a
+gap the tab's own tables show, such as a platform the brand is named least
+on, or questions where a rival is named and the brand is not. Code finds the
+gaps on every read and ranks them inside four sections by a count of answers
+or sentences; a difference whose 95% ranges overlap is not listed, nor is a
+gap of one or two, and there is no overall score. Each priority prints the
+sentences it was counted from.
+
+A paid pass has the report model write one advice card for each of the
+largest gaps, from those numbered sentences alone. A card is stored only if
+every figure in it belongs to a fact it cites, a platform's figure stands in
+a sentence that names the platform, and it holds no web address or markup. A
+card is marked "Not reviewed" until an owner approves or dismisses it, and
+it says so when newer answers have been read since it was written.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\research.py advice        --project <id>
+.\.venv\Scripts\python.exe scripts\research.py decide-advice --project <id> --approve <advice_id>
+```
+
+`advice` lists the gaps, the number of calls and the worst-case price, and
+spends nothing until repeated with `--approve-spend`. It stops before the
+call that could pass `ADVICE_BUDGET_USD`, and a gap that already has a card
+for the same answers is not asked again.
+
 The Visibility tab splits citations by **kind of page** (ADR 0037): listicle, review
 site, product page, blog, academic, forum, video, PDF, news, support,
 reference, map listing, shopping listing, homepage, other. It gives the share
@@ -550,7 +576,11 @@ src/modules/brand/
                    theme_sorter (the judge model names themes and files stored
                    phrases, capped), theme_store (brand_themes, theme_phrases,
                    rulings), themes (counts and quotes from stored sentences,
-                   ADR 0041), schemas; served by control_plane/brand_routes
+                   ADR 0041), priorities (gaps counted from the page's tables,
+                   each with its facts), advice (the report model writes one
+                   card a gap from numbered facts; checked in code, capped),
+                   advice_store (brand_advice, brand_advice_facts, rulings;
+                   ADR 0042), schemas; served by control_plane/brand_routes
                    (ADR 0039)
 src/modules/reporting/
                    visibility (the overview rollup), visibility_inputs (what the paid

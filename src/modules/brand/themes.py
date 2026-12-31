@@ -35,6 +35,7 @@ from typing import Final
 from src.modules.brand.answers import AnswerSet
 from src.modules.brand.rollup import empty_reason, read_scope
 from src.modules.brand.schemas import (
+    BrandScope,
     BrandTheme,
     BrandThemes,
     Polarity,
@@ -52,7 +53,7 @@ from src.modules.prompt_tracking.schemas import ClientProfile
 from src.modules.research.brands import _EMPHASIS, _LINK, _URL, SampleKey, clean_text
 from src.modules.research.schemas import BrandDecision
 
-__all__ = ["DEFAULT_QUOTES", "MAX_QUOTES", "build_brand_themes"]
+__all__ = ["DEFAULT_QUOTES", "MAX_QUOTES", "build_brand_themes", "themes_of"]
 
 DEFAULT_QUOTES: Final = 3
 MAX_QUOTES: Final = 10
@@ -295,6 +296,25 @@ def build_brand_themes(  # noqa: PLR0913 - the scope's filters, each named
         topic=topic,
         names=names,
     )
+    return themes_of(
+        data, scope, themes=themes, phrases=phrases, quotes_for=quotes_for, quotes=quotes
+    )
+
+
+def themes_of(  # noqa: PLR0913 - what a scope is grouped by, each named
+    data: AnswerSet,
+    scope: BrandScope,
+    *,
+    themes: Sequence[BrandTheme] = (),
+    phrases: Sequence[ThemePhrase] = (),
+    quotes_for: str | None = None,
+    quotes: int = DEFAULT_QUOTES,
+) -> BrandThemes:
+    """Group a scope that `read_scope` has already read. See `build_brand_themes`.
+
+    Raises:
+        ValueError: `quotes_for` is not a tracked brand.
+    """
     who = quotes_for or data.client
     if who not in data.labels:
         msg = f"'{who}' is not a tracked brand of this project."
