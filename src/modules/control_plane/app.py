@@ -248,10 +248,10 @@ def create_app(
         project labelled another client's site as the brand's own.
         """
         client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
-        if client_user is None:
+        if users is not None and client_user is None:
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
         projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
-        if client_user.role == ClientRole.CLIENT:
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
             allowed = set(client_user.project_ids)
             projects = [p for p in projects if p.id in allowed]
         domains = sorted({d for p in projects for d in p.client.domains})
