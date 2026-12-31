@@ -28,14 +28,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         let cancelled = false;
         (async () => {
             try {
-                // Fetch config (public endpoint) to get demo project ID.
+                // Fetch config (public endpoint) to know if demo project exists.
                 const cfgRes = await fetch("/api/auth/config");
                 if (cfgRes.ok) {
                     const cfg = (await cfgRes.json()) as {
-                        demo_project_id?: string | null;
+                        has_demo_project?: boolean;
                     };
-                    if (cfg.demo_project_id && !cancelled) {
-                        setDemoProjectId(cfg.demo_project_id);
+                    if (cfg.has_demo_project && !cancelled) {
+                        setDemoProjectId("__server__");
                     }
                 }
 

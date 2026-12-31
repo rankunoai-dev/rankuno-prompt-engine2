@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -200,6 +200,12 @@ def create_app(
 
     project_read = [Depends(_project_isolation)]
 
+    def _reject_client(request: Request) -> None:
+        """Block CLIENT users from mutating routes — they are read-only."""
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            raise HTTPException(status_code=403, detail="Client accounts are read-only")
+
     # Everyone reads; changing, running or deleting a protected project needs its
     # owner credential (ADR 0019). Applied to every mutating project route below.
     guard = register_project_access(
@@ -208,7 +214,11 @@ def create_app(
         store_settings,
         project_read=project_read,
     )
-    project_write = [Depends(_project_isolation), Depends(guard.require_write)]
+    project_write = [
+        Depends(_project_isolation),
+        Depends(_reject_client),
+        Depends(guard.require_write),
+    ]
 
     # -- UI --------------------------------------------------------------------
 
@@ -237,9 +247,11 @@ def create_app(
         domains are the brand's and which are rivals. Taking them from every
         project labelled another client's site as the brand's own.
         """
-        projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
         client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
-        if client_user is not None and client_user.role == ClientRole.CLIENT:
+        if client_user is None:
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+        projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
+        if client_user.role == ClientRole.CLIENT:
             allowed = set(client_user.project_ids)
             projects = [p for p in projects if p.id in allowed]
         domains = sorted({d for p in projects for d in p.client.domains})
@@ -313,7 +325,12 @@ def create_app(
             return [p for p in all_projects if p.id in allowed]
         return all_projects
 
-    @app.post("/api/projects", response_model=Project, status_code=201)
+    @app.post(
+        "/api/projects",
+        response_model=Project,
+        status_code=201,
+        dependencies=[Depends(_reject_client)],
+    )
     async def create_project(body: ProjectCreate) -> Project:
         return store.create_project(body)
 
@@ -492,8 +509,16 @@ def create_app(
         return jobs
 
     @app.get("/api/jobs/{job_id}", response_model=RunJob)
-    async def get_job(job_id: str) -> RunJob:
-        return manager.get(job_id)
+    async def get_job(request: Request, job_id: str) -> RunJob:
+        job = manager.get(job_id)
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if (
+            client_user is not None
+            and client_user.role == ClientRole.CLIENT
+            and job.project_id not in client_user.project_ids
+        ):
+            raise KeyError(job_id)
+        return job
 
     @app.post(
         "/api/projects/{project_id}/consolidate",

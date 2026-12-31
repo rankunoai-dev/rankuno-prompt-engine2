@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, Card, Form, Input, Typography, Alert, Space } from "antd";
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
-import { useAuthStore } from "@/store/auth";
+import { useAuthStore, type ClientRole } from "@/store/auth";
 
 const { Title, Text } = Typography;
 
@@ -36,7 +36,7 @@ export function LoginPage() {
                     id: string;
                     username: string;
                     display_name: string;
-                    role: "client" | "analyst";
+                    role: ClientRole;
                     project_ids: string[];
                 };
                 expires_at: string;
@@ -84,6 +84,8 @@ export function LoginPage() {
                             <Input
                                 prefix={<UserOutlined />}
                                 placeholder="Username"
+                                aria-label="Username"
+                                autoComplete="username"
                                 size="large"
                                 autoFocus
                             />
@@ -95,6 +97,8 @@ export function LoginPage() {
                             <Input.Password
                                 prefix={<LockOutlined />}
                                 placeholder="Password"
+                                aria-label="Password"
+                                autoComplete="current-password"
                                 size="large"
                             />
                         </Form.Item>

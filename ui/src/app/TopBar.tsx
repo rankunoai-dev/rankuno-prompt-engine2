@@ -8,8 +8,10 @@ import {
     UserOutlined,
 } from "@ant-design/icons";
 import { useMatch, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useActiveJobs } from "@/api/queries";
 import { useViewProjects } from "@/lib/useViewProjects";
+import { resetAnonymization } from "@/lib/anonymize";
 import { useAuthStore, type UiMode } from "@/store/auth";
 import { useUiStore, type ThemeMode } from "@/store/ui";
 
@@ -23,6 +25,7 @@ export function TopBar() {
     const setPaletteOpen = useUiStore((s) => s.setPaletteOpen);
     const lastProjectId = useUiStore((s) => s.lastProjectId);
     const setLastProjectId = useUiStore((s) => s.setLastProjectId);
+    const qc = useQueryClient();
     const authUser = useAuthStore((s) => s.user);
     const authLogout = useAuthStore((s) => s.logout);
     const uiMode = useAuthStore((s) => s.uiMode);
@@ -78,7 +81,7 @@ export function TopBar() {
                 aria-live="polite"
             />
             <div style={{ flex: 1 }} />
-            {authUser && (
+            {authUser && authUser.role !== "client" && (
                 <Tooltip title="Switch between simple client view and full analyst view">
                     <Segmented<UiMode>
                         aria-label="UI mode"
@@ -132,6 +135,8 @@ export function TopBar() {
                                         },
                                     }).catch(() => {});
                                     authLogout();
+                                    qc.clear();
+                                    resetAnonymization();
                                 },
                             },
                         ],

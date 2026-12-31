@@ -149,18 +149,6 @@ class TestClientRoutes:
         with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)) as c:
             yield c
 
-    def _create_analyst(self, tc):
-        """Create an analyst user and return a Bearer header."""
-        # First login is bootstrapped: create via the store directly since there
-        # are no users yet and the admin routes need an analyst.
-
-        # Access the store via the middleware — but in tests, just POST login.
-        # We need to bootstrap: create the first user via direct store access,
-        # then use the API for everything else.
-        tc.post("/api/auth/login", json={"username": "admin", "password": "adminpass"})
-        # Won't work yet — no users. Create one through the store first.
-        return
-
     def test_login_no_users_returns_401(self, tc):
         resp = tc.post("/api/auth/login", json={"username": "x", "password": "y"})
         assert resp.status_code == 401
@@ -269,11 +257,10 @@ class TestProjectIsolation:
         resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.client_token}"})
         assert resp.status_code == 403
 
-    def test_admin_routes_open_for_analyst(self, tc_with_users):
+    def test_admin_routes_blocked_for_analyst(self, tc_with_users):
         tc = tc_with_users
         resp = tc.get("/api/admin/users", headers={"Authorization": f"Bearer {tc.analyst_token}"})
-        assert resp.status_code == 200
-        assert len(resp.json()) == 2
+        assert resp.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -379,7 +366,7 @@ class TestMasterRoleAndDemoProject:
         assert resp.status_code == 200
         body = resp.json()
         assert body["client_auth_enabled"] is True
-        assert body["demo_project_id"] == tc_all.demo_id
+        assert body["has_demo_project"] is True
 
     # -- master sees all projects --
 
@@ -418,12 +405,10 @@ class TestMasterRoleAndDemoProject:
 
     # -- demo project endpoint --
 
-    def test_demo_project_authenticated(self, tc_all):
+    def test_demo_project_blocked_for_client(self, tc_all):
         tc = tc_all
         resp = tc.get("/api/demo/project", headers={"Authorization": f"Bearer {tc.client_token}"})
-        assert resp.status_code == 200
-        assert resp.json()["id"] == tc.demo_id
-        assert resp.json()["name"] == "GEP demo"
+        assert resp.status_code == 403
 
     def test_demo_project_unauthenticated_returns_401(self, tc_all):
         resp = tc_all.get("/api/demo/project")
@@ -503,3 +488,51 @@ class TestMasterRoleAndDemoProject:
             headers={"Authorization": f"Bearer {tc.client_token}"},
         )
         assert resp.status_code == 404
+
+    # -- client is read-only: mutating routes return 403 --
+
+    def test_client_cannot_create_project(self, tc_all):
+        tc = tc_all
+        resp = tc.post(
+            "/api/projects",
+            json={"name": "Rogue project", "client": CLIENT},
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 403
+
+    def test_client_cannot_delete_project(self, tc_all):
+        tc = tc_all
+        resp = tc.delete(
+            f"/api/projects/{tc.other_id}",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 403
+
+    def test_client_cannot_run(self, tc_all):
+        tc = tc_all
+        resp = tc.post(
+            f"/api/projects/{tc.other_id}/run",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 403
+
+    # -- unauthenticated access to data-bearing docs returns 401 --
+
+    def test_atlas_data_unauthenticated_returns_401(self, tc_all):
+        resp = tc_all.get("/docs/prompt-atlas-data.json")
+        assert resp.status_code == 401
+
+    def test_openapi_json_unauthenticated_returns_401(self, tc_all):
+        resp = tc_all.get("/openapi.json")
+        assert resp.status_code == 401
+
+    # -- analyst blocked from admin routes (master-only) --
+
+    def test_analyst_cannot_create_user(self, tc_all):
+        tc = tc_all
+        resp = tc.post(
+            "/api/admin/users",
+            json={"username": "sneaky", "password": "secret123"},
+            headers={"Authorization": f"Bearer {tc.analyst_token}"},
+        )
+        assert resp.status_code == 403

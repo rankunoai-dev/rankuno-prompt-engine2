@@ -7,7 +7,7 @@ Authenticated routes (Bearer token or Basic auth):
     GET  /api/auth/me     — who am I
     POST /api/auth/logout — invalidate the current token
 
-Admin routes (analyst role only):
+Admin routes (master role only):
     GET    /api/admin/users          — list all users
     POST   /api/admin/users          — create a user
     GET    /api/admin/users/:id      — get one user
@@ -62,12 +62,12 @@ def register_client_routes(
             raise HTTPException(status_code=401, detail="Authentication required")
         return user
 
-    def _require_analyst(request: Request) -> ClientUserPublic:
+    def _require_master(request: Request) -> ClientUserPublic:
         user = _require_user(request)
-        if user.role not in (ClientRole.ANALYST, ClientRole.MASTER):
+        if user.role != ClientRole.MASTER:
             from fastapi import HTTPException
 
-            raise HTTPException(status_code=403, detail="Analyst access required")
+            raise HTTPException(status_code=403, detail="Master access required")
         return user
 
     # -- Auth routes -------------------------------------------------------
@@ -99,7 +99,7 @@ def register_client_routes(
         return JSONResponse(
             {
                 "client_auth_enabled": True,
-                "demo_project_id": demo_project_id,
+                "has_demo_project": demo_project_id is not None,
             }
         )
 
@@ -107,7 +107,13 @@ def register_client_routes(
     def demo_project(
         user: ClientUserPublic = Depends(_require_user),  # noqa: B008
     ) -> JSONResponse:
-        """The demo project any authenticated user can view in beta-v mode."""
+        """The demo project — team roles only (analyst or master)."""
+        if user.role == ClientRole.CLIENT:
+            from fastapi import HTTPException
+
+            raise HTTPException(
+                status_code=403, detail="Demo project is not available for client accounts"
+            )
         if demo_project_id is None:
             return JSONResponse(status_code=404, content={"detail": "No demo project configured"})
         try:
@@ -121,7 +127,7 @@ def register_client_routes(
     @app.get(
         "/api/admin/users",
         response_model=list[ClientUserPublic],
-        dependencies=[Depends(_require_analyst)],
+        dependencies=[Depends(_require_master)],
     )
     def list_users() -> list[ClientUserPublic]:
         return [u.public() for u in users.list_users()]
@@ -130,7 +136,7 @@ def register_client_routes(
         "/api/admin/users",
         response_model=ClientUserPublic,
         status_code=201,
-        dependencies=[Depends(_require_analyst)],
+        dependencies=[Depends(_require_master)],
     )
     def create_user(body: ClientUserCreate) -> ClientUserPublic | JSONResponse:
         try:
@@ -146,7 +152,7 @@ def register_client_routes(
     @app.get(
         "/api/admin/users/{user_id}",
         response_model=ClientUserPublic,
-        dependencies=[Depends(_require_analyst)],
+        dependencies=[Depends(_require_master)],
     )
     def get_user(user_id: str) -> ClientUserPublic | JSONResponse:
         try:
@@ -157,7 +163,7 @@ def register_client_routes(
     @app.put(
         "/api/admin/users/{user_id}",
         response_model=ClientUserPublic,
-        dependencies=[Depends(_require_analyst)],
+        dependencies=[Depends(_require_master)],
     )
     def update_user(user_id: str, body: ClientUserUpdate) -> ClientUserPublic | JSONResponse:
         try:
@@ -171,7 +177,7 @@ def register_client_routes(
     @app.delete(
         "/api/admin/users/{user_id}",
         status_code=204,
-        dependencies=[Depends(_require_analyst)],
+        dependencies=[Depends(_require_master)],
         response_model=None,
     )
     def delete_user(user_id: str) -> Response | JSONResponse:

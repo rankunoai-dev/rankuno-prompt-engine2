@@ -23,6 +23,7 @@ existing ``BasicAuthMiddleware`` unchanged.
 
 from __future__ import annotations
 
+import json as _json
 from collections.abc import Awaitable, Callable, MutableMapping
 from datetime import UTC, datetime
 from typing import Any
@@ -132,13 +133,18 @@ class ClientAuthMiddleware:
 
     @staticmethod
     def _is_ui_path(path: str) -> bool:
-        """True for paths that serve the React SPA (index.html)."""
-        # The catch-all route in app.py serves index.html for any path that
-        # doesn't match an API route or a static file.
-        return (
+        """True only for the SPA shell (login page) — nothing else passes unauthenticated."""
+        # Only the root (SPA entry) passes without auth so the login page loads.
+        # /docs/*, /openapi.json, /reports/*, /legacy are data-bearing and must
+        # stay behind auth.
+        return path == "/" or (
             not path.startswith("/api/")
             and not path.startswith("/assets/")
             and not path.startswith("/reports/")
+            and not path.startswith("/docs/")
+            and not path.startswith("/legacy")
+            and path != "/openapi.json"
+            and "." not in path.split("/")[-1]
         )
 
     @staticmethod
@@ -150,8 +156,9 @@ class ClientAuthMiddleware:
                 "headers": [
                     (b"content-type", b"application/json"),
                     (b"cache-control", b"no-store"),
+                    (b"www-authenticate", b"Bearer"),
                 ],
             }
         )
-        body = f'{{"detail":"{detail}"}}'.encode()
+        body = _json.dumps({"detail": detail}).encode()
         await send({"type": "http.response.body", "body": body})

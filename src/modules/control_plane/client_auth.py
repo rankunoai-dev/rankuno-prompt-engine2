@@ -301,6 +301,8 @@ class UserStore:
         if not updates:
             return user
 
+        revoke = body.password is not None or body.role is not None or body.project_ids is not None
+
         updates.append("updated_at = ?")
         params.append(now.isoformat())
         params.append(user_id)
@@ -310,6 +312,8 @@ class UserStore:
                 f"UPDATE client_users SET {', '.join(updates)} WHERE id = ?",  # noqa: S608
                 params,
             )
+        if revoke:
+            self.logout_all(user_id)
         return self.get_user(user_id)
 
     def delete_user(self, user_id: str) -> None:
@@ -326,6 +330,9 @@ class UserStore:
         """Verify credentials and create a session. Returns None on failure."""
         user = self.get_user_by_username(username)
         if user is None:
+            # Constant-time: do a dummy hash so timing doesn't reveal valid usernames.
+            hash_password("__dummy__", password)
+            _logger.info("client_login_failed")
             return None
         cred = CredentialRecord(
             owner=user.username,
@@ -334,7 +341,7 @@ class UserStore:
             digest=user.digest,
         )
         if not verify_password(cred, user.username, password):
-            _logger.info("client_login_failed", extra={"username": username})
+            _logger.info("client_login_failed")
             return None
 
         now = _now()
