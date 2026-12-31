@@ -64,6 +64,7 @@ Fisher"), which is how research recognises an accepted brand's site too.
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections import Counter, defaultdict
@@ -1629,6 +1630,20 @@ class ScoredSentence(NamedTuple):
     own: bool
     brand: str
     polarity: str
+    sentence: str = ""
+    phrases: tuple[str, ...] = ()
+    """What the judge said the sentence is about, in its own short words."""
+
+
+def _phrases(stored: object) -> tuple[str, ...]:
+    """The judge's phrases for one sentence, as stored. Anything unreadable is no phrase."""
+    try:
+        found = json.loads(str(stored or "[]"))
+    except ValueError:
+        return ()
+    if not isinstance(found, list):
+        return ()
+    return tuple(dict.fromkeys(" ".join(str(v).split()) for v in found if str(v).strip()))
 
 
 def _scored_sentences(
@@ -1656,7 +1671,14 @@ def _scored_sentences(
             if (answer, brand, str(row["sentence"])) in counted:
                 continue
             counted.add((answer, brand, str(row["sentence"])))
-            yield ScoredSentence(answer, own, brand, str(row["polarity"]))
+            yield ScoredSentence(
+                answer,
+                own,
+                brand,
+                str(row["polarity"]),
+                str(row["sentence"]),
+                _phrases(row["attributes"]),
+            )
 
 
 def _sentiment_rows(
@@ -1676,12 +1698,12 @@ def _sentiment_rows(
     tallies: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
     holders: dict[tuple[str, str], set[tuple[str, str, str, str]]] = defaultdict(set)
     scored: set[tuple[str, str, str, str]] = set()
-    for answer, own, brand, polarity in _scored_sentences(conn, lob, run_ids, in_scope, profile):
-        scored.add(answer)
-        owner_key = ("client" if own else "competitor", brand)
-        tallies[owner_key][polarity] += 1
-        if polarity != NOT_ABOUT:
-            holders[owner_key].add(answer)
+    for row in _scored_sentences(conn, lob, run_ids, in_scope, profile):
+        scored.add(row.answer)
+        owner_key = ("client" if row.own else "competitor", row.brand)
+        tallies[owner_key][row.polarity] += 1
+        if row.polarity != NOT_ABOUT:
+            holders[owner_key].add(row.answer)
     out: list[VisibilitySentiment] = []
     for (owner, brand), counts in tallies.items():
         about = counts["positive"] + counts["neutral"] + counts["negative"]

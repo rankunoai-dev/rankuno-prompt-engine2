@@ -1,8 +1,8 @@
-"""What the brand performance views return (ADR 0039, ADR 0040)."""
+"""What the brand performance views return and store (ADR 0039, 0040, 0041)."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import Field
@@ -18,14 +18,25 @@ __all__ = [
     "BrandScope",
     "BrandSentiment",
     "BrandTally",
+    "BrandTheme",
+    "BrandThemes",
     "BrandTopic",
     "BrandTrend",
     "NamingOrder",
+    "Polarity",
     "QuestionEngine",
     "QuestionKind",
     "QuestionRow",
     "SourceOwner",
     "SourceRow",
+    "ThemeCoverage",
+    "ThemePhrase",
+    "ThemeQuote",
+    "ThemeRow",
+    "ThemeRuling",
+    "ThemeSortSummary",
+    "ThemeStatus",
+    "ThemeTally",
     "TrendBrand",
     "TrendCell",
     "TrendChange",
@@ -310,4 +321,148 @@ class BrandTrend(StrictModel):
     points: list[TrendPoint] = Field(default_factory=list)
     brands: list[TrendBrand] = Field(default_factory=list)
     changes: list[TrendChange] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+# -- themes (ADR 0041) ---------------------------------------------------------------
+
+ThemeStatus = Literal["pending", "approved", "dismissed"]
+"""`pending` until an analyst rules: the name was written by a model."""
+Polarity = Literal["positive", "neutral", "negative"]
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class BrandTheme(StrictModel):
+    """One theme of a project, as stored."""
+
+    project_id: str
+    theme_key: str
+    label: str = Field(description="The name shown. An analyst can change it.")
+    proposed_label: str = Field(description="The name the model wrote, kept for the record.")
+    status: ThemeStatus = "pending"
+    model: str = ""
+    rubric_version: str = ""
+    cost_usd: float = Field(default=0.0, description="Its share of the call that proposed it.")
+    created_at: datetime = Field(default_factory=_now)
+    decided_by: str = ""
+    decided_at: datetime | None = None
+
+
+class ThemePhrase(StrictModel):
+    """Where the model filed one phrase."""
+
+    project_id: str
+    phrase: str
+    theme_key: str = Field(default="", description="Empty when no theme fits the phrase.")
+    model: str = ""
+    rubric_version: str = ""
+    cost_usd: float = 0.0
+    sorted_at: datetime = Field(default_factory=_now)
+
+
+class ThemeSortSummary(StrictModel):
+    """What one theme pass did, and what it left for the next one."""
+
+    phrases: int = Field(default=0, description="Distinct phrases the project holds.")
+    already_sorted: int = 0
+    asked: int = 0
+    filed: int = Field(default=0, description="Phrases the model put under a theme.")
+    no_theme: int = Field(default=0, description="Phrases the model said fit no theme.")
+    unsorted: int = Field(default=0, description="Asked about, with no usable reply.")
+    themes_proposed: int = 0
+    labels_dropped: int = Field(
+        default=0, description="Proposed names the checks refused, or beyond the limit."
+    )
+    calls: int = 0
+    spent_usd: float = 0.0
+    budget_usd: float = 0.0
+    held_for_budget: int = 0
+    held_for_cap: int = 0
+    held_for_outage: int = 0
+    held_without_themes: int = Field(
+        default=0, description="Not asked about: the proposing call gave no usable theme."
+    )
+    skipped_reason: str = ""
+
+
+class ThemeRuling(StrictModel):
+    """An analyst's ruling on one theme. Give exactly one kind of change."""
+
+    status: ThemeStatus | None = None
+    label: str | None = Field(default=None, max_length=80)
+    merge_into: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The key of the theme that takes this one's phrases. This theme is removed.",
+    )
+    decided_by: str = Field(default="", max_length=80)
+
+
+class ThemeTally(StrictModel):
+    """The scored sentences of one theme about one brand."""
+
+    brand: str
+    owner: Literal["client", "competitor"]
+    positive: int = 0
+    neutral: int = 0
+    negative: int = 0
+    answers: int = Field(default=0, description="Answers holding one of those sentences.")
+
+
+class ThemeQuote(StrictModel):
+    """A stored sentence, word for word."""
+
+    brand: str
+    polarity: Polarity
+    sentence: str
+    engine: str
+    prompt: str
+    phrases: list[str] = Field(
+        default_factory=list, description="The phrases that put the sentence in this theme."
+    )
+    answers: int = Field(default=1, description="Answers that carry this same sentence.")
+
+
+class ThemeRow(StrictModel):
+    """One theme over the scope."""
+
+    theme_key: str
+    label: str
+    status: ThemeStatus
+    phrases: int = Field(default=0, description="Distinct phrases of the scope filed here.")
+    top_phrases: list[str] = Field(default_factory=list, description="The most used, first.")
+    client: ThemeTally
+    rivals: list[ThemeTally] = Field(
+        default_factory=list, description="Rivals with a sentence in this theme, most first."
+    )
+    quotes: list[ThemeQuote] = Field(
+        default_factory=list, description="About `quotes_for`. None for a dismissed theme."
+    )
+
+
+class ThemeCoverage(StrictModel):
+    """How much of the scope the themes hold. Sentences are about tracked brands only."""
+
+    sentences: int = Field(default=0, description="Scored sentences, without name mix-ups.")
+    with_phrases: int = Field(default=0, description="Of them, carrying at least one phrase.")
+    in_themes: int = Field(default=0, description="Of them, under a theme that is not dismissed.")
+    phrases: int = Field(default=0, description="Distinct phrases on those sentences.")
+    sorted: int = Field(default=0, description="Phrases under a theme that is not dismissed.")
+    dismissed: int = Field(default=0, description="Phrases under a dismissed theme.")
+    no_theme: int = Field(default=0, description="Phrases the model said fit no theme.")
+    unsorted: int = Field(default=0, description="Phrases no pass has asked about.")
+
+
+class BrandThemes(StrictModel):
+    """What AI answers say about each brand, grouped into themes."""
+
+    scope: BrandScope
+    brands: list[str] = Field(default_factory=list, description="Tracked brands, client first.")
+    built: bool = Field(default=False, description="False until a theme pass has run.")
+    quotes_for: str = Field(default="", description="The brand the quotes are about.")
+    themes: list[ThemeRow] = Field(default_factory=list)
+    coverage: ThemeCoverage = Field(default_factory=ThemeCoverage)
     notes: list[str] = Field(default_factory=list)

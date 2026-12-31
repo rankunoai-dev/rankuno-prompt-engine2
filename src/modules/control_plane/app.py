@@ -533,7 +533,7 @@ def create_app(
     register_visibility_routes(
         app, store=store, db_path=db.path, default_database=active.semrush_database
     )
-    register_brand_routes(app, store=store, db_path=db.path)
+    register_brand_routes(app, store=store, db_path=db.path, guard=guard)
 
     # Executive reports and alert destinations (ADR 0024). The report worker is
     # a thread of its own rather than the crawl queue: a PDF must not wait

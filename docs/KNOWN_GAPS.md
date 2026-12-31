@@ -5,6 +5,39 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/brand/`, themes (cycle 0038, ADR 0041):
+  - No paid pass has been run. No stored project has themes until an owner
+    runs `scripts/research.py themes --approve-spend`; the tab shows the
+    command until then. The pass has only been exercised with a fake model in
+    tests and a dry run on a copy of the database.
+  - `theme_sorter.py` `sort_phrases` — the themes are named once, from the 200
+    most used phrases. There is no command to name them again: a poor grouping
+    is repaired by renaming, merging or dismissing, or by a new rubric version,
+    which files every phrase again and is paid for again.
+  - `theme_sorter.py` — a phrase is filed under one theme. A phrase that is
+    about two things goes to the one the model picks.
+  - `themes.py` `build_brand_themes` — a rival has themes only where an owner
+    has scored its sentences (`scripts/research.py sentiment`). A sentence the
+    judge kept no phrase for is in no theme; the tab prints how many are.
+  - `themes.py` `_quotes` — a quote is cut at 400 characters. `_quotable`
+    decides what reads as a sentence by its length and its last character, so
+    a short heading that ends in a full stop can still be quoted.
+  - `reporting/visibility.py` `_scored_sentences` — a sentence stored twice
+    for one answer and brand, once plain and once inside a link, counts twice.
+    On one stored project that is 6 in 100 scored rows; the others hold none.
+    The brand table and the Visibility tab count the same way, so the tabs
+    agree with each other and all three overstate that project's sentences.
+  - `themes.py` — themes are not drawn over time. The trend charts (ADR 0040)
+    do not split by theme.
+  - `control_plane/brand_routes.py` — a ruling made on the page is recorded as
+    "owner, in the app"; the page knows no person. The command line takes a
+    name with `--by`.
+  - `ui/src/pages/project/brands/BrandThemes.tsx` — a merge cannot be undone on
+    the page. Neutral sentences are counted and exported but not quoted on
+    screen. Two quotes a theme are shown and three a tone are in the file;
+    `quotes` has no control. The grid draws the client and seven rivals; the
+    rest are in its table.
+  - Themes are not in the executive PDF or the data workbook.
 - `src/modules/brand/`, Brand performance over time (cycle 0037, ADR 0040):
   - Runs have no schedule. A trend has a point only where somebody ran, so two
     stored projects have one point and no trend. A week that holds two runs
@@ -27,8 +60,7 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
     does. The page always asks for the default 26 periods; `points` has no
     control on screen.
 - `src/modules/brand/`, the Brand performance tab (cycle 0036, ADR 0039):
-  - Not built from the vendor report it was compared with: themes in what
-    answers say about a brand, and advice.
+  - Not built from the vendor report it was compared with: advice.
   - `answers.py` `read_answers` — an answer kept only as a cut excerpt is left
     out here and counted on the Visibility tab, so the client's figure differs
     between the two tabs for a project that holds such answers. A project that
@@ -416,6 +448,10 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Closed
 
+- (cycle 0038) The Brand performance tab had no themes in what answers say
+  about a brand. A capped pass has the judge model name the themes and file the
+  stored phrases; counts and quotes are read from stored sentences
+  (`brand/theme_sorter.py`, `brand/themes.py`, ADR 0041).
 - (cycle 0033) With a pale brand colour the executive PDF's titles and headline
   numbers were unreadable, on white pages and on the cover band. On white they
   fall back to dark ink below 3:1 contrast (`branding.ink_on_paper`); on the

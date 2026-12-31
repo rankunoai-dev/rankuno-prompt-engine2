@@ -1,0 +1,244 @@
+{
+  "scope": {
+    "lob": "supply chain and procurement software",
+    "brand": "GEP",
+    "period": "2026-09",
+    "available_periods": [
+      "2026-09"
+    ],
+    "available_weeks": [
+      "2026-W37"
+    ],
+    "runs": [
+      {
+        "run_id": "run-sep001",
+        "started_at": "2026-09-10T09:00:00Z"
+      }
+    ],
+    "engines": [
+      "CHATGPT_SEARCH",
+      "GOOGLE_AI_OVERVIEW",
+      "PERPLEXITY"
+    ],
+    "topics": [
+      "Analytics",
+      "Basics",
+      "Pricing",
+      "Suites"
+    ],
+    "prompts": 6,
+    "answers": 24,
+    "empty_answers": 0,
+    "unreadable_answers": 0,
+    "other_prompts": 0,
+    "citations": 36,
+    "platform_citations": 1
+  },
+  "brands": [
+    "GEP",
+    "Coupa",
+    "SAP Ariba",
+    "Ivalua"
+  ],
+  "built": true,
+  "quotes_for": "GEP",
+  "themes": [
+    {
+      "theme_key": "integration",
+      "label": "Integration",
+      "status": "approved",
+      "phrases": 4,
+      "top_phrases": [
+        "erp integration",
+        "open apis",
+        "sap connector",
+        "slow connector setup"
+      ],
+      "client": {
+        "brand": "GEP",
+        "owner": "client",
+        "positive": 6,
+        "neutral": 1,
+        "negative": 2,
+        "answers": 7
+      },
+      "rivals": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "positive": 4,
+          "neutral": 0,
+          "negative": 1,
+          "answers": 5
+        },
+        {
+          "brand": "SAP Ariba",
+          "owner": "competitor",
+          "positive": 2,
+          "neutral": 1,
+          "negative": 0,
+          "answers": 3
+        }
+      ],
+      "quotes": [
+        {
+          "brand": "GEP",
+          "polarity": "positive",
+          "sentence": "GEP connects to the main ERP systems without custom work.",
+          "engine": "CHATGPT_SEARCH",
+          "prompt": "What is the best procurement software?",
+          "phrases": [
+            "erp integration"
+          ],
+          "answers": 3
+        },
+        {
+          "brand": "GEP",
+          "polarity": "positive",
+          "sentence": "GEP publishes open APIs for its whole suite.",
+          "engine": "PERPLEXITY",
+          "prompt": "Which source-to-pay suites suit a mid-size company?",
+          "phrases": [
+            "open apis"
+          ],
+          "answers": 1
+        },
+        {
+          "brand": "GEP",
+          "polarity": "negative",
+          "sentence": "Some buyers report that GEP connectors take weeks to set up.",
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "prompt": "Which source-to-pay suites suit a mid-size company?",
+          "phrases": [
+            "slow connector setup"
+          ],
+          "answers": 2
+        }
+      ]
+    },
+    {
+      "theme_key": "ease-of-use",
+      "label": "Ease of use",
+      "status": "pending",
+      "phrases": 3,
+      "top_phrases": [
+        "steep learning curve",
+        "clean interface",
+        "guided buying"
+      ],
+      "client": {
+        "brand": "GEP",
+        "owner": "client",
+        "positive": 2,
+        "neutral": 0,
+        "negative": 4,
+        "answers": 5
+      },
+      "rivals": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "positive": 5,
+          "neutral": 1,
+          "negative": 0,
+          "answers": 6
+        }
+      ],
+      "quotes": [
+        {
+          "brand": "GEP",
+          "polarity": "positive",
+          "sentence": "GEP offers guided buying for occasional users.",
+          "engine": "CHATGPT_SEARCH",
+          "prompt": "What is the best procurement software?",
+          "phrases": [
+            "guided buying"
+          ],
+          "answers": 1
+        },
+        {
+          "brand": "GEP",
+          "polarity": "negative",
+          "sentence": "Reviewers say GEP has a steep learning curve for new buyers.",
+          "engine": "PERPLEXITY",
+          "prompt": "What is the best procurement software?",
+          "phrases": [
+            "steep learning curve"
+          ],
+          "answers": 3
+        }
+      ]
+    },
+    {
+      "theme_key": "pricing",
+      "label": "Pricing",
+      "status": "pending",
+      "phrases": 2,
+      "top_phrases": [
+        "transparent pricing",
+        "flexible plans"
+      ],
+      "client": {
+        "brand": "GEP",
+        "owner": "client",
+        "positive": 0,
+        "neutral": 0,
+        "negative": 0,
+        "answers": 0
+      },
+      "rivals": [
+        {
+          "brand": "Coupa",
+          "owner": "competitor",
+          "positive": 3,
+          "neutral": 0,
+          "negative": 1,
+          "answers": 4
+        },
+        {
+          "brand": "Ivalua",
+          "owner": "competitor",
+          "positive": 2,
+          "neutral": 0,
+          "negative": 0,
+          "answers": 2
+        }
+      ],
+      "quotes": []
+    },
+    {
+      "theme_key": "location",
+      "label": "Location",
+      "status": "dismissed",
+      "phrases": 1,
+      "top_phrases": [
+        "based in new jersey"
+      ],
+      "client": {
+        "brand": "GEP",
+        "owner": "client",
+        "positive": 0,
+        "neutral": 2,
+        "negative": 0,
+        "answers": 2
+      },
+      "rivals": [],
+      "quotes": []
+    }
+  ],
+  "coverage": {
+    "sentences": 41,
+    "with_phrases": 36,
+    "in_themes": 30,
+    "phrases": 14,
+    "sorted": 9,
+    "dismissed": 1,
+    "no_theme": 2,
+    "unsorted": 2
+  },
+  "notes": [
+    "2 themes have not been reviewed. A model wrote their names: approve, rename or dismiss them before quoting.",
+    "2 phrases in this scope are newer than the last theme pass and are in no theme yet.",
+    "A sentence about two things counts under both themes, so theme counts do not add up to the number of sentences."
+  ]
+}

@@ -6,8 +6,12 @@ import type {
     BrandPerformance,
     BrandRow,
     BrandTally,
+    BrandThemes,
     BrandTrend,
     SourceRow,
+    ThemeQuote,
+    ThemeRow,
+    ThemeTally,
     TrendBrand,
     TrendCell,
     TrendChange,
@@ -15,6 +19,7 @@ import type {
     VisibilityRate,
 } from "@/api/endpoints";
 import { ENGINE_LABEL } from "@/app/theme";
+import { STATUS_LABEL, sentencesOf } from "@/lib/brandThemes";
 import { changeText, pointLabel } from "@/lib/brandTrend";
 import { OUTCOME, linkKind, ownerWord, words } from "@/lib/brandView";
 import { link, rate, table, type Cell, type ExportBlock, type Field } from "./doc";
@@ -304,6 +309,90 @@ export function trendBlocks(trend: BrandTrend): ExportBlock[] {
             {
                 basis: `Every tracked brand in every ${grain} that holds an answer.${scope}`,
                 empty: "No period holds an answer in this scope.",
+            },
+        ),
+    ];
+}
+
+interface ThemeLine {
+    theme: ThemeRow;
+    tally: ThemeTally;
+}
+interface QuoteLine {
+    theme: ThemeRow;
+    quote: ThemeQuote;
+}
+
+/**
+ * The themes as a file (ADR 0041): one row per theme and brand, then the quoted
+ * sentences. A theme nobody reviewed says so in its own column, so a name a
+ * model wrote cannot pass for an approved one.
+ */
+export function themeBlocks(view: BrandThemes): ExportBlock[] {
+    const lines: ThemeLine[] = view.themes.flatMap((theme) =>
+        [theme.client, ...theme.rivals]
+            .filter((tally) => tally.owner === "client" || sentencesOf(tally) > 0)
+            .map((tally) => ({ theme, tally })),
+    );
+    const quotes: QuoteLine[] = view.themes.flatMap((theme) =>
+        theme.quotes.map((quote) => ({ theme, quote })),
+    );
+    const cover = view.coverage;
+    return [
+        table<ThemeLine>(
+            "Themes by brand",
+            lines,
+            [
+                { title: "Theme", value: (r) => r.theme.label },
+                { title: "Review", value: (r) => STATUS_LABEL[r.theme.status] },
+                { title: "Brand", value: (r) => r.tally.brand },
+                { title: "Whose", value: (r) => whose(r.tally) },
+                { title: "Positive", kind: "number", value: (r) => r.tally.positive },
+                { title: "Neutral", kind: "number", value: (r) => r.tally.neutral },
+                { title: "Negative", kind: "number", value: (r) => r.tally.negative },
+                {
+                    title: "Answers",
+                    kind: "number",
+                    note: "Answers holding one of those sentences",
+                    value: (r) => r.tally.answers,
+                },
+                {
+                    title: "Phrases",
+                    kind: "list",
+                    dataOnly: true,
+                    note: "The most used phrases filed under the theme",
+                    value: (r) => r.theme.top_phrases,
+                },
+            ],
+            {
+                basis: `Scored sentences by theme. ${cover.sentences} scored, ${cover.in_themes} in a theme.`,
+                note: "A sentence about two things counts under both themes, so the rows do not add up to the number of sentences. A theme marked Not reviewed was named by a model.",
+                empty: view.built
+                    ? "No scored sentence in this scope falls under a theme."
+                    : "Themes have not been built for this project.",
+            },
+        ),
+        table<QuoteLine>(
+            `What is said about ${view.quotes_for}`,
+            quotes,
+            [
+                { title: "Theme", value: (r) => r.theme.label },
+                { title: "Review", value: (r) => STATUS_LABEL[r.theme.status] },
+                { title: "Tone", value: (r) => r.quote.polarity },
+                { title: "Sentence", value: (r) => r.quote.sentence },
+                { title: "Platform", value: (r) => platform(r.quote.engine) },
+                { title: "Question", value: (r) => r.quote.prompt },
+                {
+                    title: "Answers",
+                    kind: "number",
+                    note: "Answers carrying this same sentence",
+                    value: (r) => r.quote.answers,
+                },
+                { title: "Phrases", kind: "list", dataOnly: true, value: (r) => r.quote.phrases },
+            ],
+            {
+                basis: "Stored sentences, word for word. The same sentence is listed once.",
+                empty: "No sentence to quote in this scope.",
             },
         ),
     ];

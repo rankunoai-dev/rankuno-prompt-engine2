@@ -38,7 +38,7 @@ from src.modules.research.brands import clean_text
 from src.modules.research.matrix import _patterns, entities_for
 from src.modules.research.schemas import BrandDecision
 
-__all__ = ["AnswerSet", "BrandAnswer", "Question", "read_answers"]
+__all__ = ["AnswerSet", "BrandAnswer", "Question", "ScoredLine", "read_answers"]
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,17 @@ class Question:
     intent: str
     names: str
     """`client`, `rival` or `none`: whom the question itself names, read today."""
+
+
+@dataclass(frozen=True)
+class ScoredLine:
+    """One scored sentence of an answer, about one tracked or untracked brand."""
+
+    brand: str
+    polarity: str
+    text: str
+    phrases: tuple[str, ...] = ()
+    """What the judge said the sentence is about. Themes are built from these (ADR 0041)."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +78,8 @@ class BrandAnswer:
     """Tracked brands whose own site the answer links."""
     sentiment: Mapping[str, Counter[str]] = field(default_factory=dict)
     """Label -> scored sentences by polarity."""
+    lines: tuple[ScoredLine, ...] = ()
+    """The same sentences one by one, with their text."""
 
 
 @dataclass(frozen=True)
@@ -211,9 +224,11 @@ def _with_sentiment(
     tallies: dict[tuple[str, str, str, str], dict[str, Counter[str]]] = defaultdict(
         lambda: defaultdict(Counter)
     )
+    lines: dict[tuple[str, str, str, str], list[ScoredLine]] = defaultdict(list)
     in_scope = {_to_the_second(a.base.key) for a in answers}
     for row in _scored_sentences(conn, lob, run_ids, in_scope, profile):
         tallies[row.answer][row.brand][row.polarity] += 1
+        lines[row.answer].append(ScoredLine(row.brand, row.polarity, row.sentence, row.phrases))
     return [
         BrandAnswer(
             base=a.base,
@@ -222,6 +237,7 @@ def _with_sentiment(
             order=a.order,
             cited=a.cited,
             sentiment=dict(tallies.get(_to_the_second(a.base.key), {})),
+            lines=tuple(lines.get(_to_the_second(a.base.key), ())),
         )
         for a in answers
     ]

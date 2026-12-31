@@ -19,7 +19,10 @@ import type {
     CrawlerImportResult,
     CrawlerLogView,
     BrandPerformance,
+    BrandTheme,
+    BrandThemes,
     BrandTrend,
+    ThemeRuling,
     VisibilityOverview,
     AtlasDataset,
     ReportRecord,
@@ -63,6 +66,7 @@ import crawlerBotsFixture from "./fixtures/crawler_bots.json";
 import crawlerLogsFixture from "./fixtures/crawler_logs.json";
 import visibilityFixture from "./fixtures/visibility.json";
 import brandFixture from "./fixtures/brand_performance.json";
+import brandThemesFixture from "./fixtures/brand_themes.json";
 import brandTrendFixture from "./fixtures/brand_trend.json";
 
 export const PROJECT_ID = "e42161487b61";
@@ -107,6 +111,18 @@ interface MockState {
         topic: string | null;
         names: string | null;
     }[];
+    /** Themes per project (ADR 0041); a ruling changes them. `null`: no pass has run. */
+    brandThemes: Record<string, BrandThemes | null>;
+    brandThemeCalls: {
+        period: string;
+        from: string | null;
+        to: string | null;
+        engines: string[];
+        topic: string | null;
+        names: string | null;
+        brand: string | null;
+    }[];
+    themeRulings: { themeKey: string; body: ThemeRuling }[];
     alerts: Record<string, AlertDestinationView & { webhook: string | null; emails: string[] }>;
     alertEvents: Record<string, AlertRecord[]>;
 }
@@ -161,6 +177,9 @@ function fresh(): MockState {
         visibilityCalls: [],
         brandCalls: [],
         brandTrendCalls: [],
+        brandThemes: { [PROJECT_ID]: clone(brandThemesFixture as unknown as BrandThemes) },
+        brandThemeCalls: [],
+        themeRulings: [],
         alerts: {},
         alertEvents: {},
     };
@@ -832,6 +851,113 @@ export const brandHandlers = [
             changes: [{ ...view.changes[0]!, index: 1 }],
             notes: notes.slice(1),
         } satisfies BrandTrend);
+    }),
+    /**
+     * Four themes for the first project: one approved, two not reviewed, one
+     * dismissed. Asked about a rival, the quotes are left out. Any other
+     * project has no theme, as before a pass.
+     */
+    http.get("/api/projects/:id/brand-performance/themes", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const base = clone(brandThemesFixture as unknown as BrandThemes);
+        const view = mockState.brandThemes[id];
+        if (!view) {
+            return HttpResponse.json({
+                ...base,
+                scope:
+                    id === PROJECT_ID
+                        ? base.scope
+                        : { ...base.scope, runs: [], engines: [], prompts: 0, answers: 0 },
+                built: false,
+                themes: [],
+                coverage:
+                    id === PROJECT_ID
+                        ? {
+                              ...base.coverage,
+                              in_themes: 0,
+                              sorted: 0,
+                              dismissed: 0,
+                              no_theme: 0,
+                              unsorted: base.coverage.phrases,
+                          }
+                        : {
+                              sentences: 0,
+                              with_phrases: 0,
+                              in_themes: 0,
+                              phrases: 0,
+                              sorted: 0,
+                              dismissed: 0,
+                              no_theme: 0,
+                              unsorted: 0,
+                          },
+                notes:
+                    id === PROJECT_ID
+                        ? [
+                              "Themes have not been built for this project. Building them is a paid step an owner starts from the command line, and it prints its price first.",
+                          ]
+                        : ["No stored answer matches this period and these filters."],
+            } satisfies BrandThemes);
+        }
+        const brand = query.get("brand");
+        mockState.brandThemeCalls.push({
+            period: query.get("period") ?? "latest",
+            from: query.get("from"),
+            to: query.get("to"),
+            engines: query.getAll("engine"),
+            topic: query.get("topic"),
+            names: query.get("names"),
+            brand,
+        });
+        if (!brand || brand === view.brands[0]) return HttpResponse.json(clone(view));
+        return HttpResponse.json({
+            ...clone(view),
+            quotes_for: brand,
+            themes: view.themes.map((t) => ({ ...t, quotes: [] })),
+        } satisfies BrandThemes);
+    }),
+    http.put("/api/projects/:id/brand-performance/themes/:key", async ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const key = String(params.key);
+        const view = mockState.brandThemes[id];
+        const theme = view?.themes.find((t) => t.theme_key === key);
+        if (!view || !theme) return notFound(key);
+        const body = (await request.json()) as ThemeRuling;
+        mockState.themeRulings.push({ themeKey: key, body });
+        if (body.label != null && !/^[\p{L}\p{N} &/'+-]{2,40}$/u.test(body.label.trim())) {
+            return HttpResponse.json(
+                {
+                    detail: "A theme name is 2 to 40 letters, digits or spaces, and is not the name of a tracked brand.",
+                },
+                { status: 400 },
+            );
+        }
+        let kept = theme;
+        if (body.merge_into != null) {
+            const into = view.themes.find((t) => t.theme_key === body.merge_into);
+            if (!into) return notFound(body.merge_into);
+            into.phrases += theme.phrases;
+            view.themes = view.themes.filter((t) => t !== theme);
+            kept = into;
+        } else {
+            if (body.status != null) theme.status = body.status;
+            if (body.label != null) theme.label = body.label.trim();
+        }
+        return HttpResponse.json({
+            project_id: id,
+            theme_key: kept.theme_key,
+            label: kept.label,
+            proposed_label: kept.label,
+            status: kept.status,
+            model: "mock",
+            rubric_version: "mock",
+            cost_usd: 0,
+            created_at: "2026-09-14T09:00:00Z",
+            decided_by: body.decided_by ?? "",
+            decided_at: "2026-09-15T09:00:00Z",
+        } satisfies BrandTheme);
     }),
 ];
 

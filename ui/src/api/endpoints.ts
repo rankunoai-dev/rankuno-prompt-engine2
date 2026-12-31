@@ -73,6 +73,15 @@ export type TrendCell = Complete<Schemas["TrendCell"]>;
 export type TrendPoint = Complete<Schemas["TrendPoint"]>;
 export type TrendChange = Complete<Schemas["TrendChange"]>;
 export type TrendGrain = Schemas["TrendScope"]["grain"];
+// What the answers say, by theme (ADR 0041).
+export type BrandThemes = Complete<Schemas["BrandThemes"]>;
+export type ThemeRow = Complete<Schemas["ThemeRow"]>;
+export type ThemeTally = Complete<Schemas["ThemeTally"]>;
+export type ThemeQuote = Complete<Schemas["ThemeQuote"]>;
+export type ThemeCoverage = Complete<Schemas["ThemeCoverage"]>;
+export type BrandTheme = Complete<Schemas["BrandTheme"]>;
+export type ThemeRuling = Schemas["ThemeRuling"];
+export type ThemeStatus = Schemas["ThemeRow"]["status"];
 /**
  * The page's filters; an empty list or `null` keeps everything. `from` and
  * `to` are days (2026-12-01); either one set wins over `period`.
@@ -90,6 +99,10 @@ export interface BrandTrendFilters extends Omit<BrandFilters, "period"> {
     grain: TrendGrain;
     /** Count only the questions asked in every period shown. */
     matched: boolean;
+}
+/** The page's filters, and the brand whose sentences are quoted (`null`: the client). */
+export interface BrandThemeFilters extends BrandFilters {
+    brand: string | null;
 }
 export type ProjectAccess = Complete<Schemas["ProjectAccess"]>;
 export type ProjectCredentials = Schemas["ProjectCredentials"];
@@ -393,6 +406,22 @@ export const endpoints = {
         if (f.matched) qs.set("matched", "true");
         return http.get<BrandTrend>(`${p(id)}/brand-performance/trend?${qs.toString()}`, o);
     },
+    brandThemes: (id: string, f: BrandThemeFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period: f.period });
+        if (f.from) qs.set("from", f.from);
+        if (f.to) qs.set("to", f.to);
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        if (f.brand) qs.set("brand", f.brand);
+        return http.get<BrandThemes>(`${p(id)}/brand-performance/themes?${qs.toString()}`, o);
+    },
+    /** An owner's ruling on one theme. Calls no model and spends nothing. */
+    ruleTheme: (id: string, themeKey: string, body: ThemeRuling) =>
+        http.put<BrandTheme>(
+            `${p(id)}/brand-performance/themes/${encodeURIComponent(themeKey)}`,
+            body,
+        ),
     /** Small, pre-filtered logs go as JSON; see `uploadCrawlerLog` for big ones. */
     importCrawlerLog: (id: string, text: string, note: string) =>
         http.post<CrawlerImportResult>(`${p(id)}/crawler-logs/import`, { text, note }),
