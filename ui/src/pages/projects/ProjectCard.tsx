@@ -23,11 +23,12 @@ import { summariseDue } from "@/lib/due";
 interface Props {
     project: Project;
     running: boolean;
+    canManage: boolean;
     onEdit: (p: Project) => void;
     onDelete: (p: Project) => void;
 }
 
-export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
+export function ProjectCard({ project, running, canManage, onEdit, onDelete }: Props) {
     const navigate = useNavigate();
     const { data: results } = useResults(project.id);
     const { data: positions } = usePositions(project.id);
@@ -97,32 +98,34 @@ export function ProjectCard({ project, running, onEdit, onDelete }: Props) {
                         </Typography.Text>
                     </div>
                 </div>
-                <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                        items: [
-                            { key: "edit", icon: <EditOutlined />, label: "Edit" },
-                            {
-                                key: "delete",
-                                icon: <DeleteOutlined />,
-                                label: "Delete",
-                                danger: true,
+                {canManage && (
+                    <Dropdown
+                        trigger={["click"]}
+                        menu={{
+                            items: [
+                                { key: "edit", icon: <EditOutlined />, label: "Edit" },
+                                {
+                                    key: "delete",
+                                    icon: <DeleteOutlined />,
+                                    label: "Delete",
+                                    danger: true,
+                                },
+                            ],
+                            onClick: ({ key, domEvent }) => {
+                                domEvent.stopPropagation();
+                                if (key === "edit") onEdit(project);
+                                if (key === "delete") onDelete(project);
                             },
-                        ],
-                        onClick: ({ key, domEvent }) => {
-                            domEvent.stopPropagation();
-                            if (key === "edit") onEdit(project);
-                            if (key === "delete") onDelete(project);
-                        },
-                    }}
-                >
-                    <Button
-                        type="text"
-                        icon={<MoreOutlined />}
-                        aria-label={`Actions for ${project.name}`}
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                </Dropdown>
+                        }}
+                    >
+                        <Button
+                            type="text"
+                            icon={<MoreOutlined />}
+                            aria-label={`Actions for ${project.name}`}
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                    </Dropdown>
+                )}
             </div>
 
             <div>

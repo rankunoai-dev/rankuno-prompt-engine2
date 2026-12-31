@@ -8,9 +8,9 @@ Order of precedence on each request:
 
 2. ``Authorization: Basic <encoded>`` — checked against the site-wide
    ``CONTROL_PLANE_USER / CONTROL_PLANE_PASSWORD``. If valid, the request
-   proceeds as an analyst (``request.state.client_user`` is set to a synthetic
-   analyst user). The browser's native Basic auth prompt still works for the
-   team.
+   proceeds as a master user (``request.state.client_user`` is set to a
+   synthetic master). Basic auth works from API clients (curl, scripts) but
+   not from the browser UI, which only shows the Bearer login page.
 
 3. No header or unrecognised scheme:
    - ``/api/auth/login`` and ``/api/health`` are exempt — always pass.
@@ -42,11 +42,11 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 # Paths that never require authentication.
-_PUBLIC_PATHS: frozenset[str] = frozenset({HEALTH_PATH, "/api/auth/login", "/api/auth/config"})
+_PUBLIC_PATHS: frozenset[str] = frozenset({HEALTH_PATH, "/api/auth/login"})
 
 
-def _synthetic_analyst() -> ClientUserPublic:
-    """A virtual master user for Basic-auth sessions (the team)."""
+def _synthetic_master() -> ClientUserPublic:
+    """A synthetic master-role user for Basic-auth sessions (the team)."""
     now = datetime.now(UTC)
     return ClientUserPublic(
         id="__basic_auth__",
@@ -114,7 +114,7 @@ class ClientAuthMiddleware:
                 and self._basic_password
                 and credentials_match(auth_header, self._basic_user, self._basic_password)
             ):
-                user = _synthetic_analyst()
+                user = _synthetic_master()
             else:
                 await self._send_401(send, "Invalid credentials")
                 return

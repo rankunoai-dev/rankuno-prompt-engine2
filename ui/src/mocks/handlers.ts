@@ -1087,6 +1087,7 @@ const guardHandlers = [
 ];
 
 export const handlers = [
+    http.get("/api/auth/me", () => new HttpResponse(null, { status: 404 })),
     http.post("/api/export", ({ request }) => {
         const format = new URL(request.url).searchParams.get("format") ?? "pdf";
         return new HttpResponse("file", {

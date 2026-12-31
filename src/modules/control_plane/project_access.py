@@ -114,9 +114,11 @@ class AttemptLimiter:
     def _evict_stale(self) -> None:
         """Remove keys whose failures have all expired."""
         now = self._clock()
-        stale = [k for k, dq in self._failures.items() if not dq or now - dq[-1] >= self._window]
+        stale = [
+            k for k, dq in list(self._failures.items()) if not dq or now - dq[-1] >= self._window
+        ]
         for k in stale:
-            del self._failures[k]
+            self._failures.pop(k, None)
 
 
 class ProjectAccessGuard:

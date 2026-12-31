@@ -3,12 +3,13 @@
  *
  * On first mount it probes `/api/auth/me` to decide whether client auth is
  * active. If the probe succeeds, the user is authenticated and proceeds.
- * If it fails with 401, the login page shows. If the server returns a
- * non-401 error (e.g. the route doesn't exist because client auth is off),
- * the guard passes through — the app falls back to Basic auth as before.
+ * If it fails with 401, the login page shows. If the server returns 404
+ * (the route doesn't exist because client auth is off), the guard passes
+ * through — the app falls back to Basic auth as before.
  *
- * A network error shows a retryable error state when a session exists,
- * rather than silently disabling auth (which would leak cached data).
+ * Any other error (502/503, network failure) shows a retryable error state
+ * rather than silently disabling auth (which would persist authEnabled=false
+ * to sessionStorage and leave the user stuck).
  */
 import { useEffect, useState } from "react";
 import { Button, Result, Skeleton } from "antd";
@@ -31,58 +32,58 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         let cancelled = false;
         (async () => {
             try {
-                const cfgRes = await fetch("/api/auth/config");
-                if (cfgRes.ok) {
-                    const cfg = (await cfgRes.json()) as {
-                        has_demo_project?: boolean;
-                    };
-                    if (cfg.has_demo_project && !cancelled) {
-                        setDemoProjectId("__server__");
-                    }
-                }
-
                 if (token) {
                     const res = await fetch("/api/auth/me", {
                         headers: { Authorization: `Bearer ${token}` },
                     });
                     if (res.ok) {
                         if (!cancelled) {
+                            const data = (await res.json()) as { has_demo_project?: boolean };
+                            if (data.has_demo_project) setDemoProjectId("__server__");
                             setChecked(true);
                             setProbing(false);
                         }
                         return;
                     }
-                    if (res.status === 401) {
+                    if (res.status === 401 || res.status === 404) {
                         logout();
-                    } else if (!cancelled) {
-                        setError("Server error. Try again in a moment.");
-                        setProbing(false);
+                        if (!cancelled) setProbing(false);
                         return;
                     }
+                    // Server error (500/502/503): show retryable error.
+                    if (!cancelled) {
+                        setError("Server error. Try again in a moment.");
+                        setProbing(false);
+                    }
+                    return;
                 }
                 // No token — check if client auth is active.
                 const probe = await fetch("/api/auth/me");
                 if (probe.status === 401) {
+                    // Auth is active, show the login page.
                     if (!cancelled) {
                         setChecked(true);
                         setProbing(false);
                     }
                     return;
                 }
-                // Non-401 (e.g. 404): client auth is not active.
+                if (probe.status === 404) {
+                    // Route doesn't exist: client auth is not configured.
+                    if (!cancelled) {
+                        setChecked(false);
+                        setProbing(false);
+                    }
+                    return;
+                }
+                // Any other status (502, 503, etc.): don't persist authEnabled=false.
                 if (!cancelled) {
-                    setChecked(false);
+                    setError("Could not reach the server. Check your connection and try again.");
                     setProbing(false);
                 }
             } catch {
+                // Network failure: show retryable error regardless of token state.
                 if (!cancelled) {
-                    if (token) {
-                        setError(
-                            "Could not reach the server. Check your connection and try again.",
-                        );
-                    } else {
-                        setChecked(false);
-                    }
+                    setError("Could not reach the server. Check your connection and try again.");
                     setProbing(false);
                 }
             }

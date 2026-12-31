@@ -34,7 +34,7 @@ def _make_app(store, db, settings, *, client_auth: bool = False):
 
 
 def _create_project(tc, **overrides):
-    body = {"name": "GEP procurement", "client": CLIENT, **overrides}
+    body = {"name": "Test project", "client": CLIENT, **overrides}
     res = tc.post("/api/projects", json=body)
     assert res.status_code == 201, res.text
     return res.json()
@@ -317,7 +317,7 @@ class TestMasterRoleAndDemoProject:
 
     @pytest.fixture
     def tc_all(self, store, db, settings):
-        demo_proj = store.create_project(ProjectCreate(name="GEP demo", client=CLIENT))
+        demo_proj = store.create_project(ProjectCreate(name="Demo project", client=CLIENT))
 
         settings = settings.model_copy(
             update={
@@ -334,13 +334,13 @@ class TestMasterRoleAndDemoProject:
 
         p_other = store.create_project(ProjectCreate(name="Other project", client=CLIENT))
 
-        users.create_user(
+        m_user = users.create_user(
             ClientUserCreate(username="boss", password="secret123pass", role=ClientRole.MASTER)
         )
-        users.create_user(
+        a_user = users.create_user(
             ClientUserCreate(username="analyst2", password="secret123pass", role=ClientRole.ANALYST)
         )
-        users.create_user(
+        c_user = users.create_user(
             ClientUserCreate(
                 username="client2",
                 password="secret123pass",
@@ -360,15 +360,38 @@ class TestMasterRoleAndDemoProject:
             tc.master_token = m_login.token  # type: ignore[attr-defined]
             tc.analyst_token = a_login.token  # type: ignore[attr-defined]
             tc.client_token = c_login.token  # type: ignore[attr-defined]
+            tc.master_user_id = m_user.id  # type: ignore[attr-defined]
+            tc.analyst_user_id = a_user.id  # type: ignore[attr-defined]
+            tc.client_user_id = c_user.id  # type: ignore[attr-defined]
             yield tc
 
-    # -- auth/config is public and returns demo_project_id --
+    # -- auth/config requires auth and returns demo_project_id --
 
-    def test_auth_config_public(self, tc_all):
+    def test_auth_config_requires_auth(self, tc_all):
         resp = tc_all.get("/api/auth/config")
+        assert resp.status_code == 401
+
+    def test_auth_config_with_token(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            "/api/auth/config",
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
         assert resp.status_code == 200
         body = resp.json()
         assert body["client_auth_enabled"] is True
+        assert body["has_demo_project"] is True
+
+    # -- auth/me includes has_demo_project --
+
+    def test_me_includes_demo_project(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
         assert body["has_demo_project"] is True
 
     # -- master sees all projects --
@@ -479,18 +502,18 @@ class TestMasterRoleAndDemoProject:
         )
         assert resp.status_code == 200
 
-    def test_costs_requires_project_for_client(self, tc_all):
+    def test_costs_blocked_for_client(self, tc_all):
         tc = tc_all
         resp = tc.get("/api/costs", headers={"Authorization": f"Bearer {tc.client_token}"})
-        assert resp.status_code == 400
+        assert resp.status_code == 403
 
-    def test_costs_blocks_unassigned_project_for_client(self, tc_all):
+    def test_costs_blocked_for_client_with_project(self, tc_all):
         tc = tc_all
         resp = tc.get(
-            f"/api/costs?project_id={tc.demo_id}",
+            f"/api/costs?project_id={tc.other_id}",
             headers={"Authorization": f"Bearer {tc.client_token}"},
         )
-        assert resp.status_code == 404
+        assert resp.status_code == 403
 
     # -- client is read-only: mutating routes return 403 --
 
@@ -565,6 +588,38 @@ class TestMasterRoleAndDemoProject:
         )
         assert resp.status_code == 429
         assert "Retry-After" in resp.headers
+
+    # -- session invalidated on role change --
+
+    def test_session_invalidated_on_role_change(self, tc_all):
+        tc = tc_all
+        resp = tc.put(
+            f"/api/admin/users/{tc.client_user_id}",
+            json={"role": "analyst"},
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 200
+        resp = tc.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 401
+
+    # -- session invalidated on password change --
+
+    def test_session_invalidated_on_password_change(self, tc_all):
+        tc = tc_all
+        resp = tc.put(
+            f"/api/admin/users/{tc.analyst_user_id}",
+            json={"password": "newpassword12x"},
+            headers={"Authorization": f"Bearer {tc.master_token}"},
+        )
+        assert resp.status_code == 200
+        resp = tc.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {tc.analyst_token}"},
+        )
+        assert resp.status_code == 401
 
     # -- analyst blocked from admin routes (master-only) --
 

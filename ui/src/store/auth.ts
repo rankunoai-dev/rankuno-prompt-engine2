@@ -53,7 +53,7 @@ export function setIdentityChangeCallback(cb: () => void): void {
 
 export const useAuthStore = create<AuthState>()(
     persist(
-        (set) => ({
+        (set, get) => ({
             token: null,
             user: null,
             expiresAt: null,
@@ -64,7 +64,14 @@ export const useAuthStore = create<AuthState>()(
 
             login: (token, user, expiresAt) => {
                 _onIdentityChange?.();
-                set({ token, user, expiresAt, checked: true, authEnabled: true });
+                set({
+                    token,
+                    user,
+                    expiresAt,
+                    checked: true,
+                    authEnabled: true,
+                    uiMode: user.role === "client" ? "c-deliverable" : get().uiMode,
+                });
             },
             logout: () => {
                 _onIdentityChange?.();

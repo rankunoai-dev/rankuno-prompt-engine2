@@ -170,6 +170,31 @@ export async function postForFile(
     return { blob: await res.blob(), name: named?.[1] ?? null };
 }
 
+/** Authenticated file download: fetch with Bearer token, then save as blob. */
+export async function downloadFile(url: string): Promise<void> {
+    const headers: Record<string, string> = {};
+    const authToken = useAuthStore.getState().token;
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+        if (res.status === 401 && authToken) {
+            useAuthStore.getState().logout();
+        }
+        throw new ApiError(res.status, null, res.statusText);
+    }
+    const blob = await res.blob();
+    const named = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = named?.[1] ?? "download";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+    }, 100);
+}
+
 export const http = {
     get: <T>(path: string, opts?: RequestOptions) => request<T>("GET", path, undefined, opts),
     post: <T>(path: string, body?: unknown, opts?: RequestOptions) =>

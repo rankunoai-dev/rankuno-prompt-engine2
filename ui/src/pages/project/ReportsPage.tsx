@@ -37,6 +37,7 @@ import type {
     ReportRequest,
 } from "@/api/endpoints";
 import { endpoints } from "@/api/endpoints";
+import { downloadFile } from "@/api/client";
 import {
     useAlertHistory,
     useAlerts,
@@ -574,8 +575,15 @@ export function ReportsPage() {
                                 ) : undefined
                             }
                             disabled={row.state !== "done" || !!row.purged_at}
-                            href={endpoints.reportDownloadUrl(project.id, row.id, format)}
-                            download
+                            onClick={async () => {
+                                try {
+                                    await downloadFile(
+                                        endpoints.reportDownloadUrl(project.id, row.id, format),
+                                    );
+                                } catch {
+                                    message.error("Download failed.");
+                                }
+                            }}
                         >
                             {FORMAT_LABEL[format]}
                         </Button>

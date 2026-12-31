@@ -26,8 +26,11 @@ export function LoginPage() {
                 body: JSON.stringify(values),
             });
             if (!res.ok) {
-                const data = (await res.json().catch(() => null)) as { detail?: string } | null;
-                setError(data?.detail ?? "Login failed");
+                const data = (await res.json().catch(() => null)) as {
+                    detail?: unknown;
+                } | null;
+                const detail = data?.detail;
+                setError(typeof detail === "string" ? detail : "Login failed");
                 return;
             }
             const data = (await res.json()) as {

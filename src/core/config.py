@@ -79,11 +79,11 @@ class Settings(BaseSettings):
         description="When true, the app accepts Bearer-token login (c-deliverable client "
         "accounts) alongside Basic auth. When false the app behaves as before.",
     )
-    client_bootstrap_password: str | None = Field(
+    client_bootstrap_password: SecretStr | None = Field(
         default=None,
         description="When CLIENT_AUTH_ENABLED and no users exist yet, the app seeds a "
-        "master account (username: admin) with this password. Leave unset once "
-        "the first master exists.",
+        "master account (username: admin) with this password (minimum 12 "
+        "characters). Leave unset once the first master exists.",
     )
     demo_project_id: str | None = Field(
         default=None,

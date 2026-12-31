@@ -154,19 +154,29 @@ def create_app(
     if active.client_auth_enabled:
         users = UserStore(active.tracker_db_path)
         users.cleanup_expired()
-        bootstrap_pw = active.client_bootstrap_password
-        if bootstrap_pw and not users.has_users():
-            from src.modules.control_plane.client_auth import ClientUserCreate
-
-            users.create_user(
-                ClientUserCreate(
-                    username="admin",
-                    password=bootstrap_pw,
-                    display_name="Bootstrap admin",
-                    role=ClientRole.MASTER,
+        bootstrap_secret = active.client_bootstrap_password
+        if bootstrap_secret and not users.has_users():
+            bootstrap_pw = bootstrap_secret.get_secret_value()
+            if len(bootstrap_pw) < 12:
+                _logger.error(
+                    "bootstrap_password_too_short",
+                    extra={"min_length": 12, "actual_length": len(bootstrap_pw)},
                 )
-            )
-            _logger.info("bootstrap_master_created")
+            else:
+                from src.modules.control_plane.client_auth import ClientUserCreate
+
+                try:
+                    users.create_user(
+                        ClientUserCreate(
+                            username="admin",
+                            password=bootstrap_pw,
+                            display_name="Bootstrap admin",
+                            role=ClientRole.MASTER,
+                        )
+                    )
+                    _logger.info("bootstrap_master_created")
+                except ValueError:
+                    pass
         basic_user = str(active.control_plane_user) if active.basic_auth_configured else None
         basic_pw = (
             active.control_plane_password.get_secret_value()
@@ -613,10 +623,9 @@ def create_app(
         """
         client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
         if client_user is not None and client_user.role == ClientRole.CLIENT:
-            if project_id is None:
-                raise ValueError("Client users must specify a project_id.")
-            if project_id not in client_user.project_ids:
-                raise KeyError(project_id)
+            raise HTTPException(
+                status_code=403, detail="Cost data is not available for client accounts"
+            )
         run_ids: list[str] | None = None
         if project_id is not None:
             project = store.get_project(project_id)

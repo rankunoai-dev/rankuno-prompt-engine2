@@ -63,9 +63,14 @@ export function clearToken(projectId: string): void {
     write(next);
 }
 
+/** Clear all stored project credentials (called on identity change). */
+export function clearAllProjectTokens(): void {
+    write({});
+}
+
 /** Test helper: forget every credential and any registered dialog. */
 export function resetProjectAuth(): void {
-    write({});
+    clearAllProjectTokens();
     handler = null;
     pending.clear();
 }

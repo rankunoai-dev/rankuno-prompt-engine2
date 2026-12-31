@@ -148,6 +148,7 @@ export function ProjectsPage() {
                                 <ProjectCard
                                     project={p}
                                     running={!!active?.some((j) => j.project_id === p.id)}
+                                    canManage={canManage}
                                     onEdit={(proj) => {
                                         setEditing(proj);
                                         setFormOpen(true);

@@ -295,6 +295,13 @@ class UserStore:
             if body.role not in ClientRole.ALL:
                 msg = f"Invalid role {body.role!r}"
                 raise ValueError(msg)
+            if body.role != ClientRole.MASTER and user.role == ClientRole.MASTER:
+                with self._connect() as conn:
+                    count = conn.execute(
+                        "SELECT COUNT(*) FROM client_users WHERE role = 'master'"
+                    ).fetchone()
+                if count and count[0] <= 1:
+                    raise ValueError("Cannot demote the last master account")
             updates.append("role = ?")
             params.append(body.role)
         if body.project_ids is not None:
@@ -325,11 +332,17 @@ class UserStore:
 
     def delete_user(self, user_id: str) -> None:
         """Delete a user and all their sessions."""
+        user = self.get_user(user_id)
+        if user.role == ClientRole.MASTER:
+            with self._connect() as conn:
+                count = conn.execute(
+                    "SELECT COUNT(*) FROM client_users WHERE role = 'master'"
+                ).fetchone()
+            if count and count[0] <= 1:
+                raise ValueError("Cannot delete the last master account")
         with self._connect() as conn:
             conn.execute("DELETE FROM client_sessions WHERE user_id = ?", (user_id,))
-            deleted = conn.execute("DELETE FROM client_users WHERE id = ?", (user_id,)).rowcount
-        if not deleted:
-            raise KeyError(user_id)
+            conn.execute("DELETE FROM client_users WHERE id = ?", (user_id,))
 
     # -- Sessions ----------------------------------------------------------
 

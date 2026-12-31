@@ -50,7 +50,6 @@ def register_client_routes(
 ) -> None:
     """Mount the auth and user-management routes on the app."""
     _login_limiter = AttemptLimiter(max_failures=5, window_seconds=300.0)
-    _ip_limiter = AttemptLimiter(max_failures=20, window_seconds=300.0)
 
     # -- Helpers -----------------------------------------------------------
 
@@ -79,13 +78,6 @@ def register_client_routes(
     @app.post("/api/auth/login", response_model=LoginResponse)
     def login(body: LoginRequest, request: Request) -> LoginResponse | JSONResponse:
         client_ip = request.client.host if request.client else "unknown"
-        ip_wait = _ip_limiter.retry_after(client_ip)
-        if ip_wait is not None:
-            return JSONResponse(
-                status_code=429,
-                content={"detail": "Too many login attempts. Try again later."},
-                headers={"Retry-After": str(ip_wait)},
-            )
         key = f"{body.username}:{client_ip}"
         wait = _login_limiter.retry_after(key)
         if wait is not None:
@@ -97,18 +89,17 @@ def register_client_routes(
         result = users.login(body.username, body.password.get_secret_value())
         if result is None:
             _login_limiter.record_failure(key)
-            _ip_limiter.record_failure(client_ip)
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid username or password."},
             )
-        _login_limiter.reset(key)
-        _ip_limiter.reset(client_ip)
         return result
 
-    @app.get("/api/auth/me", response_model=ClientUserPublic)
-    def me(user: ClientUserPublic = Depends(_require_user)) -> ClientUserPublic:  # noqa: B008
-        return user
+    @app.get("/api/auth/me")
+    def me(user: ClientUserPublic = Depends(_require_user)) -> JSONResponse:  # noqa: B008
+        data = user.model_dump(mode="json")
+        data["has_demo_project"] = demo_project_id is not None
+        return JSONResponse(data)
 
     @app.post("/api/auth/logout", status_code=204)
     def logout(request: Request) -> None:
@@ -117,9 +108,9 @@ def register_client_routes(
             token = auth[7:].strip()
             users.logout(token)
 
-    @app.get("/api/auth/config")
+    @app.get("/api/auth/config", dependencies=[Depends(_require_user)])
     def auth_config() -> JSONResponse:
-        """Public: tells the UI which features are active."""
+        """Authenticated: tells the UI which features are active."""
         return JSONResponse(
             {
                 "client_auth_enabled": True,
@@ -209,4 +200,6 @@ def register_client_routes(
             users.delete_user(user_id)
         except KeyError:
             return JSONResponse(status_code=404, content={"detail": "User not found"})
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
         return Response(status_code=204)
