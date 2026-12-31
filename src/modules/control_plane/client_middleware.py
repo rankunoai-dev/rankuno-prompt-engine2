@@ -141,8 +141,9 @@ class ClientAuthMiddleware:
             not path.startswith("/api/")
             and not path.startswith("/assets/")
             and not path.startswith("/reports/")
-            and not path.startswith("/docs/")
+            and not path.startswith("/docs")
             and not path.startswith("/legacy")
+            and not path.startswith("/redoc")
             and path != "/openapi.json"
             and "." not in path.split("/")[-1]
         )

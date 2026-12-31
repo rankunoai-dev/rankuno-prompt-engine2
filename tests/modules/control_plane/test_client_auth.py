@@ -48,7 +48,7 @@ def _create_project(tc, **overrides):
 class TestUserStore:
     def test_create_and_get(self, users):
         body = ClientUserCreate(
-            username="alice", password="secret123", display_name="Alice", role=ClientRole.CLIENT
+            username="alice", password="secret123pass", display_name="Alice", role=ClientRole.CLIENT
         )
         user = users.create_user(body)
         assert user.username == "alice"
@@ -59,35 +59,35 @@ class TestUserStore:
         assert fetched.id == user.id
 
     def test_duplicate_username(self, users):
-        body = ClientUserCreate(username="bob", password="secret123")
+        body = ClientUserCreate(username="bob", password="secret123pass")
         users.create_user(body)
         with pytest.raises(ValueError, match="already taken"):
             users.create_user(body)
 
     def test_case_insensitive_lookup(self, users):
-        users.create_user(ClientUserCreate(username="Carol", password="secret123"))
+        users.create_user(ClientUserCreate(username="Carol", password="secret123pass"))
         assert users.get_user_by_username("carol") is not None
         assert users.get_user_by_username("CAROL") is not None
 
     def test_login_valid(self, users):
         users.create_user(
-            ClientUserCreate(username="dave", password="mypassword", role=ClientRole.ANALYST)
+            ClientUserCreate(username="dave", password="mypassword12x", role=ClientRole.ANALYST)
         )
-        resp = users.login("dave", "mypassword")
+        resp = users.login("dave", "mypassword12x")
         assert resp is not None
         assert resp.user.username == "dave"
         assert len(resp.token) > 20
 
     def test_login_wrong_password(self, users):
-        users.create_user(ClientUserCreate(username="eve", password="correct"))
+        users.create_user(ClientUserCreate(username="eve", password="correct12pass"))
         assert users.login("eve", "wrong") is None
 
     def test_login_nonexistent_user(self, users):
         assert users.login("nobody", "pass") is None
 
     def test_validate_token(self, users):
-        users.create_user(ClientUserCreate(username="frank", password="secret123"))
-        resp = users.login("frank", "secret123")
+        users.create_user(ClientUserCreate(username="frank", password="secret123pass"))
+        resp = users.login("frank", "secret123pass")
         assert resp is not None
         validated = users.validate_token(resp.token)
         assert validated is not None
@@ -97,15 +97,15 @@ class TestUserStore:
         assert users.validate_token("bogus-token") is None
 
     def test_logout_invalidates_token(self, users):
-        users.create_user(ClientUserCreate(username="grace", password="secret123"))
-        resp = users.login("grace", "secret123")
+        users.create_user(ClientUserCreate(username="grace", password="secret123pass"))
+        resp = users.login("grace", "secret123pass")
         assert resp is not None
         users.logout(resp.token)
         assert users.validate_token(resp.token) is None
 
     def test_delete_user_cascades_sessions(self, users):
-        user = users.create_user(ClientUserCreate(username="heidi", password="secret123"))
-        resp = users.login("heidi", "secret123")
+        user = users.create_user(ClientUserCreate(username="heidi", password="secret123pass"))
+        resp = users.login("heidi", "secret123pass")
         assert resp is not None
         users.delete_user(user.id)
         assert users.validate_token(resp.token) is None
@@ -117,7 +117,10 @@ class TestUserStore:
 
         user = users.create_user(
             ClientUserCreate(
-                username="ivan", password="secret123", project_ids=["p1"], role=ClientRole.CLIENT
+                username="ivan",
+                password="secret123pass",
+                project_ids=["p1"],
+                role=ClientRole.CLIENT,
             )
         )
         updated = users.update_user(
@@ -128,7 +131,7 @@ class TestUserStore:
 
     def test_has_users(self, users):
         assert users.has_users() is False
-        users.create_user(ClientUserCreate(username="judy", password="secret123"))
+        users.create_user(ClientUserCreate(username="judy", password="secret123pass"))
         assert users.has_users() is True
 
 
@@ -182,19 +185,19 @@ class TestProjectIsolation:
 
         # Create an analyst and a client user
         users.create_user(
-            ClientUserCreate(username="analyst1", password="secret123", role=ClientRole.ANALYST)
+            ClientUserCreate(username="analyst1", password="secret123pass", role=ClientRole.ANALYST)
         )
         users.create_user(
             ClientUserCreate(
                 username="client1",
-                password="secret123",
+                password="secret123pass",
                 role=ClientRole.CLIENT,
                 project_ids=[p1.id],
             )
         )
 
-        analyst_login = users.login("analyst1", "secret123")
-        client_login = users.login("client1", "secret123")
+        analyst_login = users.login("analyst1", "secret123pass")
+        client_login = users.login("client1", "secret123pass")
         assert analyst_login is not None
         assert client_login is not None
 
@@ -332,23 +335,23 @@ class TestMasterRoleAndDemoProject:
         p_other = store.create_project(ProjectCreate(name="Other project", client=CLIENT))
 
         users.create_user(
-            ClientUserCreate(username="boss", password="secret123", role=ClientRole.MASTER)
+            ClientUserCreate(username="boss", password="secret123pass", role=ClientRole.MASTER)
         )
         users.create_user(
-            ClientUserCreate(username="analyst2", password="secret123", role=ClientRole.ANALYST)
+            ClientUserCreate(username="analyst2", password="secret123pass", role=ClientRole.ANALYST)
         )
         users.create_user(
             ClientUserCreate(
                 username="client2",
-                password="secret123",
+                password="secret123pass",
                 role=ClientRole.CLIENT,
                 project_ids=[p_other.id],
             )
         )
 
-        m_login = users.login("boss", "secret123")
-        a_login = users.login("analyst2", "secret123")
-        c_login = users.login("client2", "secret123")
+        m_login = users.login("boss", "secret123pass")
+        a_login = users.login("analyst2", "secret123pass")
+        c_login = users.login("client2", "secret123pass")
         assert m_login and a_login and c_login
 
         with TestClient(app) as tc:
@@ -390,7 +393,7 @@ class TestMasterRoleAndDemoProject:
         tc = tc_all
         resp = tc.post(
             "/api/admin/users",
-            json={"username": "newguy", "password": "secret123"},
+            json={"username": "newguy", "password": "secret123pass"},
             headers={"Authorization": f"Bearer {tc.master_token}"},
         )
         assert resp.status_code == 201
@@ -526,13 +529,50 @@ class TestMasterRoleAndDemoProject:
         resp = tc_all.get("/openapi.json")
         assert resp.status_code == 401
 
+    # -- client blocked from credentials route --
+
+    def test_client_cannot_set_credentials(self, tc_all):
+        tc = tc_all
+        resp = tc.put(
+            f"/api/projects/{tc.other_id}/credentials",
+            json={"owner": "hacker", "password": "pwned1234567"},
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 403
+
+    # -- client blocked from atlas data --
+
+    def test_client_blocked_from_atlas_data(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            "/docs/prompt-atlas-data.json",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 403
+
+    # -- login throttling --
+
+    def test_login_throttle_returns_429(self, tc_all):
+        tc = tc_all
+        for _ in range(5):
+            tc.post(
+                "/api/auth/login",
+                json={"username": "boss", "password": "wrongpassword1"},
+            )
+        resp = tc.post(
+            "/api/auth/login",
+            json={"username": "boss", "password": "wrongpassword1"},
+        )
+        assert resp.status_code == 429
+        assert "Retry-After" in resp.headers
+
     # -- analyst blocked from admin routes (master-only) --
 
     def test_analyst_cannot_create_user(self, tc_all):
         tc = tc_all
         resp = tc.post(
             "/api/admin/users",
-            json={"username": "sneaky", "password": "secret123"},
+            json={"username": "sneaky", "password": "secret123pass"},
             headers={"Authorization": f"Bearer {tc.analyst_token}"},
         )
         assert resp.status_code == 403

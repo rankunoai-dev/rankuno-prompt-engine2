@@ -153,6 +153,7 @@ def create_app(
     users: UserStore | None = None
     if active.client_auth_enabled:
         users = UserStore(active.tracker_db_path)
+        users.cleanup_expired()
         basic_user = str(active.control_plane_user) if active.basic_auth_configured else None
         basic_pw = (
             active.control_plane_password.get_secret_value()
@@ -213,6 +214,7 @@ def create_app(
         store,
         store_settings,
         project_read=project_read,
+        reject_client=Depends(_reject_client),
     )
     project_write = [
         Depends(_project_isolation),
@@ -252,8 +254,7 @@ def create_app(
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
         projects = [p for p in store.list_projects() if lob is None or p.client.lob == lob]
         if client_user is not None and client_user.role == ClientRole.CLIENT:
-            allowed = set(client_user.project_ids)
-            projects = [p for p in projects if p.id in allowed]
+            raise HTTPException(status_code=403, detail="Client accounts cannot access atlas data")
         domains = sorted({d for p in projects for d in p.client.domains})
         competitors = sorted({d for p in projects for d in p.client.competitor_domains})
         try:

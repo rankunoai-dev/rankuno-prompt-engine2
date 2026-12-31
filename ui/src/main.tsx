@@ -5,12 +5,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "./app/ThemeProvider";
 import { App } from "./App";
+import { setIdentityChangeCallback } from "./store/auth";
+import { resetAnonymization } from "./lib/anonymize";
 import "./app/global.css";
 
 export const queryClient = new QueryClient({
     defaultOptions: {
         queries: { retry: 1, staleTime: 10_000, refetchOnWindowFocus: false },
     },
+});
+
+setIdentityChangeCallback(() => {
+    queryClient.clear();
+    resetAnonymization();
 });
 
 async function boot(): Promise<void> {

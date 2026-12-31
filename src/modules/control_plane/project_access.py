@@ -178,10 +178,14 @@ def register_project_access(
     settings: Callable[[], Settings],
     *,
     project_read: Sequence[Any] | None = None,
+    reject_client: Any | None = None,
 ) -> ProjectAccessGuard:
     """Install the access routes and error handlers; return the guard for write routes."""
     guard = ProjectAccessGuard(store, settings)
     read_guard = list(project_read) if project_read else []
+    write_guard = list(read_guard)
+    if reject_client is not None:
+        write_guard.append(reject_client)
 
     @app.exception_handler(ProjectLocked)
     async def _locked(_: Request, exc: ProjectLocked) -> JSONResponse:
@@ -219,7 +223,7 @@ def register_project_access(
     @app.put(
         "/api/projects/{project_id}/credentials",
         response_model=ProjectAccess,
-        dependencies=read_guard,
+        dependencies=write_guard,
     )
     def set_project_credentials(
         project_id: str, body: ProjectCredentials, request: Request

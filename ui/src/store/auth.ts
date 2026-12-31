@@ -1,5 +1,5 @@
 /**
- * Client auth state (Zustand, persisted to localStorage).
+ * Client auth state (Zustand, persisted to sessionStorage).
  *
  * When client auth is active the app stores a Bearer token and the user
  * profile returned by `/api/auth/login`. The token is injected into every
@@ -8,11 +8,10 @@
  *
  * The `uiMode` controls which interface the user sees:
  * - `c-deliverable`: simple client screens (their projects only)
- * - `beta-v`: full analyst UI (master sees all; clients see only the demo
- *   project with anonymized entity names)
+ * - `beta-v`: full analyst UI (all projects for master/analyst)
  */
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 export type ClientRole = "client" | "analyst" | "master";
 export type UiMode = "c-deliverable" | "beta-v";
@@ -45,6 +44,13 @@ interface AuthState {
     setUiMode: (mode: UiMode) => void;
 }
 
+let _onIdentityChange: (() => void) | null = null;
+
+/** Register a callback fired on login and logout to clear external caches. */
+export function setIdentityChangeCallback(cb: () => void): void {
+    _onIdentityChange = cb;
+}
+
 export const useAuthStore = create<AuthState>()(
     persist(
         (set) => ({
@@ -56,15 +62,21 @@ export const useAuthStore = create<AuthState>()(
             demoProjectId: null,
             uiMode: "c-deliverable",
 
-            login: (token, user, expiresAt) =>
-                set({ token, user, expiresAt, checked: true, authEnabled: true }),
-            logout: () => set({ token: null, user: null, expiresAt: null }),
+            login: (token, user, expiresAt) => {
+                _onIdentityChange?.();
+                set({ token, user, expiresAt, checked: true, authEnabled: true });
+            },
+            logout: () => {
+                _onIdentityChange?.();
+                set({ token: null, user: null, expiresAt: null });
+            },
             setChecked: (authEnabled) => set({ checked: true, authEnabled }),
             setDemoProjectId: (demoProjectId) => set({ demoProjectId }),
             setUiMode: (uiMode) => set({ uiMode }),
         }),
         {
             name: "prompt-engine-auth",
+            storage: createJSONStorage(() => sessionStorage),
             partialize: (s) => ({
                 token: s.token,
                 user: s.user,

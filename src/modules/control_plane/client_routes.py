@@ -30,6 +30,7 @@ from src.modules.control_plane.client_auth import (
     LoginResponse,
     UserStore,
 )
+from src.modules.control_plane.project_access import AttemptLimiter
 from src.modules.control_plane.store import ProjectStore
 
 __all__ = ["register_client_routes"]
@@ -48,6 +49,8 @@ def register_client_routes(
     demo_project_id: str | None = None,
 ) -> None:
     """Mount the auth and user-management routes on the app."""
+    _login_limiter = AttemptLimiter(max_failures=5, window_seconds=300.0)
+
     # -- Helpers -----------------------------------------------------------
 
     def _current_user(request: Request) -> ClientUserPublic | None:
@@ -73,13 +76,24 @@ def register_client_routes(
     # -- Auth routes -------------------------------------------------------
 
     @app.post("/api/auth/login", response_model=LoginResponse)
-    def login(body: LoginRequest) -> LoginResponse | JSONResponse:
+    def login(body: LoginRequest, request: Request) -> LoginResponse | JSONResponse:
+        client_ip = request.client.host if request.client else "unknown"
+        key = f"{body.username}:{client_ip}"
+        wait = _login_limiter.retry_after(key)
+        if wait is not None:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts. Try again later."},
+                headers={"Retry-After": str(wait)},
+            )
         result = users.login(body.username, body.password.get_secret_value())
         if result is None:
+            _login_limiter.record_failure(key)
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid username or password."},
             )
+        _login_limiter.reset(key)
         return result
 
     @app.get("/api/auth/me", response_model=ClientUserPublic)

@@ -7,10 +7,11 @@
  * non-401 error (e.g. the route doesn't exist because client auth is off),
  * the guard passes through — the app falls back to Basic auth as before.
  *
- * Also fetches `/api/auth/config` to learn the demo project ID.
+ * A network error shows a retryable error state rather than silently
+ * disabling auth (which would leak cached data).
  */
 import { useEffect, useState } from "react";
-import { Skeleton } from "antd";
+import { Button, Result, Skeleton } from "antd";
 import { useAuthStore } from "@/store/auth";
 import { LoginPage } from "@/pages/LoginPage";
 
@@ -22,13 +23,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const setDemoProjectId = useAuthStore((s) => s.setDemoProjectId);
     const logout = useAuthStore((s) => s.logout);
     const [probing, setProbing] = useState(!checked);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (checked) return;
         let cancelled = false;
         (async () => {
             try {
-                // Fetch config (public endpoint) to know if demo project exists.
                 const cfgRes = await fetch("/api/auth/config");
                 if (cfgRes.ok) {
                     const cfg = (await cfgRes.json()) as {
@@ -52,7 +53,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                     }
                     logout();
                 }
-                // No token — check if client auth is active.
                 const probe = await fetch("/api/auth/me");
                 if (probe.status === 401) {
                     if (!cancelled) {
@@ -61,13 +61,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                     }
                     return;
                 }
+                // Non-401 (e.g. 404): client auth is not active.
                 if (!cancelled) {
                     setChecked(false);
                     setProbing(false);
                 }
             } catch {
+                // Network error — do NOT set authEnabled=false (would leak data).
                 if (!cancelled) {
-                    setChecked(false);
+                    setError("Could not reach the server. Check your connection and try again.");
                     setProbing(false);
                 }
             }
@@ -78,6 +80,27 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }, [checked, token, logout, setChecked, setDemoProjectId]);
 
     if (probing) return <Skeleton active paragraph={{ rows: 4 }} style={{ padding: 40 }} />;
+
+    if (error)
+        return (
+            <Result
+                status="error"
+                title="Connection failed"
+                subTitle={error}
+                extra={
+                    <Button
+                        type="primary"
+                        onClick={() => {
+                            setError(null);
+                            setProbing(true);
+                            useAuthStore.setState({ checked: false });
+                        }}
+                    >
+                        Retry
+                    </Button>
+                }
+            />
+        );
 
     if (authEnabled && !token) return <LoginPage />;
 

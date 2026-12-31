@@ -39,6 +39,8 @@ __all__ = [
     "ClientSession",
     "ClientUser",
     "ClientUserCreate",
+    "ClientUserPublic",
+    "ClientUserUpdate",
     "LoginRequest",
     "LoginResponse",
     "UserStore",
@@ -122,7 +124,7 @@ class ClientUserCreate(StrictModel):
     """POST /api/admin/users body."""
 
     username: str = Field(min_length=1, max_length=120)
-    password: SecretStr = Field(min_length=6)
+    password: SecretStr = Field(min_length=12)
     display_name: str = Field(default="", max_length=200)
     role: str = Field(default=ClientRole.CLIENT)
     project_ids: list[str] = Field(default_factory=list)
@@ -134,7 +136,7 @@ class ClientUserUpdate(StrictModel):
     display_name: str | None = None
     role: str | None = None
     project_ids: list[str] | None = None
-    password: SecretStr | None = Field(default=None, min_length=6)
+    password: SecretStr | None = Field(default=None, min_length=12)
 
 
 class ClientSession(StrictModel):
@@ -355,7 +357,7 @@ class UserStore:
             )
         _logger.info(
             "client_login_ok",
-            extra={"username": username, "user_id": user.id, "role": user.role},
+            extra={"user_id": user.id, "role": user.role},
         )
         return LoginResponse(token=token, user=user.public(), expires_at=expires_at)
 
