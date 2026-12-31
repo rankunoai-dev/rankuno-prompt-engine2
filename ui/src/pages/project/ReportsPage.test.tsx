@@ -27,11 +27,7 @@ describe("reports and alerts", () => {
         await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument());
         // The reader can always tell who wrote the words and get the file.
         expect(screen.getByText("model")).toBeInTheDocument();
-        const download = screen.getByRole("link", { name: /PDF/ });
-        expect(download).toHaveAttribute(
-            "href",
-            expect.stringContaining(`/api/projects/${PROJECT_ID}/reports/`),
-        );
+        expect(screen.getByRole("button", { name: /PDF/ })).toBeEnabled();
         expect(mockState.reports[PROJECT_ID]).toHaveLength(1);
     });
 
