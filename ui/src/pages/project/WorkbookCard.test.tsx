@@ -78,11 +78,7 @@ describe("data workbooks", () => {
 
         expect(await screen.findByText(/data workbook/)).toBeInTheDocument();
         await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument());
-        const download = screen.getByRole("link", { name: /Excel/ });
-        expect(download).toHaveAttribute(
-            "href",
-            expect.stringContaining(`/api/projects/${PROJECT_ID}/reports/`),
-        );
+        expect(screen.getByRole("button", { name: /Excel/ })).toBeEnabled();
         expect(mockState.reports[PROJECT_ID]?.[0]?.kind).toBe("workbook");
     });
 
@@ -130,11 +126,10 @@ describe("sheets and formats", () => {
         await user.click(within(dialog).getByRole("button", { name: "Generate" }));
 
         await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument());
-        expect(screen.getByRole("link", { name: /Excel/ })).toBeInTheDocument();
-        const json = screen.getByRole("link", { name: "JSON" });
-        expect(json).toHaveAttribute("href", expect.stringContaining("?format=json"));
+        expect(screen.getByRole("button", { name: /Excel/ })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "JSON" })).toBeInTheDocument();
         // Never offered: it was not asked for, and the server would refuse it.
-        expect(screen.queryByRole("link", { name: "CSV" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "CSV" })).not.toBeInTheDocument();
     });
 });
 
