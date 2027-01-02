@@ -44,6 +44,10 @@ ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 # Paths that never require authentication.
 _PUBLIC_PATHS: frozenset[str] = frozenset({HEALTH_PATH, "/api/auth/login"})
 
+# SPA routes served unauthenticated so the login page can load.
+_SPA_ROOTS: frozenset[str] = frozenset({"/", "/projects", "/atlas", "/trends", "/costs"})
+_SPA_PREFIXES: tuple[str, ...] = ("/projects/",)
+
 
 def _synthetic_master() -> ClientUserPublic:
     """A synthetic master-role user for Basic-auth sessions (the team)."""
@@ -133,20 +137,10 @@ class ClientAuthMiddleware:
 
     @staticmethod
     def _is_ui_path(path: str) -> bool:
-        """True only for the SPA shell (login page) — nothing else passes unauthenticated."""
-        # Only the root (SPA entry) passes without auth so the login page loads.
-        # /docs/*, /openapi.json, /reports/*, /legacy are data-bearing and must
-        # stay behind auth.
-        return path == "/" or (
-            not path.startswith("/api/")
-            and not path.startswith("/assets/")
-            and not path.startswith("/reports/")
-            and not path.startswith("/docs")
-            and not path.startswith("/legacy")
-            and not path.startswith("/redoc")
-            and path != "/openapi.json"
-            and "." not in path.split("/")[-1]
-        )
+        """Allow-list of SPA routes that load unauthenticated (the login page)."""
+        if path in _SPA_ROOTS:
+            return True
+        return any(path.startswith(p) for p in _SPA_PREFIXES)
 
     @staticmethod
     async def _send_401(send: Send, detail: str) -> None:

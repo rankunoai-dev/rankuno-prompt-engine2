@@ -12,7 +12,8 @@ from src.modules.control_plane.app import create_app
 from src.modules.control_plane.client_auth import ClientRole, ClientUserCreate, UserStore
 from src.modules.control_plane.jobs import JobManager
 from src.modules.control_plane.runner import ProjectRunner
-from src.modules.control_plane.schemas import ProjectCreate
+from src.modules.control_plane.schemas import ProjectCreate, ProjectRunRecord, SamplingSummary
+from src.modules.prompt_tracking.schemas import TrackerRunSummary
 from tests.modules.control_plane.conftest import CLIENT, NOW
 from tests.modules.control_plane.test_runner import FakePipeline
 
@@ -356,6 +357,56 @@ class TestMasterRoleAndDemoProject:
         c_login = users.login("client2", "secret123pass")
         assert m_login and a_login and c_login
 
+        # Seed a run row so cost-hiding tests iterate at least once.
+        from datetime import timedelta
+
+        db.record_run(
+            TrackerRunSummary(
+                run_id="run_seed_0001",
+                lob=CLIENT["lob"],
+                brand_name=CLIENT["brand_name"],
+                started_at=NOW - timedelta(hours=1),
+                finished_at=NOW,
+                candidates_generated=0,
+                candidates_kept=0,
+                prompts_selected=5,
+                engine_calls=10,
+                failed_engine_calls=0,
+                estimated_cost_usd=0.42,
+                semrush_units=0,
+                report_path="/reports/test.pdf",
+            )
+        )
+
+        # Seed a crawl with sampling so the crawls cost-hiding test iterates.
+        runner._positions.record_project_run(
+            ProjectRunRecord(
+                id="crawl_seed_01",
+                project_id=p_other.id,
+                started_at=NOW - timedelta(hours=1),
+                finished_at=NOW,
+                run_ids=["run_seed_0001"],
+                prompts_run=5,
+                batches=1,
+                statuses=["SUCCESS"],
+                full=True,
+                sampling=SamplingSummary(
+                    policy="fixed",
+                    pairs=10,
+                    due_pairs=5,
+                    stretched_pairs=2,
+                    skipped_pairs=3,
+                    boosted_pairs=0,
+                    calls_planned=7,
+                    calls_baseline=10,
+                    calls_saved=3,
+                    calls_boosted=0,
+                    est_cost_planned_usd=0.18,
+                    est_cost_baseline_usd=0.25,
+                ),
+            )
+        )
+
         with TestClient(app) as tc:
             tc.demo_id = demo_proj.id  # type: ignore[attr-defined]
             tc.other_id = p_other.id  # type: ignore[attr-defined]
@@ -664,7 +715,9 @@ class TestMasterRoleAndDemoProject:
             headers={"Authorization": f"Bearer {tc.client_token}"},
         )
         assert resp.status_code == 200
-        for row in resp.json():
+        rows = resp.json()
+        assert len(rows) > 0
+        for row in rows:
             assert row.get("estimated_cost_usd") is None
             assert row.get("report_path") is None
 
@@ -677,11 +730,26 @@ class TestMasterRoleAndDemoProject:
             headers={"Authorization": f"Bearer {tc.client_token}"},
         )
         assert resp.status_code == 200
-        for rec in resp.json():
+        rows = resp.json()
+        assert len(rows) > 0
+        for rec in rows:
             sampling = rec.get("sampling")
             if sampling is not None:
                 assert sampling.get("est_cost_planned_usd") is None
                 assert sampling.get("est_cost_baseline_usd") is None
+
+    # -- /sampling route strips cost fields for CLIENT --
+
+    def test_client_sampling_hides_costs(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.other_id}/sampling",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 200
+        summary = resp.json()["summary"]
+        assert summary["est_cost_planned_usd"] is None
+        assert summary["est_cost_baseline_usd"] is None
 
     # -- login throttle normalises username case --
 
@@ -761,27 +829,61 @@ class TestJobsIsolation:
 
         users.create_user(
             ClientUserCreate(
+                username="master_j",
+                password="secret123pass",
+                role=ClientRole.MASTER,
+            )
+        )
+        users.create_user(
+            ClientUserCreate(
                 username="client_a",
                 password="secret123pass",
                 role=ClientRole.CLIENT,
                 project_ids=[p1.id],
             )
         )
-        login = users.login("client_a", "secret123pass")
-        assert login is not None
+        m_login = users.login("master_j", "secret123pass")
+        c_login = users.login("client_a", "secret123pass")
+        assert m_login and c_login
+
+        # Submit one job per project so filtering tests iterate.
+        j1 = jobs.submit(p1.id)
+        j2 = jobs.submit(p2.id)
 
         with TestClient(app) as tc:
             tc.p1_id = p1.id  # type: ignore[attr-defined]
             tc.p2_id = p2.id  # type: ignore[attr-defined]
-            tc.token = login.token  # type: ignore[attr-defined]
+            tc.token = c_login.token  # type: ignore[attr-defined]
+            tc.master_token = m_login.token  # type: ignore[attr-defined]
+            tc.j1_id = j1.id  # type: ignore[attr-defined]
+            tc.j2_id = j2.id  # type: ignore[attr-defined]
             yield tc
 
     def test_all_jobs_filtered_for_client(self, tc_jobs):
         tc = tc_jobs
         resp = tc.get("/api/jobs", headers={"Authorization": f"Bearer {tc.token}"})
         assert resp.status_code == 200
-        for job in resp.json():
+        jobs_list = resp.json()
+        assert len(jobs_list) > 0
+        for job in jobs_list:
             assert job["project_id"] == tc.p1_id
+
+    def test_single_job_blocked_for_unassigned(self, tc_jobs):
+        tc = tc_jobs
+        resp = tc.get(
+            f"/api/jobs/{tc.j2_id}",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 404
+
+    def test_single_job_allowed_for_assigned(self, tc_jobs):
+        tc = tc_jobs
+        resp = tc.get(
+            f"/api/jobs/{tc.j1_id}",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["project_id"] == tc.p1_id
 
     def test_project_jobs_blocked_for_unassigned(self, tc_jobs):
         tc = tc_jobs
