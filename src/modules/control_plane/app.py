@@ -531,8 +531,7 @@ def create_app(
             allowed = set(client_user.project_ids)
             jobs = manager.active() if active else manager.list_jobs()
             return [j for j in jobs if j.project_id in allowed][:capped]
-        jobs = manager.active() if active else manager.list_jobs(limit=capped)
-        return jobs
+        return manager.active() if active else manager.list_jobs(limit=capped)
 
     @app.get("/api/jobs/{job_id}", response_model=RunJob)
     async def get_job(request: Request, job_id: str) -> RunJob:
