@@ -1805,6 +1805,279 @@
         }
       }
     },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login",
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Logout",
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/auth/config": {
+      "get": {
+        "summary": "Auth Config",
+        "description": "Authenticated: tells the UI which features are active.",
+        "operationId": "auth_config_api_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/project": {
+      "get": {
+        "summary": "Demo Project",
+        "description": "The demo project \u2014 team roles only (analyst or master).",
+        "operationId": "demo_project_api_demo_project_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "summary": "List Users",
+        "operationId": "list_users_api_admin_users_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClientUserPublic"
+                  },
+                  "type": "array",
+                  "title": "Response List Users Api Admin Users Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create User",
+        "operationId": "create_user_api_admin_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientUserCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{user_id}": {
+      "get": {
+        "summary": "Get User",
+        "operationId": "get_user_api_admin_users__user_id__get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update User",
+        "operationId": "update_user_api_admin_users__user_id__put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientUserUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientUserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete User",
+        "operationId": "delete_user_api_admin_users__user_id__delete",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/reports": {
       "post": {
         "summary": "Create Report",
@@ -2669,7 +2942,7 @@
               }
             ],
             "title": "Slack Hint",
-            "description": "Masked, e.g. 'hooks.slack.com/services/T04…'."
+            "description": "Masked, e.g. 'hooks.slack.com/services/T04\u2026'."
           },
           "email_count": {
             "type": "integer",
@@ -3691,6 +3964,157 @@
         "title": "ClientProfile",
         "description": "Everything the tracker needs to know about one client LOB."
       },
+      "ClientUserCreate": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Display Name",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": "client"
+          },
+          "project_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Project Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "ClientUserCreate",
+        "description": "POST /api/admin/users body."
+      },
+      "ClientUserPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "project_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Project Ids"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "project_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ClientUserPublic",
+        "description": "What the client sees about themselves \u2014 no password fields."
+      },
+      "ClientUserUpdate": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Ids"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 12,
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ClientUserUpdate",
+        "description": "PUT /api/admin/users/:id body. Only supplied fields change."
+      },
       "Column": {
         "properties": {
           "title": {
@@ -3733,7 +4157,7 @@
             "maxLength": 400,
             "title": "Blank",
             "description": "What an unmeasured value prints as on paper.",
-            "default": "—"
+            "default": "\u2014"
           }
         },
         "additionalProperties": false,
@@ -4729,7 +5153,7 @@
           "GEMINI"
         ],
         "title": "Engine",
-        "description": "AI answer engines the tracker audits.\n\nValues name what was *actually called*, not the consumer product it\napproximates — `CHATGPT_SEARCH` is the OpenAI Responses API with the\n`web_search` tool, which is the closest programmatic proxy for ChatGPT\nSearch, not ChatGPT itself."
+        "description": "AI answer engines the tracker audits.\n\nValues name what was *actually called*, not the consumer product it\napproximates \u2014 `CHATGPT_SEARCH` is the OpenAI Responses API with the\n`web_search` tool, which is the closest programmatic proxy for ChatGPT\nSearch, not ChatGPT itself."
       },
       "EngineHealth": {
         "properties": {
@@ -4885,7 +5309,7 @@
           "not_configured"
         ],
         "title": "EngineStatus",
-        "description": "Why a prompt × platform cell is empty.\n\nAbsence has three unrelated causes and they must not render alike: a platform\nthe project does not track, one it tracks but has never asked, and one that was\nasked and failed every time (Gemini's billing 429s account for 41 such pairs)."
+        "description": "Why a prompt \u00d7 platform cell is empty.\n\nAbsence has three unrelated causes and they must not render alike: a platform\nthe project does not track, one it tracks but has never asked, and one that was\nasked and failed every time (Gemini's billing 429s account for 41 such pairs)."
       },
       "EvidenceQuote": {
         "properties": {
@@ -5468,7 +5892,7 @@
           "ok_fetches"
         ],
         "title": "FunnelPage",
-        "description": "Fetch → Consulted → Cited for one client page."
+        "description": "Fetch \u2192 Consulted \u2192 Cited for one client page."
       },
       "HTTPValidationError": {
         "properties": {
@@ -5845,6 +6269,56 @@
         ],
         "title": "Locale",
         "description": "The market a crawl is executed from."
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "description": "POST /api/auth/login body."
+      },
+      "LoginResponse": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ClientUserPublic"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "user",
+          "expires_at"
+        ],
+        "title": "LoginResponse",
+        "description": "Returned on successful login."
       },
       "MentionContext": {
         "properties": {
@@ -8338,7 +8812,7 @@
           "phase": {
             "type": "string",
             "title": "Phase",
-            "description": "queued|planning|harvest|audit|…|done",
+            "description": "queued|planning|harvest|audit|\u2026|done",
             "default": "queued"
           },
           "message": {
@@ -8458,7 +8932,14 @@
             "title": "Failed Engine Calls"
           },
           "estimated_cost_usd": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Estimated Cost Usd"
           },
           "report_path": {
@@ -8480,9 +8961,7 @@
           "finished_at",
           "prompts_selected",
           "engine_calls",
-          "failed_engine_calls",
-          "estimated_cost_usd",
-          "report_path"
+          "failed_engine_calls"
         ],
         "title": "RunRow",
         "description": "One row of a project's runs table."
@@ -9137,7 +9616,7 @@
           "failing"
         ],
         "title": "StabilityState",
-        "description": "How settled a prompt × platform pair is across its recent crawls (ADR 0025)."
+        "description": "How settled a prompt \u00d7 platform pair is across its recent crawls (ADR 0025)."
       },
       "TableBlock": {
         "properties": {

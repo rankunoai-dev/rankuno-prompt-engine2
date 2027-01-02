@@ -175,8 +175,8 @@ def create_app(
                         )
                     )
                     _logger.info("bootstrap_master_created")
-                except ValueError:
-                    pass
+                except ValueError as exc:
+                    _logger.warning("bootstrap_master_exists", extra={"detail": str(exc)})
         basic_user = str(active.control_plane_user) if active.basic_auth_configured else None
         basic_pw = (
             active.control_plane_password.get_secret_value()
@@ -525,11 +525,13 @@ def create_app(
 
     @app.get("/api/jobs", response_model=list[RunJob])
     async def all_jobs(request: Request, active: bool = False, limit: int = 50) -> list[RunJob]:
-        jobs = manager.active() if active else manager.list_jobs(limit=max(1, min(limit, 200)))
+        capped = max(1, min(limit, 200))
         client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
         if client_user is not None and client_user.role == ClientRole.CLIENT:
             allowed = set(client_user.project_ids)
-            return [j for j in jobs if j.project_id in allowed]
+            jobs = manager.active() if active else manager.list_jobs()
+            return [j for j in jobs if j.project_id in allowed][:capped]
+        jobs = manager.active() if active else manager.list_jobs(limit=capped)
         return jobs
 
     @app.get("/api/jobs/{job_id}", response_model=RunJob)

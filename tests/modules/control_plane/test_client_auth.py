@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -718,3 +720,150 @@ class TestBootstrapMaster:
         with TestClient(create_app(store, db, runner, jobs, settings=lambda: settings)):
             users = UserStore(settings.tracker_db_path)
             assert users.has_users() is False
+
+
+# ---------------------------------------------------------------------------
+# Jobs isolation for CLIENT users
+# ---------------------------------------------------------------------------
+
+
+class TestJobsIsolation:
+    """CLIENT users see only jobs for their assigned projects."""
+
+    @pytest.fixture
+    def tc_jobs(self, store, db, settings):
+        p1 = store.create_project(ProjectCreate(name="Project A", client=CLIENT))
+        p2 = store.create_project(ProjectCreate(name="Project B", client=CLIENT))
+
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        users.create_user(
+            ClientUserCreate(
+                username="client_a",
+                password="secret123pass",
+                role=ClientRole.CLIENT,
+                project_ids=[p1.id],
+            )
+        )
+        login = users.login("client_a", "secret123pass")
+        assert login is not None
+
+        with TestClient(app) as tc:
+            tc.p1_id = p1.id  # type: ignore[attr-defined]
+            tc.p2_id = p2.id  # type: ignore[attr-defined]
+            tc.token = login.token  # type: ignore[attr-defined]
+            yield tc
+
+    def test_all_jobs_filtered_for_client(self, tc_jobs):
+        tc = tc_jobs
+        resp = tc.get("/api/jobs", headers={"Authorization": f"Bearer {tc.token}"})
+        assert resp.status_code == 200
+        for job in resp.json():
+            assert job["project_id"] == tc.p1_id
+
+    def test_project_jobs_blocked_for_unassigned(self, tc_jobs):
+        tc = tc_jobs
+        resp = tc.get(
+            f"/api/projects/{tc.p2_id}/jobs",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Export isolation for CLIENT users
+# ---------------------------------------------------------------------------
+
+
+class TestExportIsolation:
+    """CLIENT cannot export data from an unassigned project."""
+
+    @pytest.fixture
+    def tc_export(self, store, db, settings):
+        p1 = store.create_project(ProjectCreate(name="Project A", client=CLIENT))
+        p2 = store.create_project(ProjectCreate(name="Project B", client=CLIENT))
+
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        users.create_user(
+            ClientUserCreate(
+                username="client_b",
+                password="secret123pass",
+                role=ClientRole.CLIENT,
+                project_ids=[p1.id],
+            )
+        )
+        login = users.login("client_b", "secret123pass")
+        assert login is not None
+
+        with TestClient(app) as tc:
+            tc.p1_id = p1.id  # type: ignore[attr-defined]
+            tc.p2_id = p2.id  # type: ignore[attr-defined]
+            tc.token = login.token  # type: ignore[attr-defined]
+            yield tc
+
+    def test_export_assigned_project_ok(self, tc_export):
+        tc = tc_export
+        resp = tc.get(
+            f"/api/projects/{tc.p1_id}/export",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 200
+
+    def test_export_unassigned_project_blocked(self, tc_export):
+        tc = tc_export
+        resp = tc.get(
+            f"/api/projects/{tc.p2_id}/export",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Session expiry
+# ---------------------------------------------------------------------------
+
+
+class TestSessionExpiry:
+    """An expired session token is rejected."""
+
+    def test_expired_token_returns_401(self, store, db, settings):
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        users.create_user(
+            ClientUserCreate(username="expiry_user", password="secret123pass", role=ClientRole.ANALYST)
+        )
+        login = users.login("expiry_user", "secret123pass")
+        assert login is not None
+
+        conn = sqlite3.connect(str(settings.tracker_db_path))
+        conn.execute(
+            "UPDATE client_sessions SET expires_at = '2020-01-01T00:00:00+00:00'"
+        )
+        conn.commit()
+        conn.close()
+
+        with TestClient(app) as tc:
+            resp = tc.get("/api/projects", headers={"Authorization": f"Bearer {login.token}"})
+            assert resp.status_code == 401

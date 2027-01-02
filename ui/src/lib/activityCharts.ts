@@ -9,8 +9,8 @@ export interface RunPoint {
     startedAt: string;
     answered: number;
     failed: number;
-    /** The estimate reserved for this run. */
-    cost: number;
+    /** The estimate reserved for this run (null for client users). */
+    cost: number | null;
     /** Estimated spend of this run and every earlier one shown. */
     running: number;
 }
@@ -26,13 +26,13 @@ export function runSeries(runs: RunRow[] | undefined, limit = 40): RunPoint[] {
         .slice(-limit);
     let running = 0;
     return ordered.map((r) => {
-        running += r.estimated_cost_usd;
+        running += r.estimated_cost_usd ?? 0;
         return {
             runId: r.run_id,
             startedAt: r.started_at,
             answered: Math.max(0, r.engine_calls - r.failed_engine_calls),
             failed: r.failed_engine_calls,
-            cost: r.estimated_cost_usd,
+            cost: r.estimated_cost_usd ?? null,
             running: Math.round(running * 1e4) / 1e4,
         };
     });
