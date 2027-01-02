@@ -313,6 +313,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/brand-performance/sentiment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Sentiment
+         * @description How answers describe each brand, with every scored sentence. Reads only.
+         */
+        get: operations["brand_sentiment_api_projects__project_id__brand_performance_sentiment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/brand-performance/themes": {
         parameters: {
             query?: never;
@@ -1621,6 +1641,70 @@ export interface components {
              * @default 0
              */
             positive: number;
+        };
+        /**
+         * BrandSentimentView
+         * @description Everything the Sentiment tab shows, counted from stored sentences.
+         */
+        BrandSentimentView: {
+            /**
+             * Brands
+             * @description The client first, then rivals by scored sentences.
+             */
+            brands?: components["schemas"]["SentimentBrand"][];
+            coverage?: components["schemas"]["SentimentReach"];
+            /**
+             * Not Scored
+             * @description Tracked brands that are named and have no score.
+             */
+            not_scored?: string[];
+            /** Notes */
+            notes?: string[];
+            /**
+             * Phrases
+             * @description The client only: the most used in criticism and the most used in praise.
+             */
+            phrases?: components["schemas"]["SentimentPhrase"][];
+            /**
+             * Platforms
+             * @description The client only, one per platform sampled.
+             */
+            platforms?: components["schemas"]["SentimentPlatform"][];
+            /**
+             * Prompts
+             * @description The question behind each `prompt_id` listed.
+             */
+            prompts?: {
+                [key: string]: string;
+            };
+            scope: components["schemas"]["BrandScope"];
+            /**
+             * Sentences
+             * @description The client's negative sentences first, then its positive and neutral ones, then the rivals' in the same order.
+             */
+            sentences?: components["schemas"]["SentimentSentence"][];
+            /** Sources */
+            sources?: components["schemas"]["SentimentSource"][];
+            /**
+             * Topics
+             * @description The client only, the most negative sentences first.
+             */
+            topics?: components["schemas"]["SentimentTopic"][];
+            /**
+             * Total Phrases
+             * @default 0
+             */
+            total_phrases: number;
+            /**
+             * Total Sentences
+             * @default 0
+             */
+            total_sentences: number;
+            /**
+             * Total Sources
+             * @default 0
+             */
+            total_sources: number;
         };
         /**
          * BrandTally
@@ -4389,6 +4473,25 @@ export interface components {
             value: string;
         };
         /**
+         * SentimentBrand
+         * @description One tracked brand with at least one scored sentence.
+         */
+        SentimentBrand: {
+            /** Brand */
+            brand: string;
+            /**
+             * Engines
+             * @description Platforms with a scored sentence about it.
+             */
+            engines?: components["schemas"]["SentimentEngine"][];
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            tally: components["schemas"]["SentimentTally"];
+        };
+        /**
          * SentimentCoverage
          * @description Whether the sentiment figures can be trusted, and why not when they cannot.
          */
@@ -4406,6 +4509,59 @@ export interface components {
             rubric_version?: string | null;
             /** Unscored */
             unscored: number;
+        };
+        /**
+         * SentimentEngine
+         * @description One brand on one platform.
+         */
+        SentimentEngine: {
+            /** Engine */
+            engine: string;
+            tally: components["schemas"]["SentimentTally"];
+        };
+        /**
+         * SentimentPhrase
+         * @description A short phrase the judge noted in sentences about the client.
+         */
+        SentimentPhrase: {
+            /**
+             * Example
+             * @description One sentence it was noted in, without its markup.
+             */
+            example: string;
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /** Phrase */
+            phrase: string;
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+        };
+        /**
+         * SentimentPlatform
+         * @description What one platform says about the client.
+         */
+        SentimentPlatform: {
+            /** Engine */
+            engine: string;
+            /**
+             * Phrases
+             * @description Its most used phrases about the client.
+             */
+            phrases?: components["schemas"]["SentimentPhrase"][];
+            tally: components["schemas"]["SentimentTally"];
+            /** @description One negative sentence, with its page where there is one. */
+            worst?: components["schemas"]["SentimentSentence"] | null;
         };
         /**
          * SentimentProfile
@@ -4453,6 +4609,176 @@ export interface components {
              * @description Negative outliers.
              */
             worst?: components["schemas"]["EvidenceQuote"][];
+        };
+        /**
+         * SentimentReach
+         * @description How much of what the answers say has been read.
+         */
+        SentimentReach: {
+            /**
+             * Linked
+             * @description The client's sentences the platform linked to a page.
+             * @default 0
+             */
+            linked: number;
+            /**
+             * Naming Client
+             * @description Answers naming the client.
+             * @default 0
+             */
+            naming_client: number;
+            /**
+             * Naming Rival
+             * @description Answers naming a tracked rival.
+             * @default 0
+             */
+            naming_rival: number;
+            /**
+             * Not About
+             * @description The client's sentences where the name meant something else. In no figure.
+             * @default 0
+             */
+            not_about: number;
+            /**
+             * Scored Client
+             * @description Of those, with a scored sentence.
+             * @default 0
+             */
+            scored_client: number;
+            /**
+             * Scored Rival
+             * @description Of those, with a scored rival sentence.
+             * @default 0
+             */
+            scored_rival: number;
+        };
+        /**
+         * SentimentSentence
+         * @description One scored sentence, word for word, without its markup.
+         */
+        SentimentSentence: {
+            /** Brand */
+            brand: string;
+            /** Captured At */
+            captured_at: string;
+            /** Engine */
+            engine: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor";
+            /**
+             * Polarity
+             * @enum {string}
+             */
+            polarity: "positive" | "neutral" | "negative";
+            /** Prompt Id */
+            prompt_id: string;
+            /** Sentence */
+            sentence: string;
+            /**
+             * Url
+             * @description The page the platform linked to this sentence, where it did.
+             */
+            url?: string | null;
+        };
+        /**
+         * SentimentSource
+         * @description A site cited in the answers that hold a scored sentence about the client.
+         */
+        SentimentSource: {
+            /**
+             * Answers
+             * @description Of those answers, the ones citing it.
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Critical Answers
+             * @description Of `answers`, the ones with a negative sentence. Not a cause.
+             * @default 0
+             */
+            critical_answers: number;
+            /** Domain */
+            domain: string;
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "client" | "competitor" | "platform" | "other";
+            /**
+             * Positive
+             * @description Positive sentences the platform linked to it.
+             * @default 0
+             */
+            positive: number;
+            /**
+             * Url
+             * @description Its page to open first: most cited, critical answers first.
+             */
+            url: string;
+        };
+        /**
+         * SentimentTally
+         * @description Scored sentences about one brand in one slice, by what they say.
+         */
+        SentimentTally: {
+            /**
+             * Answers
+             * @description Answers holding one of these sentences.
+             * @default 0
+             */
+            answers: number;
+            /** @description Negative sentences over the scored ones. */
+            critical: components["schemas"]["VisibilityRate"];
+            /** @description Positive sentences over the scored ones. */
+            favourable: components["schemas"]["VisibilityRate"];
+            /**
+             * Negative
+             * @default 0
+             */
+            negative: number;
+            /**
+             * Neutral
+             * @default 0
+             */
+            neutral: number;
+            /**
+             * Neutral Share
+             * @description Neutral sentences over the scored ones; null when none are.
+             */
+            neutral_share?: number | null;
+            /**
+             * Positive
+             * @default 0
+             */
+            positive: number;
+            /**
+             * Scored
+             * @description The three counts added up; the base of each rate.
+             * @default 0
+             */
+            scored: number;
+        };
+        /**
+         * SentimentTopic
+         * @description The client's sentences in the answers to one topic's questions.
+         */
+        SentimentTopic: {
+            tally: components["schemas"]["SentimentTally"];
+            /** Topic */
+            topic: string;
         };
         /**
          * SourceRow
@@ -4953,6 +5279,8 @@ export interface components {
          */
         TrendCell: {
             cited: components["schemas"]["VisibilityRate"];
+            /** @description Negative sentences over scored ones; no trials means not scored. */
+            critical: components["schemas"]["VisibilityRate"];
             /** @description Positive sentences over scored ones; no trials means not scored. */
             favourable: components["schemas"]["VisibilityRate"];
             named: components["schemas"]["VisibilityRate"];
@@ -6695,6 +7023,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdviceCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_sentiment_api_projects__project_id__brand_performance_sentiment_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only these platforms; repeat the parameter. */
+                engine?: components["schemas"]["Engine"][] | null;
+                /** @description First day to read. Dates win over `period`. */
+                from?: string | null;
+                /** @description Sentences listed. */
+                limit?: number;
+                /** @description Keep questions naming the client, a rival, or neither. */
+                names?: ("client" | "rival" | "none") | null;
+                /** @description `latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`. */
+                period?: string | null;
+                /** @description Last day to read. */
+                to?: string | null;
+                /** @description Keep one topic. */
+                topic?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandSentimentView"];
                 };
             };
             /** @description Validation Error */

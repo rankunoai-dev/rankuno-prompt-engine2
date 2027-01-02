@@ -15,7 +15,7 @@ import { num, pct } from "@/app/format";
 import { ENGINE_SHORT } from "@/app/theme";
 import { counted } from "./brandView";
 
-export type BrandMetric = "named" | "share" | "order" | "favourable" | "cited";
+export type BrandMetric = "named" | "share" | "order" | "favourable" | "critical" | "cited";
 
 /** Rivals drawn until the reader picks their own. */
 export const RIVALS_DRAWN = 4;
@@ -171,6 +171,8 @@ export function valueOf(cell: TrendCell | null | undefined, metric: BrandMetric)
             return cell.order.mean;
         case "favourable":
             return cell.favourable.total ? cell.favourable.rate : null;
+        case "critical":
+            return cell.critical.total ? cell.critical.rate : null;
         case "cited":
             return cell.cited.total ? cell.cited.rate : null;
     }
@@ -185,7 +187,7 @@ export function cellText(cell: TrendCell | null | undefined, metric: BrandMetric
     if (metric === "share") return cell.share === null ? "—" : pct(cell.share, 1);
     if (metric === "order") return cell.order.mean === null ? "—" : cell.order.mean.toFixed(1);
     const rate = cell[metric];
-    if (!rate.total) return metric === "favourable" ? "not scored" : "—";
+    if (!rate.total) return metric === "favourable" || metric === "critical" ? "not scored" : "—";
     return `${pct(rate.rate)} (${num(rate.hits)} of ${num(rate.total)})`;
 }
 

@@ -12,7 +12,6 @@ import { fmtDate, num, pct, pctRange } from "@/app/format";
 import { EngineDot } from "@/components/EngineTag";
 import {
     ChartCard,
-    DivergingBars,
     Legend,
     LineChart,
     OverlapChart,
@@ -101,13 +100,10 @@ export function OverviewCharts({
                     <SourceMix insights={insights} engines={engines} />
                 </Col>
                 <Col xs={24} xl={10}>
-                    <SentimentSplit insights={insights} engines={engines} />
-                </Col>
-                <Col xs={24} xl={14}>
-                    <WindowTrend project={project} engines={engines} positions={positions} />
-                </Col>
-                <Col xs={24} xl={10}>
                     <Moves insights={insights} />
+                </Col>
+                <Col span={24}>
+                    <WindowTrend project={project} engines={engines} positions={positions} />
                 </Col>
             </Row>
         </section>
@@ -341,77 +337,6 @@ function SourceMix({ insights, engines }: { insights: Insights; engines: string[
                     label: platformLabel(r.engine),
                     labelText: engineName(r.engine),
                     values: r.values,
-                }))}
-            />
-        </ChartCard>
-    );
-}
-
-function SentimentSplit({ insights, engines }: { insights: Insights; engines: string[] }) {
-    const coverage = insights.sentiment_coverage;
-    const rows = engines
-        .map((e) => insights.sentiment.find((s) => s.engine === e && s.entity === "client"))
-        .filter((s): s is NonNullable<typeof s> => !!s && s.positive + s.neutral + s.negative > 0);
-    const judged = rows.reduce((sum, r) => sum + r.positive + r.neutral + r.negative, 0);
-    return (
-        <ChartCard
-            title="How the answers describe you"
-            basis={
-                rows.length
-                    ? `${num(judged)} sentences about the brand${coverage?.model ? `, judged by ${coverage.model}` : ""}.`
-                    : undefined
-            }
-            label="Sentences about the brand per platform, split into negative, neutral and positive."
-            empty={
-                coverage?.configured
-                    ? "No sentence about the brand has been judged yet."
-                    : "Sentiment is not switched on for this project."
-            }
-            note="Sentences that turn out not to be about the brand are left out of every share."
-            exportAs={{
-                shape: "stacked",
-                series: ["n", "u", "o"],
-                colours: { n: STATUS.critical, u: STATUS.neutral, o: STATUS.good },
-            }}
-            table={{
-                rowKey: (r) => r.engine,
-                rows,
-                columns: [
-                    { title: "Platform", key: "p", render: (r) => engineName(r.engine) },
-                    { title: "Negative", key: "n", align: "right", render: (r) => num(r.negative) },
-                    { title: "Neutral", key: "u", align: "right", render: (r) => num(r.neutral) },
-                    { title: "Positive", key: "o", align: "right", render: (r) => num(r.positive) },
-                    {
-                        title: "Negative share",
-                        key: "s",
-                        align: "right",
-                        render: (r) =>
-                            `${pct(r.negative_share)} (likely ${pctRange(r.negative_share_low, r.negative_share_high)})`,
-                    },
-                ],
-            }}
-        >
-            <Legend
-                items={[
-                    { key: "n", label: "Negative", color: STATUS.critical },
-                    { key: "u", label: "Neutral", color: STATUS.neutral },
-                    { key: "p", label: "Positive", color: STATUS.good },
-                ]}
-            />
-            <DivergingBars
-                unit="sentences"
-                colors={{
-                    negative: STATUS.critical,
-                    neutral: STATUS.neutral,
-                    positive: STATUS.good,
-                }}
-                rows={rows.map((r) => ({
-                    key: r.engine,
-                    label: platformLabel(r.engine),
-                    labelText: engineName(r.engine),
-                    negative: r.negative,
-                    neutral: r.neutral,
-                    positive: r.positive,
                 }))}
             />
         </ChartCard>

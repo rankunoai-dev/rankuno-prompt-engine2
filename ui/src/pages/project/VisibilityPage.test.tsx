@@ -1,11 +1,7 @@
-import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "@/test/render";
 import { App } from "@/App";
-import type { VisibilityOverview } from "@/api/endpoints";
-import visibilityFixture from "@/mocks/fixtures/visibility.json";
 import { PROJECT_ID, PROJECT_2_ID, mockState } from "@/mocks/handlers";
-import { server } from "@/mocks/server";
 
 const route = (id: string) => `/projects/${id}/visibility`;
 
@@ -287,64 +283,6 @@ describe("visibility tab", () => {
         );
         // 14 rows in all: the last two are on a second page, not dropped
         expect(card.querySelector(".ant-pagination-item-2")).not.toBeNull();
-    });
-
-    it("shows how the answers describe the brand and each rival", async () => {
-        renderApp(<App />, { route: route(PROJECT_ID) });
-
-        const charts = await screen.findByTestId("visibility-charts");
-        const card = within(charts)
-            .getByText("How the answers describe each brand")
-            .closest(".ant-card") as HTMLElement;
-        expect(
-            within(card).getByText(/70 scored sentences, from 24 of 30 answers/),
-        ).toBeInTheDocument();
-        const bars = within(card).getByTestId("brand-sentiment");
-        // 4 of GEP's 40 sentences are negative, 3 of Coupa's 24
-        expect(within(bars).getByLabelText("GEP, negative 10%")).toBeInTheDocument();
-        expect(within(bars).getByLabelText("Coupa, negative 13%")).toBeInTheDocument();
-        expect(within(bars).getByLabelText("JAGGAER, positive 33%")).toBeInTheDocument();
-        // a brand whose only sentences meant something else has no bar
-        expect(within(bars).queryByText("Ariba")).not.toBeInTheDocument();
-        // six sentences is too few to read a bar from, and the card says so
-        expect(within(card).getByText(/fewer than 10 sentences/)).toBeInTheDocument();
-        // the table keeps every brand, the one with nothing scored included
-        fireEvent.click(within(card).getByRole("button", { name: "Table view" }));
-        await waitFor(() =>
-            expect(card.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(4),
-        );
-        const ariba = within(card).getByText("Ariba").closest("tr") as HTMLElement;
-        expect(within(ariba).getByText("—")).toBeInTheDocument();
-    });
-
-    it("prints the server's sentiment shares instead of dividing the counts", async () => {
-        // Shares that the counts do not give: only the server can have said them.
-        const view = structuredClone(visibilityFixture) as unknown as VisibilityOverview;
-        Object.assign(view.sentiment![0]!, {
-            negative_share: 0.42,
-            neutral_share: 0.3,
-            positive_share: 0.28,
-        });
-        server.use(
-            http.get(`/api/projects/${PROJECT_ID}/visibility`, () => HttpResponse.json(view)),
-        );
-        renderApp(<App />, { route: route(PROJECT_ID) });
-
-        const charts = await screen.findByTestId("visibility-charts");
-        const card = within(charts)
-            .getByText("How the answers describe each brand")
-            .closest(".ant-card") as HTMLElement;
-        const bars = within(card).getByTestId("brand-sentiment");
-        // GEP's counts are 4 negative of 40, which would be 10%
-        expect(within(bars).getByLabelText("GEP, negative 42%")).toBeInTheDocument();
-        expect(within(bars).getByLabelText("GEP, positive 28%")).toBeInTheDocument();
-        expect(within(bars).queryByLabelText("GEP, negative 10%")).not.toBeInTheDocument();
-        fireEvent.click(within(card).getByRole("button", { name: "Table view" }));
-        await waitFor(() =>
-            expect(card.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(4),
-        );
-        const gep = within(card).getByText("GEP").closest("tr") as HTMLElement;
-        expect(within(gep).getByText("42%")).toBeInTheDocument();
     });
 
     it("draws no dashboard for an empty period", async () => {

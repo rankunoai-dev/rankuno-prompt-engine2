@@ -60,6 +60,14 @@ export type VisibilitySentiment = Complete<Schemas["VisibilitySentiment"]>;
 // Brand performance (ADR 0039).
 export type BrandPerformance = Complete<Schemas["BrandPerformance"]>;
 export type BrandRow = Complete<Schemas["BrandRow"]>;
+export type BrandSentimentView = Complete<Schemas["BrandSentimentView"]>;
+export type SentimentBrand = Complete<Schemas["SentimentBrand"]>;
+export type SentimentPhrase = Complete<Schemas["SentimentPhrase"]>;
+export type SentimentPlatform = Complete<Schemas["SentimentPlatform"]>;
+export type SentimentSentence = Complete<Schemas["SentimentSentence"]>;
+export type SentimentSource = Complete<Schemas["SentimentSource"]>;
+export type SentimentTally = Complete<Schemas["SentimentTally"]>;
+export type SentimentTopic = Complete<Schemas["SentimentTopic"]>;
 export type BrandTally = Complete<Schemas["BrandTally"]>;
 export type BrandTopic = Complete<Schemas["BrandTopic"]>;
 export type QuestionRow = Complete<Schemas["QuestionRow"]>;
@@ -404,6 +412,18 @@ export const endpoints = {
         if (f.topic) qs.set("topic", f.topic);
         if (f.names) qs.set("names", f.names);
         return http.get<BrandPerformance>(`${p(id)}/brand-performance?${qs.toString()}`, o);
+    },
+    brandSentiment: (id: string, f: BrandFilters, o?: RequestOptions) => {
+        const qs = new URLSearchParams({ period: f.period });
+        if (f.from) qs.set("from", f.from);
+        if (f.to) qs.set("to", f.to);
+        for (const engine of f.engines) qs.append("engine", engine);
+        if (f.topic) qs.set("topic", f.topic);
+        if (f.names) qs.set("names", f.names);
+        return http.get<BrandSentimentView>(
+            `${p(id)}/brand-performance/sentiment?${qs.toString()}`,
+            o,
+        );
     },
     brandTrend: (id: string, f: BrandTrendFilters, o?: RequestOptions) => {
         const qs = new URLSearchParams({ grain: f.grain });

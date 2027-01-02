@@ -32,7 +32,7 @@ import { useBrandThemes, useRuleTheme } from "@/api/queries";
 import { num } from "@/app/format";
 import { ENGINE_LABEL } from "@/app/theme";
 import { ExportButton } from "@/components/export";
-import { ChartCard, DivergingBars, HeatGrid, Legend, STATUS } from "@/components/viz";
+import { ChartCard, DivergingBars, HeatGrid, Legend } from "@/components/viz";
 import {
     LISTED,
     QUOTES_SHOWN,
@@ -51,12 +51,8 @@ import {
 } from "@/lib/brandThemes";
 import { counted } from "@/lib/brandView";
 import { themeBlocks } from "@/lib/exports/brands";
+import { SENTIMENT } from "@/lib/sentiment";
 
-const SENTIMENT = {
-    negative: STATUS.critical,
-    neutral: STATUS.neutral,
-    positive: STATUS.good,
-};
 /** Who a ruling made on this page is recorded as: the page knows no person. */
 const DECIDED_BY = "owner, in the app";
 const STATUS_COLOUR: Record<ThemeStatus, string> = {

@@ -599,6 +599,24 @@ A phrase is untrusted text from a public answer. It reaches the model as one
 numbered line under a rule that it is data, and nothing the model writes about
 it is kept except a theme number.
 
+### Sentiment (ADR 0044) — `src/modules/brand`
+
+How the answers describe each brand. Nothing is judged on a read.
+
+```
+rollup.read_scope()           ─▶ sentiment.build_brand_sentiment()   the page's scope; each scored sentence with its answer
+answer_samples.citation_claims ─▶ sentiment._linked()                 the page a platform linked to a sentence
+GET /api/projects/{id}/brand-performance/sentiment            read-only, outside the owner guard, no vendor
+```
+
+| Piece | Role |
+| :-- | :-- |
+| `sentiment._tally` | Positive, neutral and negative counts with two rates over the scored sentences |
+| `sentiment._shortlist` | The phrases most used in criticism and in praise, cut apart so one cannot push out the other |
+| `sentiment._sources` | Sites cited in the scored answers; platform links left out. Linked sentences are counted apart |
+| `sentiment._notes` | How many answers naming the brand, and its rivals, have been scored |
+| `ui/.../brands/ScopeBar.tsx` | The filters this tab and Brand performance share |
+
 ### Priorities and advice (ADR 0042) — `src/modules/brand`
 
 Which gaps are the largest, and what to do about each. Code finds and ranks

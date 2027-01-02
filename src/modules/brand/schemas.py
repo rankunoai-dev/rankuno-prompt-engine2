@@ -25,6 +25,7 @@ __all__ = [
     "BrandRow",
     "BrandScope",
     "BrandSentiment",
+    "BrandSentimentView",
     "BrandTally",
     "BrandTheme",
     "BrandThemes",
@@ -36,6 +37,15 @@ __all__ = [
     "QuestionEngine",
     "QuestionKind",
     "QuestionRow",
+    "SentimentBrand",
+    "SentimentReach",
+    "SentimentEngine",
+    "SentimentPhrase",
+    "SentimentPlatform",
+    "SentimentSentence",
+    "SentimentSource",
+    "SentimentTally",
+    "SentimentTopic",
     "SourceOwner",
     "SourceRow",
     "ThemeCoverage",
@@ -283,6 +293,9 @@ class TrendCell(StrictModel):
     cited: VisibilityRate
     favourable: VisibilityRate = Field(
         description="Positive sentences over scored ones; no trials means not scored."
+    )
+    critical: VisibilityRate = Field(
+        description="Negative sentences over scored ones; no trials means not scored."
     )
 
 
@@ -600,5 +613,153 @@ class BrandAdvice(StrictModel):
     priorities: list[Priority] = Field(default_factory=list)
     cards: list[AdviceCard] = Field(
         default_factory=list, description="The newest card of each priority, for this period."
+    )
+    notes: list[str] = Field(default_factory=list)
+
+
+# -- the Sentiment tab (ADR 0044) ---------------------------------------------------
+
+
+class SentimentTally(StrictModel):
+    """Scored sentences about one brand in one slice, by what they say."""
+
+    positive: int = 0
+    neutral: int = 0
+    negative: int = 0
+    scored: int = Field(default=0, description="The three counts added up; the base of each rate.")
+    answers: int = Field(default=0, description="Answers holding one of these sentences.")
+    favourable: VisibilityRate = Field(description="Positive sentences over the scored ones.")
+    critical: VisibilityRate = Field(description="Negative sentences over the scored ones.")
+    neutral_share: float | None = Field(
+        default=None, description="Neutral sentences over the scored ones; null when none are."
+    )
+
+
+class SentimentEngine(StrictModel):
+    """One brand on one platform."""
+
+    engine: str
+    tally: SentimentTally
+
+
+class SentimentBrand(StrictModel):
+    """One tracked brand with at least one scored sentence."""
+
+    brand: str
+    owner: Literal["client", "competitor"]
+    tally: SentimentTally
+    engines: list[SentimentEngine] = Field(
+        default_factory=list, description="Platforms with a scored sentence about it."
+    )
+
+
+class SentimentTopic(StrictModel):
+    """The client's sentences in the answers to one topic's questions."""
+
+    topic: str
+    tally: SentimentTally
+
+
+class SentimentPhrase(StrictModel):
+    """A short phrase the judge noted in sentences about the client."""
+
+    phrase: str
+    positive: int = 0
+    neutral: int = 0
+    negative: int = 0
+    example: str = Field(description="One sentence it was noted in, without its markup.")
+
+
+class SentimentSource(StrictModel):
+    """A site cited in the answers that hold a scored sentence about the client."""
+
+    domain: str
+    owner: SourceOwner
+    url: str = Field(description="Its page to open first: most cited, critical answers first.")
+    answers: int = Field(default=0, description="Of those answers, the ones citing it.")
+    critical_answers: int = Field(
+        default=0, description="Of `answers`, the ones with a negative sentence. Not a cause."
+    )
+    positive: int = Field(default=0, description="Positive sentences the platform linked to it.")
+    neutral: int = 0
+    negative: int = 0
+
+
+class SentimentSentence(StrictModel):
+    """One scored sentence, word for word, without its markup."""
+
+    brand: str
+    owner: Literal["client", "competitor"]
+    polarity: Polarity
+    sentence: str
+    engine: str
+    prompt_id: str
+    captured_at: str
+    url: str | None = Field(
+        default=None, description="The page the platform linked to this sentence, where it did."
+    )
+
+
+class SentimentPlatform(StrictModel):
+    """What one platform says about the client."""
+
+    engine: str
+    tally: SentimentTally
+    phrases: list[SentimentPhrase] = Field(
+        default_factory=list, description="Its most used phrases about the client."
+    )
+    worst: SentimentSentence | None = Field(
+        default=None, description="One negative sentence, with its page where there is one."
+    )
+
+
+class SentimentReach(StrictModel):
+    """How much of what the answers say has been read."""
+
+    naming_client: int = Field(default=0, description="Answers naming the client.")
+    scored_client: int = Field(default=0, description="Of those, with a scored sentence.")
+    naming_rival: int = Field(default=0, description="Answers naming a tracked rival.")
+    scored_rival: int = Field(default=0, description="Of those, with a scored rival sentence.")
+    not_about: int = Field(
+        default=0,
+        description="The client's sentences where the name meant something else. In no figure.",
+    )
+    linked: int = Field(
+        default=0, description="The client's sentences the platform linked to a page."
+    )
+
+
+class BrandSentimentView(StrictModel):
+    """Everything the Sentiment tab shows, counted from stored sentences."""
+
+    scope: BrandScope
+    coverage: SentimentReach = Field(default_factory=SentimentReach)
+    brands: list[SentimentBrand] = Field(
+        default_factory=list, description="The client first, then rivals by scored sentences."
+    )
+    not_scored: list[str] = Field(
+        default_factory=list, description="Tracked brands that are named and have no score."
+    )
+    platforms: list[SentimentPlatform] = Field(
+        default_factory=list, description="The client only, one per platform sampled."
+    )
+    topics: list[SentimentTopic] = Field(
+        default_factory=list, description="The client only, the most negative sentences first."
+    )
+    phrases: list[SentimentPhrase] = Field(
+        default_factory=list,
+        description="The client only: the most used in criticism and the most used in praise.",
+    )
+    total_phrases: int = 0
+    sources: list[SentimentSource] = Field(default_factory=list)
+    total_sources: int = 0
+    sentences: list[SentimentSentence] = Field(
+        default_factory=list,
+        description="The client's negative sentences first, then its positive and neutral ones, "
+        "then the rivals' in the same order.",
+    )
+    total_sentences: int = 0
+    prompts: dict[str, str] = Field(
+        default_factory=dict, description="The question behind each `prompt_id` listed."
     )
     notes: list[str] = Field(default_factory=list)

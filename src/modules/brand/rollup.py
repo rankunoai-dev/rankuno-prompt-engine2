@@ -75,7 +75,6 @@ _PLATFORM_LINKS: Final = {
 _UNREVIEWED_NAMES: Final = 8
 _SHORT_NAME_FLOOR: Final = 10
 _SHORT_NAME_FACTOR: Final = 1.5
-_THIN_SENTIMENT: Final = 0.5
 
 
 def is_platform_link(key: str) -> bool:
@@ -449,14 +448,6 @@ def _notes(
         "its figures."
         for brand, found, counted in spellings
     )
-    rivals = [r for r in brands if r.owner == "competitor" and r.named.hits]
-    named = sum(r.named.hits for r in rivals)
-    scored = sum(r.sentiment.answers for r in rivals)
-    if named and scored < named * _THIN_SENTIMENT:
-        notes.append(
-            f"Rival sentiment has been scored for {scored} of the {named} times an answer names "
-            "a rival. A rival marked not scored has not been read; it is not disliked."
-        )
     if scope.unreadable_answers:
         notes.append(
             f"{scope.unreadable_answers} older answer(s) kept only a cut excerpt. Brands "

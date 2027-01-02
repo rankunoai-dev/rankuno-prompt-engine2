@@ -2158,6 +2158,180 @@
         }
       }
     },
+    "/api/projects/{project_id}/brand-performance/sentiment": {
+      "get": {
+        "summary": "Brand Sentiment",
+        "description": "How answers describe each brand, with every scored sentence. Reads only.",
+        "operationId": "brand_sentiment_api_projects__project_id__brand_performance_sentiment_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 8
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`.",
+              "title": "Period"
+            },
+            "description": "`latest` (the newest month with a run), `all`, a month `YYYY-MM` or an ISO week `YYYY-Www`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day to read. Dates win over `period`.",
+              "title": "From"
+            },
+            "description": "First day to read. Dates win over `period`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day to read.",
+              "title": "To"
+            },
+            "description": "Last day to read."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Engine"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only these platforms; repeat the parameter.",
+              "title": "Engine"
+            },
+            "description": "Keep only these platforms; repeat the parameter."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one topic.",
+              "title": "Topic"
+            },
+            "description": "Keep one topic."
+          },
+          {
+            "name": "names",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "client",
+                    "rival",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep questions naming the client, a rival, or neither.",
+              "title": "Names"
+            },
+            "description": "Keep questions naming the client, a rival, or neither."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20000,
+              "minimum": 1,
+              "description": "Sentences listed.",
+              "default": 5000,
+              "title": "Limit"
+            },
+            "description": "Sentences listed."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSentimentView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/brand-performance/themes": {
       "get": {
         "summary": "Brand Themes",
@@ -4673,6 +4847,108 @@
         ],
         "title": "BrandSentiment",
         "description": "The scored sentences about one brand."
+      },
+      "BrandSentimentView": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/BrandScope"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/SentimentReach"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentBrand"
+            },
+            "type": "array",
+            "title": "Brands",
+            "description": "The client first, then rivals by scored sentences."
+          },
+          "not_scored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Scored",
+            "description": "Tracked brands that are named and have no score."
+          },
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentPlatform"
+            },
+            "type": "array",
+            "title": "Platforms",
+            "description": "The client only, one per platform sampled."
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentTopic"
+            },
+            "type": "array",
+            "title": "Topics",
+            "description": "The client only, the most negative sentences first."
+          },
+          "phrases": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentPhrase"
+            },
+            "type": "array",
+            "title": "Phrases",
+            "description": "The client only: the most used in criticism and the most used in praise."
+          },
+          "total_phrases": {
+            "type": "integer",
+            "title": "Total Phrases",
+            "default": 0
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "total_sources": {
+            "type": "integer",
+            "title": "Total Sources",
+            "default": 0
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentSentence"
+            },
+            "type": "array",
+            "title": "Sentences",
+            "description": "The client's negative sentences first, then its positive and neutral ones, then the rivals' in the same order."
+          },
+          "total_sentences": {
+            "type": "integer",
+            "title": "Total Sentences",
+            "default": 0
+          },
+          "prompts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Prompts",
+            "description": "The question behind each `prompt_id` listed."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "BrandSentimentView",
+        "description": "Everything the Sentiment tab shows, counted from stored sentences."
       },
       "BrandTally": {
         "properties": {
@@ -10747,6 +11023,42 @@
         "title": "ScopeItem",
         "description": "One filter or setting in force when the file was made."
       },
+      "SentimentBrand": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/SentimentTally"
+          },
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentEngine"
+            },
+            "type": "array",
+            "title": "Engines",
+            "description": "Platforms with a scored sentence about it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner",
+          "tally"
+        ],
+        "title": "SentimentBrand",
+        "description": "One tracked brand with at least one scored sentence."
+      },
       "SentimentCoverage": {
         "properties": {
           "configured": {
@@ -10796,6 +11108,99 @@
         ],
         "title": "SentimentCoverage",
         "description": "Whether the sentiment figures can be trusted, and why not when they cannot."
+      },
+      "SentimentEngine": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/SentimentTally"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "tally"
+        ],
+        "title": "SentimentEngine",
+        "description": "One brand on one platform."
+      },
+      "SentimentPhrase": {
+        "properties": {
+          "phrase": {
+            "type": "string",
+            "title": "Phrase"
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          },
+          "example": {
+            "type": "string",
+            "title": "Example",
+            "description": "One sentence it was noted in, without its markup."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "phrase",
+          "example"
+        ],
+        "title": "SentimentPhrase",
+        "description": "A short phrase the judge noted in sentences about the client."
+      },
+      "SentimentPlatform": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/SentimentTally"
+          },
+          "phrases": {
+            "items": {
+              "$ref": "#/components/schemas/SentimentPhrase"
+            },
+            "type": "array",
+            "title": "Phrases",
+            "description": "Its most used phrases about the client."
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentimentSentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One negative sentence, with its page where there is one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "tally"
+        ],
+        "title": "SentimentPlatform",
+        "description": "What one platform says about the client."
       },
       "SentimentProfile": {
         "properties": {
@@ -10924,6 +11329,254 @@
         ],
         "title": "SentimentProfile",
         "description": "How one platform frames one entity over the window (ADR 0021)."
+      },
+      "SentimentReach": {
+        "properties": {
+          "naming_client": {
+            "type": "integer",
+            "title": "Naming Client",
+            "description": "Answers naming the client.",
+            "default": 0
+          },
+          "scored_client": {
+            "type": "integer",
+            "title": "Scored Client",
+            "description": "Of those, with a scored sentence.",
+            "default": 0
+          },
+          "naming_rival": {
+            "type": "integer",
+            "title": "Naming Rival",
+            "description": "Answers naming a tracked rival.",
+            "default": 0
+          },
+          "scored_rival": {
+            "type": "integer",
+            "title": "Scored Rival",
+            "description": "Of those, with a scored rival sentence.",
+            "default": 0
+          },
+          "not_about": {
+            "type": "integer",
+            "title": "Not About",
+            "description": "The client's sentences where the name meant something else. In no figure.",
+            "default": 0
+          },
+          "linked": {
+            "type": "integer",
+            "title": "Linked",
+            "description": "The client's sentences the platform linked to a page.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SentimentReach",
+        "description": "How much of what the answers say has been read."
+      },
+      "SentimentSentence": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor"
+            ],
+            "title": "Owner"
+          },
+          "polarity": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "neutral",
+              "negative"
+            ],
+            "title": "Polarity"
+          },
+          "sentence": {
+            "type": "string",
+            "title": "Sentence"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "prompt_id": {
+            "type": "string",
+            "title": "Prompt Id"
+          },
+          "captured_at": {
+            "type": "string",
+            "title": "Captured At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The page the platform linked to this sentence, where it did."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "owner",
+          "polarity",
+          "sentence",
+          "engine",
+          "prompt_id",
+          "captured_at"
+        ],
+        "title": "SentimentSentence",
+        "description": "One scored sentence, word for word, without its markup."
+      },
+      "SentimentSource": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "client",
+              "competitor",
+              "platform",
+              "other"
+            ],
+            "title": "Owner"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Its page to open first: most cited, critical answers first."
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Of those answers, the ones citing it.",
+            "default": 0
+          },
+          "critical_answers": {
+            "type": "integer",
+            "title": "Critical Answers",
+            "description": "Of `answers`, the ones with a negative sentence. Not a cause.",
+            "default": 0
+          },
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "description": "Positive sentences the platform linked to it.",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain",
+          "owner",
+          "url"
+        ],
+        "title": "SentimentSource",
+        "description": "A site cited in the answers that hold a scored sentence about the client."
+      },
+      "SentimentTally": {
+        "properties": {
+          "positive": {
+            "type": "integer",
+            "title": "Positive",
+            "default": 0
+          },
+          "neutral": {
+            "type": "integer",
+            "title": "Neutral",
+            "default": 0
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative",
+            "default": 0
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored",
+            "description": "The three counts added up; the base of each rate.",
+            "default": 0
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers",
+            "description": "Answers holding one of these sentences.",
+            "default": 0
+          },
+          "favourable": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Positive sentences over the scored ones."
+          },
+          "critical": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Negative sentences over the scored ones."
+          },
+          "neutral_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neutral Share",
+            "description": "Neutral sentences over the scored ones; null when none are."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "favourable",
+          "critical"
+        ],
+        "title": "SentimentTally",
+        "description": "Scored sentences about one brand in one slice, by what they say."
+      },
+      "SentimentTopic": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "tally": {
+            "$ref": "#/components/schemas/SentimentTally"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "tally"
+        ],
+        "title": "SentimentTopic",
+        "description": "The client's sentences in the answers to one topic's questions."
       },
       "SourceRow": {
         "properties": {
@@ -11987,6 +12640,10 @@
           "favourable": {
             "$ref": "#/components/schemas/VisibilityRate",
             "description": "Positive sentences over scored ones; no trials means not scored."
+          },
+          "critical": {
+            "$ref": "#/components/schemas/VisibilityRate",
+            "description": "Negative sentences over scored ones; no trials means not scored."
           }
         },
         "additionalProperties": false,
@@ -11995,7 +12652,8 @@
           "named",
           "order",
           "cited",
-          "favourable"
+          "favourable",
+          "critical"
         ],
         "title": "TrendCell",
         "description": "One brand in one period, counted as the brand table counts it."

@@ -31,6 +31,9 @@ const BrandPerformancePage = lazy(() =>
         default: m.BrandPerformancePage,
     })),
 );
+const SentimentPage = lazy(() =>
+    import("./pages/project/SentimentPage").then((m) => ({ default: m.SentimentPage })),
+);
 const VisibilityPage = lazy(() =>
     import("./pages/project/VisibilityPage").then((m) => ({ default: m.VisibilityPage })),
 );
@@ -130,6 +133,14 @@ export function App() {
                         element={
                             <Suspense fallback={fallback}>
                                 <BrandPerformancePage />
+                            </Suspense>
+                        }
+                    />
+                    <Route
+                        path="sentiment"
+                        element={
+                            <Suspense fallback={fallback}>
+                                <SentimentPage />
                             </Suspense>
                         }
                     />

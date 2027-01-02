@@ -2,9 +2,8 @@
  * Brand performance: every tracked brand compared over the same stored
  * answers, with the questions and the sources behind the figures (ADR 0039).
  *
- * Three figures are kept apart on purpose: how often a brand is named, how
- * early, and how warmly. A brand nobody has scored says "not scored"; it is
- * never drawn or printed as zero.
+ * How often a brand is named and how early are kept apart on purpose. How
+ * warmly it is described has its own tab, Sentiment (ADR 0044).
  */
 import { useState, type ReactNode } from "react";
 import {
@@ -12,10 +11,8 @@ import {
     Card,
     Col,
     Empty,
-    Input,
     Row,
     Segmented,
-    Select,
     Skeleton,
     Space,
     Table,
@@ -26,20 +23,17 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { useOutletContext } from "react-router-dom";
 import type {
-    BrandFilters,
     BrandPerformance,
     BrandRow,
     BrandTally,
     Project,
     QuestionEngine,
-    QuestionKind,
     QuestionRow,
     SourceRow,
     VisibilityRate,
 } from "@/api/endpoints";
 import { useBrandPerformance } from "@/api/queries";
-import { ENGINE_LABEL } from "@/app/theme";
-import { fmtDate, num, pct, pctRange } from "@/app/format";
+import { num, pct, pctRange } from "@/app/format";
 import { EngineTag } from "@/components/EngineTag";
 import { ExportButton, ExportPage } from "@/components/export";
 import * as file from "@/lib/exports/brands";
@@ -54,25 +48,14 @@ import {
     words,
     type OutcomeGroup,
 } from "@/lib/brandView";
-import { periodLabel } from "@/lib/brandTrend";
 import { BrandCharts, SourceBars, TopicGrid } from "./brands/BrandCharts";
 import { BrandAdviceSection } from "./brands/BrandAdvice";
-import { BrandThemesSection } from "./brands/BrandThemes";
 import { BrandTrends } from "./brands/BrandTrendCharts";
+import { ScopeBar, ScopeNotes, scopeFacts, useScopeFilters } from "./brands/ScopeBar";
 
 const PAGE_SIZE = 10;
 const ALL = "all";
-const LATEST = "latest";
-/** Not a period the server knows: it opens the two day fields. */
-const CUSTOM = "custom";
 const NOWRAP = { whiteSpace: "nowrap" } as const;
-
-const NAMES: { value: QuestionKind | typeof ALL; label: string }[] = [
-    { value: ALL, label: "All questions" },
-    { value: "none", label: "Name no brand" },
-    { value: "client", label: "Name you" },
-    { value: "rival", label: "Name a rival" },
-];
 
 const Small = ({ children }: { children: ReactNode }) => (
     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -186,28 +169,6 @@ function Brands({ view }: { view: BrandPerformance }) {
                 </span>
             ),
         },
-        {
-            title: (
-                <Tooltip title="Positive sentences over all scored sentences about the brand. Sentences are scored by a paid pass an owner starts; a brand it has not reached says not scored.">
-                    Favourable
-                </Tooltip>
-            ),
-            key: "favourable",
-            render: (_: unknown, row) =>
-                row.sentiment.favourable.total ? (
-                    <Space direction="vertical" size={0}>
-                        <RateCell rate={row.sentiment.favourable} />
-                        <Small>
-                            {num(row.sentiment.neutral)} neutral · {num(row.sentiment.negative)}{" "}
-                            negative
-                        </Small>
-                    </Space>
-                ) : (
-                    <Tooltip title="No sentence about this brand has been scored in this scope. That is not a bad score.">
-                        <Typography.Text type="secondary">Not scored</Typography.Text>
-                    </Tooltip>
-                ),
-        },
     ];
     const { unreviewed } = view;
     return (
@@ -296,9 +257,6 @@ function PlatformRows({ row }: { row: QuestionRow }) {
                             {t.owner === "client" ? <b>{t.brand}</b> : t.brand}{" "}
                             <Small>
                                 {num(t.answers)} of {num(cell.answers)} · place {orderText(t.order)}
-                                {t.scored > 0
-                                    ? ` · ${num(t.positive)} of ${num(t.scored)} favourable`
-                                    : ""}
                             </Small>
                         </span>
                     ))}
@@ -360,7 +318,7 @@ function Questions({ view }: { view: BrandPerformance }) {
         },
         {
             title: (
-                <Tooltip title="Tracked brands the answers name, with the number of answers naming each. Open a row for each platform, the order and the sentiment.">
+                <Tooltip title="Tracked brands the answers name, with the number of answers naming each. Open a row for each platform and the order.">
                     Brands named
                 </Tooltip>
             ),
@@ -539,32 +497,8 @@ function Sources({ view }: { view: BrandPerformance }) {
 
 export function BrandPerformancePage() {
     const { project } = useOutletContext<{ project: Project }>();
-    const [filters, setFilters] = useState<BrandFilters>({
-        period: LATEST,
-        from: null,
-        to: null,
-        engines: [],
-        topic: null,
-        names: null,
-    });
-    // The two day fields as typed. They reach the filters only while they make a span.
-    const [days, setDays] = useState<{ from: string; to: string } | null>(null);
-    const set = (change: Partial<BrandFilters>) => setFilters((now) => ({ ...now, ...change }));
-    const backwards = !!days && !!days.from && !!days.to && days.from > days.to;
-    const setDay = (change: { from?: string; to?: string }) => {
-        const next = { from: "", to: "", ...days, ...change };
-        setDays(next);
-        if (!(next.from && next.to && next.from > next.to))
-            set({ from: next.from || null, to: next.to || null });
-    };
-    const setPeriod = (period: string) => {
-        if (period === CUSTOM) {
-            setDays({ from: "", to: "" });
-            return;
-        }
-        setDays(null);
-        set({ period, from: null, to: null });
-    };
+    const state = useScopeFilters();
+    const { filters } = state;
     const { data: view, isLoading, error } = useBrandPerformance(project.id, filters);
 
     if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
@@ -581,159 +515,17 @@ export function BrandPerformancePage() {
     }
     const { scope } = view;
     const empty = scope.answers === 0;
-    const names = NAMES.find((n) => n.value === (filters.names ?? ALL))!.label;
     return (
         <ExportPage
             title="Brand performance"
             subtitle={project.name}
             projectId={project.id}
-            scope={[
-                { label: "Period", value: periodLabel(scope.period) },
-                {
-                    label: "Platforms",
-                    value: filters.engines.length
-                        ? filters.engines.map((e) => ENGINE_LABEL[e] ?? e).join(", ")
-                        : "All platforms",
-                },
-                { label: "Topic", value: filters.topic ?? "All topics" },
-                { label: "Questions", value: `${names} (${num(scope.prompts)})` },
-                { label: "Answers", value: num(scope.answers) },
-            ]}
+            scope={scopeFacts(scope, filters)}
             notes={view.notes}
         >
             <Space direction="vertical" size={12} style={{ width: "100%" }}>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-                    <span data-testid="period-select">
-                        <Select
-                            aria-label="Period"
-                            value={
-                                days
-                                    ? CUSTOM
-                                    : filters.period === LATEST
-                                      ? scope.period
-                                      : filters.period
-                            }
-                            onChange={setPeriod}
-                            style={{ minWidth: 230 }}
-                            options={[
-                                {
-                                    label: "Months",
-                                    options: scope.available_periods.map((month) => ({
-                                        value: month,
-                                        label: periodLabel(month),
-                                    })),
-                                },
-                                {
-                                    label: "Weeks",
-                                    options: scope.available_weeks.map((week) => ({
-                                        value: week,
-                                        label: periodLabel(week),
-                                    })),
-                                },
-                                {
-                                    label: "More",
-                                    options: [
-                                        { value: ALL, label: periodLabel(ALL) },
-                                        { value: CUSTOM, label: "Between two days" },
-                                    ],
-                                },
-                            ]}
-                        />
-                    </span>
-                    {days && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <Input
-                                type="date"
-                                aria-label="First day"
-                                value={days.from}
-                                max={days.to || undefined}
-                                status={backwards ? "error" : undefined}
-                                onChange={(e) => setDay({ from: e.target.value })}
-                                style={{ width: 150 }}
-                            />
-                            <Typography.Text type="secondary">to</Typography.Text>
-                            <Input
-                                type="date"
-                                aria-label="Last day"
-                                value={days.to}
-                                min={days.from || undefined}
-                                status={backwards ? "error" : undefined}
-                                onChange={(e) => setDay({ to: e.target.value })}
-                                style={{ width: 150 }}
-                            />
-                            {backwards && (
-                                <Typography.Text type="danger" data-testid="days-error">
-                                    The first day is after the last, so the days are not applied
-                                    yet.
-                                </Typography.Text>
-                            )}
-                        </span>
-                    )}
-                    <Select
-                        aria-label="Platforms"
-                        mode="multiple"
-                        allowClear
-                        placeholder="All platforms"
-                        value={filters.engines}
-                        onChange={(engines) => set({ engines })}
-                        style={{ minWidth: 200 }}
-                        options={project.engines.map((engine) => ({
-                            value: engine,
-                            label: ENGINE_LABEL[engine] ?? engine,
-                        }))}
-                    />
-                    <span data-testid="topic-select">
-                        <Select
-                            aria-label="Topic"
-                            allowClear
-                            showSearch
-                            placeholder="All topics"
-                            value={filters.topic}
-                            onChange={(topic) => set({ topic: topic ?? null })}
-                            style={{ minWidth: 190 }}
-                            options={scope.topics.map((topic) => ({ value: topic, label: topic }))}
-                        />
-                    </span>
-                    <span data-testid="names-select">
-                        <Select
-                            aria-label="Questions that name a brand"
-                            value={filters.names ?? ALL}
-                            onChange={(value) =>
-                                set({ names: value === ALL ? null : (value as QuestionKind) })
-                            }
-                            style={{ minWidth: 160 }}
-                            options={NAMES}
-                        />
-                    </span>
-                    <Typography.Text type="secondary" data-testid="scope-line">
-                        {counted(scope.prompts, "question")} · {counted(scope.answers, "answer")} ·{" "}
-                        {counted(scope.runs.length, "run")}
-                        {scope.runs.length > 0
-                            ? ` · ${fmtDate(scope.runs[0]?.started_at)}${
-                                  scope.runs.length > 1
-                                      ? ` – ${fmtDate(scope.runs[scope.runs.length - 1]?.started_at)}`
-                                      : ""
-                              }`
-                            : ""}
-                    </Typography.Text>
-                </div>
-                {view.notes.length > 0 && (
-                    <Alert
-                        type="info"
-                        showIcon
-                        data-testid="notes"
-                        message={
-                            empty ? "Nothing to compare" : "Before quoting a figure from this page"
-                        }
-                        description={
-                            <ul style={{ margin: 0, paddingInlineStart: 18 }}>
-                                {view.notes.map((note) => (
-                                    <li key={note}>{note}</li>
-                                ))}
-                            </ul>
-                        }
-                    />
-                )}
+                <ScopeBar project={project} scope={scope} state={state} />
+                <ScopeNotes notes={view.notes} empty={empty ? "Nothing to compare" : null} />
                 {empty ? (
                     <>
                         <Empty description="No stored answer to compare in this period with these filters." />
@@ -745,7 +537,6 @@ export function BrandPerformancePage() {
                         <BrandCharts view={view} />
                         <Brands view={view} />
                         <BrandTrends projectId={project.id} filters={filters} pageEmpty={false} />
-                        <BrandThemesSection projectId={project.id} filters={filters} />
                         <BrandAdviceSection projectId={project.id} filters={filters} />
                         <Typography.Text strong>Questions</Typography.Text>
                         <Row gutter={[12, 12]}>

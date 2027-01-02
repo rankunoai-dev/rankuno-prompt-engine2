@@ -67,6 +67,19 @@ export const qk = {
             f.topic ?? "",
             f.names ?? "",
         ] as const,
+    brandSentiment: (id: string, f: BrandFilters) =>
+        [
+            "projects",
+            id,
+            "brand-performance",
+            "sentiment",
+            f.period,
+            f.from ?? "",
+            f.to ?? "",
+            [...f.engines].sort().join(","),
+            f.topic ?? "",
+            f.names ?? "",
+        ] as const,
     brandThemes: (id: string, f: BrandThemeFilters) =>
         [
             "projects",
@@ -397,6 +410,16 @@ export function useBrandPerformance(id: string | undefined, filters: BrandFilter
     return useQuery({
         queryKey: qk.brandPerformance(id ?? "", filters),
         queryFn: ({ signal }) => endpoints.brandPerformance(id!, filters, { signal }),
+        enabled: !!id,
+        placeholderData: (previous) => previous,
+    });
+}
+
+/** Every scored sentence of the scope (ADR 0044). Reads only; scoring is a paid pass. */
+export function useBrandSentiment(id: string | undefined, filters: BrandFilters) {
+    return useQuery({
+        queryKey: qk.brandSentiment(id ?? "", filters),
+        queryFn: ({ signal }) => endpoints.brandSentiment(id!, filters, { signal }),
         enabled: !!id,
         placeholderData: (previous) => previous,
     });

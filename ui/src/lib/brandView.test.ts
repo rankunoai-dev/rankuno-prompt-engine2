@@ -1,4 +1,4 @@
-import type { BrandRow, BrandTopic, QuestionRow } from "@/api/endpoints";
+import type { BrandTopic, QuestionRow } from "@/api/endpoints";
 import fixture from "@/mocks/fixtures/brand_performance.json";
 import {
     countGroups,
@@ -7,11 +7,9 @@ import {
     linkKind,
     orderText,
     ownerWord,
-    scoredBrands,
     words,
 } from "./brandView";
 
-const brands = fixture.brands as unknown as BrandRow[];
 const questions = fixture.questions as unknown as QuestionRow[];
 
 describe("brand view helpers", () => {
@@ -26,24 +24,6 @@ describe("brand view helpers", () => {
         const counts = countGroups({ missing: 30, weak: 9, shared: 4, strong: 10, open: 8 });
         expect(counts).toEqual({ behind: 39, level: 4, ahead: 10, open: 8 });
         expect(countGroups({ unheard: 3 })).toEqual({ behind: 0, level: 0, ahead: 0, open: 0 });
-    });
-
-    it("draws only brands with scored sentences and names the rest", () => {
-        const view = scoredBrands(brands);
-        expect(view.shown.map((b) => b.brand)).toEqual(["GEP", "Coupa"]);
-        expect(view.notScored).toEqual(["SAP Ariba", "Ivalua"]);
-        expect(view.hidden).toBe(0);
-    });
-
-    it("keeps the client and cuts the least scored rivals", () => {
-        const view = scoredBrands(brands, 0);
-        expect(view.shown.map((b) => b.brand)).toEqual(["GEP"]);
-        expect(view.hidden).toBe(1);
-    });
-
-    it("does not call a brand nobody names not scored", () => {
-        const silent = { ...brands[2]!, named: { ...brands[2]!.named, hits: 0 } };
-        expect(scoredBrands([silent]).notScored).toEqual([]);
     });
 
     it("lists intents by how many questions hold them", () => {

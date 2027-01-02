@@ -1,12 +1,11 @@
 /**
  * The Brand performance tab as a file (ADR 0039). Every rate keeps its count
- * and range, a brand nobody scored says so, and a cut list says how long it is.
+ * and range, and a cut list says how long it is.
  */
 import type {
     AdviceCard,
     BrandAdvice,
     BrandPerformance,
-    BrandRow,
     BrandTally,
     BrandThemes,
     BrandTrend,
@@ -42,19 +41,6 @@ const whose = (b: { owner: string }) => (b.owner === "client" ? "The brand" : "R
 /** "Coupa (4)": a brand and the answers of the row naming it. */
 const named = (tallies: BrandTally[]) => tallies.map((t) => `${t.brand} (${t.answers})`);
 
-const sentiment = <R>(of: (row: R) => BrandRow["sentiment"]): Field<R>[] => [
-    {
-        title: "Favourable",
-        kind: "rate",
-        blank: NOT_SCORED,
-        note: "Positive sentences over all scored sentences about the brand",
-        value: (r) => pooled(of(r).favourable),
-    },
-    { title: "Positive", kind: "number", dataOnly: true, value: (r) => of(r).positive },
-    { title: "Neutral", kind: "number", dataOnly: true, value: (r) => of(r).neutral },
-    { title: "Negative", kind: "number", dataOnly: true, value: (r) => of(r).negative },
-];
-
 export const brandBlocks = (view: BrandPerformance): ExportBlock[] => [
     table(
         "Tracked brands",
@@ -79,7 +65,6 @@ export const brandBlocks = (view: BrandPerformance): ExportBlock[] => [
             },
             { title: "Named first", kind: "number", value: (b) => b.order.first },
             { title: "Links to its site", kind: "rate", value: (b) => pooled(b.cited) },
-            ...sentiment<BrandRow>((b) => b.sentiment),
         ],
         {
             basis: `${view.scope.answers} answers to ${view.scope.prompts} questions.`,
@@ -111,7 +96,6 @@ export const platformBlocks = (view: BrandPerformance): ExportBlock[] => [
                 decimals: 1,
                 value: ({ e }) => e.order.mean,
             },
-            ...sentiment<{ e: BrandRow["engines"][number] }>(({ e }) => e.sentiment),
         ],
     ),
 ];
@@ -245,7 +229,10 @@ interface BrandLine {
  * brand in every period that has an answer. A period nobody ran in is in the
  * first table with no run, and in no row of the second: it has no figure.
  */
-export function trendBlocks(trend: BrandTrend): ExportBlock[] {
+export function trendBlocks(
+    trend: BrandTrend,
+    view: "performance" | "sentiment" = "performance",
+): ExportBlock[] {
     const { grain, matched } = trend.scope;
     const unit = grain === "week" ? "Week starting" : "Month";
     const when = (r: { point: TrendPoint }) => pointLabel(r.point, grain, true);
@@ -286,36 +273,56 @@ export function trendBlocks(trend: BrandTrend): ExportBlock[] {
             },
         ),
         table<BrandLine>(
-            "Brands over time",
+            view === "sentiment" ? "Sentiment over time" : "Brands over time",
             lines,
             [
                 { title: unit, value: when },
                 { title: "Brand", value: (r) => r.brand.brand },
                 { title: "Whose", value: (r) => whose(r.brand) },
-                { title: "Named in", kind: "rate", value: (r) => pooled(r.cell.named) },
-                {
-                    title: "Share of mentions",
-                    kind: "percent",
-                    decimals: 1,
-                    note: "Its answers over the same count for every tracked brand; adds to 100% in a period",
-                    value: (r) => r.cell.share,
-                },
-                {
-                    title: "Average place",
-                    kind: "number",
-                    decimals: 1,
-                    note: "Among the tracked brands of the answers naming it; 1 is first",
-                    value: (r) => r.cell.order.mean,
-                },
-                { title: "Named first", kind: "number", value: (r) => r.cell.order.first },
-                { title: "Links to its site", kind: "rate", value: (r) => pooled(r.cell.cited) },
-                {
-                    title: "Favourable",
-                    kind: "rate",
-                    blank: NOT_SCORED,
-                    note: "Positive sentences over all scored sentences about the brand",
-                    value: (r) => pooled(r.cell.favourable),
-                },
+                ...(view === "performance"
+                    ? ([
+                          { title: "Named in", kind: "rate", value: (r) => pooled(r.cell.named) },
+                          {
+                              title: "Share of mentions",
+                              kind: "percent",
+                              decimals: 1,
+                              note: "Its answers over the same count for every tracked brand; adds to 100% in a period",
+                              value: (r) => r.cell.share,
+                          },
+                          {
+                              title: "Average place",
+                              kind: "number",
+                              decimals: 1,
+                              note: "Among the tracked brands of the answers naming it; 1 is first",
+                              value: (r) => r.cell.order.mean,
+                          },
+                          {
+                              title: "Named first",
+                              kind: "number",
+                              value: (r) => r.cell.order.first,
+                          },
+                          {
+                              title: "Links to its site",
+                              kind: "rate",
+                              value: (r) => pooled(r.cell.cited),
+                          },
+                      ] satisfies Field<BrandLine>[])
+                    : ([
+                          {
+                              title: "Positive",
+                              kind: "rate",
+                              blank: NOT_SCORED,
+                              note: "Positive sentences over all scored sentences about the brand",
+                              value: (r) => pooled(r.cell.favourable),
+                          },
+                          {
+                              title: "Negative",
+                              kind: "rate",
+                              blank: NOT_SCORED,
+                              note: "Negative sentences over all scored sentences about the brand",
+                              value: (r) => pooled(r.cell.critical),
+                          },
+                      ] satisfies Field<BrandLine>[])),
             ],
             {
                 basis: `Every tracked brand in every ${grain} that holds an answer.${scope}`,

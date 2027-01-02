@@ -134,7 +134,7 @@ describe("page downloads", () => {
     });
 
     it("the themes go out with their page: sentences counted by theme and quoted word for word", async () => {
-        renderApp(<App />, { route: at("brands") });
+        renderApp(<App />, { route: at("sentiment") });
         // Themes are their own request, so wait for them before saving the page.
         await screen.findByLabelText("Download Themes", undefined, { timeout: 45_000 });
         await choose(screen.getByLabelText(/^Download the .* page$/), "Excel");
@@ -142,6 +142,15 @@ describe("page downloads", () => {
         const { body } = posted[0]!;
         expectSendable(body);
         const named = (title: string) => body.blocks.find((b) => tableOf(b)?.title === title);
+        // The page's own tables go with them: a brand nobody scored is not a zero.
+        const split = tableOf(named("Every tracked brand")!)!;
+        expect(split.rows.map((row) => [row[0], ...row.slice(2, 6)])).toEqual([
+            ["GEP", 7, 3, 1, 11],
+            ["Coupa", 3, 1, 0, 4],
+            ["SAP Ariba", null, null, null, null],
+            ["Ivalua", null, null, null, null],
+        ]);
+        expect(tableOf(named("Every scored sentence")!)!.rows).toHaveLength(15);
         const themes = tableOf(named("Themes by brand")!)!;
         const line = (theme: string, brand: string) =>
             themes.rows.find((row) => row[0] === theme && row[2] === brand);

@@ -26,14 +26,8 @@ describe("overview and actions", () => {
         expect(screen.getByText(/Top actions/)).toBeInTheDocument();
         // every rate on a health tile shows its 95% band, never a bare point estimate
         expect(screen.getAllByText(/likely \d+–\d+%/).length).toBeGreaterThan(0);
-        // the sentiment strip: one tile per platform, scored count, negative share
-        const strip = screen.getByTestId("sentiment-strip");
-        expect(within(strip).getByText(/sentences scored/)).toBeInTheDocument();
-        for (const e of ["GOOGLE_AI_OVERVIEW", "CHATGPT_SEARCH", "PERPLEXITY", "GEMINI"]) {
-            expect(within(strip).getByTestId(`sentiment-${e}`)).toBeInTheDocument();
-        }
-        // every tile states its result, scored or not; never an empty card
-        expect(within(strip).getAllByText(/negative|Not scored/).length).toBeGreaterThanOrEqual(4);
+        // how the answers describe the brand is the Sentiment tab's (ADR 0044)
+        expect(screen.queryByText(/describe you/)).toBeNull();
         expect(screen.getAllByLabelText(/Mark done:/).length).toBeGreaterThan(0);
         expect(screen.getAllByLabelText(/Mark done:/).length).toBeLessThanOrEqual(3);
         expect(screen.getByText(/No previous consolidation to compare/)).toBeInTheDocument();
@@ -137,7 +131,6 @@ describe("overview and actions", () => {
             "Cited and named, by platform",
             "Which platforms cite you",
             "What each platform cites",
-            "How the answers describe you",
             "Cited rate over time",
             "Moves since the last window",
         ]) {

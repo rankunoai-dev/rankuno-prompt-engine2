@@ -477,3 +477,39 @@ def test_a_card_ruling_that_cannot_be_applied_changes_nothing(
     res = client.put(_url(project) + f"/advice/{advice_id}", json=body)
     assert res.status_code == status, res.text
     assert cards.cards(project.id) == before
+
+
+# -- the Sentiment tab (ADR 0044) ---------------------------------------------------
+
+
+def test_sentiment_counts_the_projects_sentences_and_takes_the_filters(
+    client, store, project, db
+) -> None:
+    _themed(store, db, project)
+    url = _url(project) + "/sentiment"
+    body = client.get(url).json()
+    assert [b["owner"] for b in body["brands"]] == ["client", "competitor"]
+    assert body["total_sentences"] == 2
+    one = client.get(url, params={"engine": "PERPLEXITY", "limit": 1}).json()
+    assert [b["owner"] for b in one["brands"]] == ["competitor"]
+    assert client.get(url, params={"names": "client"}).json()["sentences"] == []
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 0}, {"limit": 20_001}, {"engine": "NOPE"}, {"names": "x"}]
+)
+def test_bad_sentiment_input_is_refused(client, project, params) -> None:
+    assert client.get(_url(project) + "/sentiment", params=params).status_code == 422
+
+
+def test_sentiment_of_an_unknown_project_is_not_found(client) -> None:
+    assert client.get("/api/projects/nope/brand-performance/sentiment").status_code == 404
+
+
+def test_reading_sentiment_writes_nothing(client, store, project, db) -> None:
+    _themed(store, db, project)
+    with sqlite3.connect(db.path) as conn:
+        before = list(conn.iterdump())
+    assert client.get(_url(project) + "/sentiment").status_code == 200
+    with sqlite3.connect(db.path) as conn:
+        assert list(conn.iterdump()) == before

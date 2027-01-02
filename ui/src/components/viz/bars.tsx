@@ -5,7 +5,7 @@
  */
 import type { CSSProperties, ReactNode } from "react";
 import { Tooltip } from "antd";
-import { num, pct, pctRange } from "@/app/format";
+import { num, pct, pctRange, shareText } from "@/app/format";
 import { textWidth } from "./palette";
 import { useWidth } from "./Frame";
 
@@ -425,13 +425,13 @@ export function DivergingBars({
                     share > 0 ? (
                         <Tooltip
                             key={key}
-                            title={`${row.labelText}, ${name}: ${num(count)} of ${num(s.total)} ${unit} (${pct(printed)})`}
+                            title={`${row.labelText}, ${name}: ${num(count)} of ${num(s.total)} ${unit} (${shareText(printed)})`}
                         >
                             <i
                                 className="pe-viz-focus"
                                 tabIndex={0}
                                 role="img"
-                                aria-label={`${row.labelText}, ${name} ${pct(printed)}`}
+                                aria-label={`${row.labelText}, ${name} ${shareText(printed)}`}
                                 style={{
                                     left: `calc(${left}% + 1px)`,
                                     width: `max(2px, calc(${share * k}% - 2px))`,
@@ -473,7 +473,7 @@ export function DivergingBars({
                             <span className="pe-viz-centre" aria-hidden />
                         </div>
                         <div className="pe-viz-value">
-                            {s.total > 0 ? pct(said.negative) : "—"}
+                            {s.total > 0 ? shareText(said.negative) : "—"}
                             <small>negative</small>
                         </div>
                     </Row>

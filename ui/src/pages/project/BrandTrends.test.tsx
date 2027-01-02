@@ -17,7 +17,6 @@ const TITLES = [
     "Named in answers over time",
     "Share of mentions over time",
     "Average place over time",
-    "Favourable sentences over time",
     "Links to its site over time",
 ];
 
@@ -43,7 +42,7 @@ async function choose(testId: string, option: string) {
 }
 
 describe("brand performance over time", () => {
-    it("draws five figures over the same periods, and a week nobody ran in as a gap", async () => {
+    it("draws four figures over the same periods, and a week nobody ran in as a gap", async () => {
         renderApp(<App />, { route: route(PROJECT_ID) });
 
         const trends = await section();
@@ -76,7 +75,7 @@ describe("brand performance over time", () => {
         expect(rowOf(card, "3 Aug 2026")).toHaveTextContent("0% (0 of 16)");
     });
 
-    it("marks a week that is not like for like, and says not scored instead of zero", async () => {
+    it("marks a week that is not like for like", async () => {
         renderApp(<App />, { route: route(PROJECT_ID) });
 
         const trends = await section();
@@ -89,8 +88,16 @@ describe("brand performance over time", () => {
         expect(
             card.querySelector('[aria-label*="Week 34 · 17–23 Aug 2026 · no run"]'),
         ).not.toBeNull();
+    });
 
-        const scored = cardOf(trends, TITLES[3]!);
+    it("on the Sentiment tab, says not scored instead of zero for both tones", async () => {
+        renderApp(<App />, { route: `/projects/${PROJECT_ID}/sentiment` });
+
+        const trends = await screen.findByTestId("brand-trends");
+        await within(trends).findByText("Positive sentences over time");
+        const negative = cardOf(trends, "Negative sentences over time");
+        expect(negative).toHaveTextContent("so not drawn: SAP Ariba, Ivalua.");
+        const scored = cardOf(trends, "Positive sentences over time");
         expect(scored).toHaveTextContent(
             "Not scored in any period, so not drawn: SAP Ariba, Ivalua.",
         );

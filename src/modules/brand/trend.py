@@ -42,7 +42,7 @@ from src.modules.brand.schemas import (
     TrendScope,
 )
 from src.modules.prompt_tracking.schemas import ClientProfile
-from src.modules.reporting.visibility import PERIOD_ALL, Enrichment
+from src.modules.reporting.visibility import PERIOD_ALL, Enrichment, _rate
 
 __all__ = ["DEFAULT_POINTS", "MAX_POINTS", "build_brand_trend"]
 
@@ -291,6 +291,7 @@ def build_brand_trend(  # noqa: PLR0913 - the scope's filters, each named
                     order=row.order,
                     cited=row.cited,
                     favourable=row.sentiment.favourable,
+                    critical=_rate(row.sentiment.negative, row.sentiment.favourable.total),
                 )
             )
     total = {b: sum(c.named.hits for c in found if c) for b, found in cells.items()}
