@@ -13,6 +13,7 @@ from src.core.sqlite import connect
 from src.modules.brand.rollup import build_brand_performance
 from src.modules.brand.schemas import BrandSentimentView, SentimentPhrase
 from src.modules.brand.sentiment import _shortlist, build_brand_sentiment
+from src.modules.brand.trend import build_brand_trend
 from tests.modules.brand.test_themes import ALL, WELL_REVIEWED, scored
 from tests.modules.reporting.test_visibility import CHATGPT, CLIENT, OVERVIEW, P1, P3, RUN_C, seed
 
@@ -138,6 +139,19 @@ def test_a_scored_brand_the_project_does_not_track_is_in_no_figure(conn) -> None
     tracked = {b.brand for b in build_brand_performance(conn, CLIENT, ALL).brands}
     assert {b.brand for b in view.brands} == {CLIENT.brand_name, "CARR"} <= tracked
     assert view.total_sentences == 6
+
+
+def test_the_trend_counts_each_periods_negative_sentences(conn) -> None:
+    trend = build_brand_trend(conn, CLIENT, ALL, grain="week")
+    own = next(b for b in trend.brands if b.owner == "client")
+    cells = {p.key: c for p, c in zip(trend.points, own.points, strict=True)}
+    first, second = cells["2026-W49"], cells["2026-W51"]
+    assert (first.critical.hits, first.critical.total, first.critical.rate) == (0, 1, 0.0)
+    assert (second.critical.hits, second.critical.total, second.critical.rate) == (1, 4, 0.25)
+    assert second.favourable.hits == 2
+    # November was sampled and never scored: no base, so no share. A week with no run has no cell.
+    assert (cells["2026-W47"].critical.total, cells["2026-W47"].critical.rate) == (0, None)
+    assert cells["2026-W50"] is None
 
 
 def test_much_criticism_does_not_push_praise_off_the_list() -> None:

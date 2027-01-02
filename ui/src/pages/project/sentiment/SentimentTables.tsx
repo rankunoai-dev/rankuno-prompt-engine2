@@ -231,6 +231,8 @@ export function Phrases({ view }: { view: BrandSentimentView }) {
         >
             <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
                 Short phrases the scorer noted in the sentences, with one sentence each.
+                {view.total_phrases > view.phrases.length &&
+                    ` Listing ${num(view.phrases.length)} of ${num(view.total_phrases)}: the most used in each, without those noted only in neutral sentences.`}
             </Typography.Paragraph>
             <Row gutter={[16, 12]}>
                 <Col xs={24} xl={12}>

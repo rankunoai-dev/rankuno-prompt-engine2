@@ -34,6 +34,7 @@ describe("sentiment tab", () => {
         expect(within(trend).queryByText("Named in answers over time")).toBeNull();
         await waitFor(() => expect(mockState.brandThemeCalls.length).toBeGreaterThan(0));
 
+        expect(screen.getByTestId("sentiment-phrases")).toHaveTextContent("Listing 6 of 7");
         const tile = screen.getByTestId("sentiment-PERPLEXITY");
         expect(tile).toHaveTextContent("50% positive · 25% negative of 4 sentences");
         expect(tile).toHaveTextContent("steep learning curve");
