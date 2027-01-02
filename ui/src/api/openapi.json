@@ -2749,15 +2749,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "type",
-          "title",
-          "prescription",
-          "impact_score",
-          "subtopic",
-          "evidence"
-        ],
+        "required": ["id", "type", "title", "prescription", "impact_score", "subtopic", "evidence"],
         "title": "ActionCard",
         "description": "A prescribed action with its evidence and analyst state."
       },
@@ -2850,10 +2842,7 @@
       },
       "AlertChannel": {
         "type": "string",
-        "enum": [
-          "slack",
-          "email"
-        ],
+        "enum": ["slack", "email"],
         "title": "AlertChannel",
         "description": "Where an alert goes."
       },
@@ -2980,10 +2969,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "project_id",
-          "enabled"
-        ],
+        "required": ["project_id", "enabled"],
         "title": "AlertDestinationView",
         "description": "What a reader is allowed to know about a destination."
       },
@@ -3109,11 +3095,7 @@
       },
       "AlertSeverity": {
         "type": "string",
-        "enum": [
-          "info",
-          "warning",
-          "critical"
-        ],
+        "enum": ["info", "warning", "critical"],
         "title": "AlertSeverity",
         "description": "How loudly to say it."
       },
@@ -3273,11 +3255,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "attribute",
-          "count",
-          "example"
-        ],
+        "required": ["attribute", "count", "example"],
         "title": "AttributeCount",
         "description": "An attribute the engines attach to an entity, with how often and one example."
       },
@@ -3319,13 +3297,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name",
-          "token",
-          "vendor",
-          "purpose",
-          "verifiable"
-        ],
+        "required": ["name", "token", "vendor", "purpose", "verifiable"],
         "title": "BotSpecOut",
         "description": "One catalogued crawler, as the UI shows it and pre-filters with it."
       },
@@ -3395,14 +3367,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "bot",
-          "vendor",
-          "purpose",
-          "hits",
-          "blocked",
-          "pages"
-        ],
+        "required": ["bot", "vendor", "purpose", "hits", "blocked", "pages"],
         "title": "BotSummary",
         "description": "One crawler's activity in the window."
       },
@@ -3535,10 +3500,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "table",
-          "series"
-        ],
+        "required": ["table", "series"],
         "title": "ChartBlock",
         "description": "A drawing of some columns of a table, with that table printed under it."
       },
@@ -3564,20 +3526,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "column"
-        ],
+        "required": ["column"],
         "title": "ChartSeries",
         "description": "One measured column of the chart's table."
       },
       "ChartShape": {
         "type": "string",
-        "enum": [
-          "bars",
-          "stacked",
-          "line",
-          "donut"
-        ],
+        "enum": ["bars", "stacked", "line", "donut"],
         "title": "ChartShape",
         "description": "The drawings every format can make natively."
       },
@@ -3620,11 +3575,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url",
-          "domain",
-          "position"
-        ],
+        "required": ["url", "domain", "position"],
         "title": "Citation",
         "description": "One source an engine attributed its answer to."
       },
@@ -3657,10 +3608,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url",
-          "sentence"
-        ],
+        "required": ["url", "sentence"],
         "title": "CitationClaim",
         "description": "A sentence of the answer and the source the engine attributed it to."
       },
@@ -3955,12 +3903,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "brand_name",
-          "domains",
-          "lob",
-          "seed_keywords"
-        ],
+        "required": ["brand_name", "domains", "lob", "seed_keywords"],
         "title": "ClientProfile",
         "description": "Everything the tracker needs to know about one client LOB."
       },
@@ -4000,10 +3943,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
+        "required": ["username", "password"],
         "title": "ClientUserCreate",
         "description": "POST /api/admin/users body."
       },
@@ -4162,9 +4102,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "title"
-        ],
+        "required": ["title"],
         "title": "Column",
         "description": "One column of a table."
       },
@@ -4522,14 +4460,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "project_id",
-          "consolidated_at",
-          "window_runs",
-          "prompts",
-          "trigger"
-        ],
+        "required": ["id", "project_id", "consolidated_at", "window_runs", "prompts", "trigger"],
         "title": "Consolidation",
         "description": "A dated position set for a project."
       },
@@ -4688,11 +4619,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "calls",
-          "total_estimated_usd",
-          "total_actual_usd"
-        ],
+        "required": ["calls", "total_estimated_usd", "total_actual_usd"],
         "title": "CostReport",
         "description": "Everything the CLI, API and UI show about spend."
       },
@@ -4722,11 +4649,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "day",
-          "covered",
-          "hits"
-        ],
+        "required": ["day", "covered", "hits"],
         "title": "CrawlerDay",
         "description": "Fetches on one day, with whether a log covered it at all."
       },
@@ -5051,12 +4974,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "days",
-          "since",
-          "until",
-          "covered_days"
-        ],
+        "required": ["days", "since", "until", "covered_days"],
         "title": "CrawlerLogView",
         "description": "Everything the Crawler logs tab shows for one window."
       },
@@ -5100,12 +5018,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "day",
-          "calls",
-          "estimated_usd",
-          "actual_usd"
-        ],
+        "required": ["day", "calls", "estimated_usd", "actual_usd"],
         "title": "DayCost",
         "description": "Spend on one UTC day. A day with no call is absent: it cost nothing."
       },
@@ -5124,21 +5037,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "domain",
-          "share"
-        ],
+        "required": ["domain", "share"],
         "title": "DomainShare",
         "description": "Share of answers citing a domain."
       },
       "DownloadFormat": {
         "type": "string",
-        "enum": [
-          "pdf",
-          "xlsx",
-          "csv",
-          "json"
-        ],
+        "enum": ["pdf", "xlsx", "csv", "json"],
         "title": "DownloadFormat",
         "description": "What a download route will serve.\n\nDeliberately not `ExportFormat`: that one says what a *workbook request*\nmay ask to be built, and a PDF is not one of those. Keeping them apart is\nwhat stops `formats: [\"pdf\"]` on a workbook from type-checking."
       },
@@ -5302,12 +5207,7 @@
       },
       "EngineStatus": {
         "type": "string",
-        "enum": [
-          "has_data",
-          "asked_failed",
-          "never_asked",
-          "not_configured"
-        ],
+        "enum": ["has_data", "asked_failed", "never_asked", "not_configured"],
         "title": "EngineStatus",
         "description": "Why a prompt \u00d7 platform cell is empty.\n\nAbsence has three unrelated causes and they must not render alike: a platform\nthe project does not track, one it tracks but has never asked, and one that was\nasked and failed every time (Gemini's billing 429s account for 41 such pairs)."
       },
@@ -5369,10 +5269,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "text",
-          "engine"
-        ],
+        "required": ["text", "engine"],
         "title": "EvidenceQuote",
         "description": "A sentence from an engine answer, with provenance."
       },
@@ -5469,29 +5366,19 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "title",
-          "blocks"
-        ],
+        "required": ["title", "blocks"],
         "title": "ExportDocument",
         "description": "Everything one file holds, in reading order."
       },
       "ExportFormat": {
         "type": "string",
-        "enum": [
-          "xlsx",
-          "csv",
-          "json"
-        ],
+        "enum": ["xlsx", "csv", "json"],
         "title": "ExportFormat",
         "description": "A file a workbook request can produce.\n\nExcel is the only one that can carry highlighting, several sheets and a\n3,000-character answer in one cell, so it stays the default. The others\nexist because a spreadsheet is not always what the next tool wants."
       },
       "ExportKind": {
         "type": "string",
-        "enum": [
-          "pdf",
-          "workbook"
-        ],
+        "enum": ["pdf", "workbook"],
         "title": "ExportKind",
         "description": "Which artefact a record describes."
       },
@@ -5525,13 +5412,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "query",
-          "engines",
-          "prompts",
-          "subtopic",
-          "client_covered"
-        ],
+        "required": ["query", "engines", "prompts", "subtopic", "client_covered"],
         "title": "FanoutQuery",
         "description": "A sub-query an engine ran to answer the project's prompts."
       },
@@ -5599,15 +5480,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url_key",
-          "bot",
-          "purpose",
-          "engine",
-          "fetches",
-          "blocked",
-          "days"
-        ],
+        "required": ["url_key", "bot", "purpose", "engine", "fetches", "blocked", "days"],
         "title": "FetchedNotCited",
         "description": "A page a search or live-fetch crawler read repeatedly that its engine never cited."
       },
@@ -5678,9 +5551,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "label"
-        ],
+        "required": ["label"],
         "title": "Figure",
         "description": "One headline number."
       },
@@ -5721,21 +5592,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "title",
-          "items"
-        ],
+        "required": ["title", "items"],
         "title": "FiguresBlock",
         "description": "A row of headline numbers."
       },
       "FileFormat": {
         "type": "string",
-        "enum": [
-          "pdf",
-          "docx",
-          "xlsx",
-          "csv"
-        ],
+        "enum": ["pdf", "docx", "xlsx", "csv"],
         "title": "FileFormat",
         "description": "The files a screen can be saved as."
       },
@@ -5785,10 +5648,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "engine",
-          "dated_sources"
-        ],
+        "required": ["engine", "dated_sources"],
         "title": "FreshnessProfile",
         "description": "Age of cited sources on one platform (vendor-dated sources only)."
       },
@@ -5885,12 +5745,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url_key",
-          "fetches",
-          "total_fetches",
-          "ok_fetches"
-        ],
+        "required": ["url_key", "fetches", "total_fetches", "ok_fetches"],
         "title": "FunnelPage",
         "description": "Fetch \u2192 Consulted \u2192 Cited for one client page."
       },
@@ -5935,9 +5790,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "title"
-        ],
+        "required": ["title"],
         "title": "HeadingBlock",
         "description": "Starts a part of the document: a tab of a screen, a group of cards."
       },
@@ -5951,9 +5804,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "text"
-        ],
+        "required": ["text"],
         "title": "ImportBody",
         "description": "Prompts-file text posted from the browser (files are read client-side)."
       },
@@ -5992,13 +5843,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "consolidation_id",
-          "computed_from",
-          "crawls",
-          "samples",
-          "low_confidence"
-        ],
+        "required": ["consolidation_id", "computed_from", "crawls", "samples", "low_confidence"],
         "title": "InsightBasis",
         "description": "What the insights were computed from."
       },
@@ -6034,15 +5879,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind",
-          "prompt_id",
-          "prompt_text",
-          "engine",
-          "before",
-          "after",
-          "text"
-        ],
+        "required": ["kind", "prompt_id", "prompt_text", "engine", "before", "after", "text"],
         "title": "InsightChange",
         "description": "One movement between the last two position sets."
       },
@@ -6153,21 +5990,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "generated_at",
-          "basis"
-        ],
+        "required": ["generated_at", "basis"],
         "title": "InsightsView",
         "description": "Everything the Overview, Actions and Atlas pages show."
       },
       "JobState": {
         "type": "string",
-        "enum": [
-          "queued",
-          "running",
-          "finished",
-          "failed"
-        ],
+        "enum": ["queued", "running", "finished", "failed"],
         "title": "JobState",
         "description": "Lifecycle of a queued run."
       },
@@ -6186,10 +6015,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "text",
-          "url"
-        ],
+        "required": ["text", "url"],
         "title": "Link",
         "description": "Text that points somewhere. Only http(s) targets become live links."
       },
@@ -6264,9 +6090,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "country"
-        ],
+        "required": ["country"],
         "title": "Locale",
         "description": "The market a crawl is executed from."
       },
@@ -6288,10 +6112,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
+        "required": ["username", "password"],
         "title": "LoginRequest",
         "description": "POST /api/auth/login body."
       },
@@ -6312,11 +6133,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "token",
-          "user",
-          "expires_at"
-        ],
+        "required": ["token", "user", "expires_at"],
         "title": "LoginResponse",
         "description": "Returned on successful login."
       },
@@ -6432,21 +6249,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "entity",
-          "term",
-          "snippet"
-        ],
+        "required": ["entity", "term", "snippet"],
         "title": "MentionSnippet",
         "description": "One sentence of an answer that names the client or a competitor."
       },
       "NarrativeSource": {
         "type": "string",
-        "enum": [
-          "model",
-          "template",
-          "mixed"
-        ],
+        "enum": ["model", "template", "mixed"],
         "title": "NarrativeSource",
         "description": "Who wrote the prose."
       },
@@ -6540,11 +6349,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "query",
-          "query_kind",
-          "samples"
-        ],
+        "required": ["query", "query_kind", "samples"],
         "title": "OrganicRankSnapshot",
         "description": "Client and competitor positions in Google's classic organic results."
       },
@@ -6593,11 +6398,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "position",
-          "url",
-          "domain"
-        ],
+        "required": ["position", "url", "domain"],
         "title": "OrganicResult",
         "description": "One classic (blue-link) Google organic result."
       },
@@ -6652,11 +6453,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "prompt_id",
-          "query_kind",
-          "window_days"
-        ],
+        "required": ["prompt_id", "query_kind", "window_days"],
         "title": "OrganicVelocityReport",
         "description": "Organic position change between two consecutive windows."
       },
@@ -6717,14 +6514,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "bot",
-          "purpose",
-          "hits",
-          "ok",
-          "blocked",
-          "redirected"
-        ],
+        "required": ["bot", "purpose", "hits", "ok", "blocked", "redirected"],
         "title": "PageFetches",
         "description": "One crawler's fetches of one page."
       },
@@ -6795,14 +6585,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url",
-          "domain",
-          "citations",
-          "engines",
-          "prompts",
-          "is_client"
-        ],
+        "required": ["url", "domain", "citations", "engines", "prompts", "is_client"],
         "title": "PageInventory",
         "description": "A cited page and how often it wins."
       },
@@ -6836,9 +6619,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "prompt_text"
-        ],
+        "required": ["prompt_text"],
         "title": "ParsedPrompt",
         "description": "One prompt a file was read as, before anything is stored."
       },
@@ -7096,13 +6877,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name",
-          "client",
-          "id",
-          "created_at",
-          "updated_at"
-        ],
+        "required": ["name", "client", "id", "created_at", "updated_at"],
         "title": "Project",
         "description": "A stored project."
       },
@@ -7130,10 +6905,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "protected",
-          "can_write"
-        ],
+        "required": ["protected", "can_write"],
         "title": "ProjectAccess",
         "description": "What the caller may do with one project, given the credential it presented."
       },
@@ -7287,10 +7059,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name",
-          "client"
-        ],
+        "required": ["name", "client"],
         "title": "ProjectCreate",
         "description": "Body for creating a project."
       },
@@ -7314,10 +7083,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "owner",
-          "password"
-        ],
+        "required": ["owner", "password"],
         "title": "ProjectCredentials",
         "description": "The owner credential that unlocks writes to one project (ADR 0019).\n\nThe owner name is public (it is shown beside the lock); the password is not\nstored, only its salted digest. A colon is refused in the owner because the\npair travels as `owner:password` in the `X-Project-Authorization` header."
       },
@@ -7772,11 +7538,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "project_id",
-          "lob",
-          "result"
-        ],
+        "required": ["project_id", "lob", "result"],
         "title": "PromptDetail",
         "description": "Everything the control plane knows about one tracked prompt.\n\nInsights are deliberately absent. For them, request `/insights?prompt_id=`,\nwhich applies the scope before the project-wide caps; filtering the unscoped\nresponse on the client loses rows for any prompt outside the top-N and\nmis-attributes claims shared between prompts (ADR 0017)."
       },
@@ -7910,10 +7672,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "engine",
-          "status"
-        ],
+        "required": ["engine", "status"],
         "title": "PromptEngineDetail",
         "description": "One platform's standing on one prompt, with the counts behind the verdict."
       },
@@ -7948,11 +7707,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "filename",
-          "found",
-          "parsed"
-        ],
+        "required": ["filename", "found", "parsed"],
         "title": "PromptFileResult",
         "description": "What a file was read as, and what was done with it.\n\n`added` is empty on a preview. The UI shows the parse first because an\nimport that read the wrong column produces three hundred prompts whose ids\nare already minted, and a prompt_id is never recomputed (ADR 0016)."
       },
@@ -8002,12 +7757,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "consolidation_id",
-          "consolidated_at",
-          "window_runs",
-          "position"
-        ],
+        "required": ["consolidation_id", "consolidated_at", "window_runs", "position"],
         "title": "PromptPosition",
         "description": "One consolidated position for this prompt, with its window for the x-axis."
       },
@@ -8071,11 +7821,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "prompt",
-          "effective_interval",
-          "effective_engines"
-        ],
+        "required": ["prompt", "effective_interval", "effective_engines"],
         "title": "PromptResult",
         "description": "Latest state of one prompt across the project's platforms."
       },
@@ -8115,19 +7861,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "paragraphs"
-        ],
+        "required": ["paragraphs"],
         "title": "ProseBlock",
         "description": "Running text: an answer, a prescription, a list of caveats."
       },
       "ProseStyle": {
         "type": "string",
-        "enum": [
-          "body",
-          "bullets",
-          "quote"
-        ],
+        "enum": ["body", "bullets", "quote"],
         "title": "ProseStyle",
         "description": "How running text is set."
       },
@@ -8161,10 +7901,7 @@
       },
       "RankQueryKind": {
         "type": "string",
-        "enum": [
-          "PROMPT",
-          "KEYWORD"
-        ],
+        "enum": ["PROMPT", "KEYWORD"],
         "title": "RankQueryKind",
         "description": "Which query string an organic ranking was measured for."
       },
@@ -8255,11 +7992,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url",
-          "engine",
-          "samples"
-        ],
+        "required": ["url", "engine", "samples"],
         "title": "RejectedPage",
         "description": "A client page an engine consulted and did not cite."
       },
@@ -8495,13 +8228,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "project_id",
-          "brand",
-          "title",
-          "created_at"
-        ],
+        "required": ["id", "project_id", "brand", "title", "created_at"],
         "title": "ReportRecord",
         "description": "One generation attempt, for either artefact.\n\n`request` stays required and every one of its fields has a default, so a\nworkbook row carries a harmless empty one rather than forcing the field\noptional and breaking every reader of the PDF path."
       },
@@ -8569,12 +8296,7 @@
       },
       "ReportState": {
         "type": "string",
-        "enum": [
-          "queued",
-          "running",
-          "done",
-          "failed"
-        ],
+        "enum": ["queued", "running", "done", "failed"],
         "title": "ReportState",
         "description": "Where one generation attempt got to."
       },
@@ -8609,12 +8331,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "run_id",
-          "calls",
-          "estimated_usd",
-          "actual_usd"
-        ],
+        "required": ["run_id", "calls", "estimated_usd", "actual_usd"],
         "title": "RunCost",
         "description": "Spend attributed to one tracker run."
       },
@@ -8704,13 +8421,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "project_id",
-          "project_name",
-          "request",
-          "created_at"
-        ],
+        "required": ["id", "project_id", "project_name", "request", "created_at"],
         "title": "RunJob",
         "description": "A run submitted from the UI or the poller, executed in the background."
       },
@@ -8799,11 +8510,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "project_id",
-          "batches",
-          "prompts_run"
-        ],
+        "required": ["project_id", "batches", "prompts_run"],
         "title": "RunOutcome",
         "description": "What a project run did."
       },
@@ -9133,13 +8840,13 @@
             "default": 0
           },
           "est_cost_planned_usd": {
-            "type": "number",
-            "minimum": 0.0,
+            "anyOf": [{ "type": "number", "minimum": 0.0 }, { "type": "null" }],
+            "default": 0.0,
             "title": "Est Cost Planned Usd"
           },
           "est_cost_baseline_usd": {
-            "type": "number",
-            "minimum": 0.0,
+            "anyOf": [{ "type": "number", "minimum": 0.0 }, { "type": "null" }],
+            "default": 0.0,
             "title": "Est Cost Baseline Usd"
           },
           "next_due_at": {
@@ -9260,10 +8967,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "label",
-          "value"
-        ],
+        "required": ["label", "value"],
         "title": "ScopeItem",
         "description": "One filter or setting in force when the file was made."
       },
@@ -9309,11 +9013,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "configured",
-          "judged",
-          "unscored"
-        ],
+        "required": ["configured", "judged", "unscored"],
         "title": "SentimentCoverage",
         "description": "Whether the sentiment figures can be trusted, and why not when they cannot."
       },
@@ -9484,9 +9184,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url"
-        ],
+        "required": ["url"],
         "title": "SourceSnippet",
         "description": "The passage of a source the engine surfaced, with its date when known."
       },
@@ -9599,22 +9297,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "state",
-          "crawls",
-          "reason"
-        ],
+        "required": ["state", "crawls", "reason"],
         "title": "StabilityReport",
         "description": "The pooled evidence behind a pair's stability verdict, in analyst terms.\n\nPer-crawl rates are pushed to 0 or 1 by early stop, so the verdict pools the\nwindow's samples and reads the Wilson band (ADR 0020): stable when the band\nexcludes 50% and is narrow, volatile when it straddles 50% or the stored\nverdict flipped repeatedly, failing when no sample succeeded."
       },
       "StabilityState": {
         "type": "string",
-        "enum": [
-          "unknown",
-          "stable",
-          "volatile",
-          "failing"
-        ],
+        "enum": ["unknown", "stable", "volatile", "failing"],
         "title": "StabilityState",
         "description": "How settled a prompt \u00d7 platform pair is across its recent crawls (ADR 0025)."
       },
@@ -9733,11 +9422,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "title",
-          "columns",
-          "rows"
-        ],
+        "required": ["title", "columns", "rows"],
         "title": "TableBlock",
         "description": "Rows and columns, every row the screen holds rather than the visible page."
       },
@@ -9853,14 +9538,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "prompt_text",
-          "id",
-          "project_id",
-          "prompt_id",
-          "created_at",
-          "updated_at"
-        ],
+        "required": ["prompt_text", "id", "project_id", "prompt_id", "created_at", "updated_at"],
         "title": "TrackedPrompt",
         "description": "A stored prompt."
       },
@@ -9949,9 +9627,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "prompt_text"
-        ],
+        "required": ["prompt_text"],
         "title": "TrackedPromptCreate",
         "description": "Body for adding a prompt."
       },
@@ -10088,12 +9764,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "engine",
-          "domain_class",
-          "share",
-          "citations"
-        ],
+        "required": ["engine", "domain_class", "share", "citations"],
         "title": "TrustShare",
         "description": "What kind of sites an engine cites for this project."
       },
@@ -10130,11 +9801,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
+        "required": ["loc", "msg", "type"],
         "title": "ValidationError"
       },
       "VelocityReport": {
@@ -10389,14 +10056,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "brand_key",
-          "name",
-          "kind",
-          "status",
-          "answers",
-          "prompts"
-        ],
+        "required": ["brand_key", "name", "kind", "status", "answers", "prompts"],
         "title": "VisibilityBrand",
         "description": "One brand the answers name that the project does not list as a competitor."
       },
@@ -10404,12 +10064,7 @@
         "properties": {
           "owner": {
             "type": "string",
-            "enum": [
-              "all",
-              "client",
-              "competitor",
-              "third_party"
-            ],
+            "enum": ["all", "client", "competitor", "third_party"],
             "title": "Owner"
           },
           "name": {
@@ -10443,13 +10098,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "owner",
-          "name",
-          "citations",
-          "pages",
-          "answers"
-        ],
+        "required": ["owner", "name", "citations", "pages", "answers"],
         "title": "VisibilityCitationMix",
         "description": "What kinds of page one owner's citations point at."
       },
@@ -10855,10 +10504,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "scope",
-          "headline"
-        ],
+        "required": ["scope", "headline"],
         "title": "VisibilityOverview",
         "description": "Everything the Visibility page shows, from one pass over the stored answers."
       },
@@ -10893,11 +10539,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "url",
-          "prompts",
-          "answers"
-        ],
+        "required": ["url", "prompts", "answers"],
         "title": "VisibilityPage",
         "description": "One client page."
       },
@@ -10938,13 +10580,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "page_type",
-          "label",
-          "citations",
-          "pages",
-          "share"
-        ],
+        "required": ["page_type", "label", "citations", "pages", "share"],
         "title": "VisibilityPageType",
         "description": "One kind of page among one owner's citations."
       },
@@ -11134,11 +10770,7 @@
           },
           "volume_status": {
             "type": "string",
-            "enum": [
-              "known",
-              "no_data",
-              "not_looked_up"
-            ],
+            "enum": ["known", "no_data", "not_looked_up"],
             "title": "Volume Status",
             "default": "not_looked_up"
           },
@@ -11150,13 +10782,7 @@
           },
           "volume_source": {
             "type": "string",
-            "enum": [
-              "",
-              "mapped",
-              "pipeline",
-              "prompt",
-              "seed"
-            ],
+            "enum": ["", "mapped", "pipeline", "prompt", "seed"],
             "title": "Volume Source",
             "description": "Why that keyword: `mapped` by an analyst, stored by the prompt `pipeline`, the `prompt` text itself, or the `seed` keyword the prompt was imported under.",
             "default": ""
@@ -11232,10 +10858,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "hits",
-          "total"
-        ],
+        "required": ["hits", "total"],
         "title": "VisibilityRate",
         "description": "A pooled count and its Wilson 95% interval.\n\n`rate` is `None` with no trials, and the bounds are `None` below two trials:\none answer is not a sample of anything (the workbook's rule, ADR 0029)."
       },
@@ -11253,10 +10876,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "run_id",
-          "started_at"
-        ],
+        "required": ["run_id", "started_at"],
         "title": "VisibilityRun",
         "description": "One run inside the scope."
       },
@@ -11345,11 +10965,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "lob",
-          "brand",
-          "period"
-        ],
+        "required": ["lob", "brand", "period"],
         "title": "VisibilityScope",
         "description": "What the figures were computed over."
       },
@@ -11361,10 +10977,7 @@
           },
           "owner": {
             "type": "string",
-            "enum": [
-              "client",
-              "competitor"
-            ],
+            "enum": ["client", "competitor"],
             "title": "Owner"
           },
           "positive": {
@@ -11445,10 +11058,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "brand",
-          "owner"
-        ],
+        "required": ["brand", "owner"],
         "title": "VisibilitySentiment",
         "description": "How the answers describe one brand, from the sentences a judge model has scored."
       },
@@ -11460,12 +11070,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "client",
-              "competitor",
-              "search_engine",
-              "other"
-            ],
+            "enum": ["client", "competitor", "search_engine", "other"],
             "title": "Kind",
             "default": "other"
           },
@@ -11521,23 +11126,14 @@
           },
           "traffic_status": {
             "type": "string",
-            "enum": [
-              "known",
-              "no_data",
-              "not_looked_up"
-            ],
+            "enum": ["known", "no_data", "not_looked_up"],
             "title": "Traffic Status",
             "default": "not_looked_up"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "domain",
-          "answers",
-          "prompts",
-          "urls"
-        ],
+        "required": ["domain", "answers", "prompts", "urls"],
         "title": "VisibilitySource",
         "description": "One cited domain."
       },
@@ -11659,14 +11255,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "topic",
-          "prompts",
-          "answers",
-          "visibility",
-          "mention_pairs",
-          "citations"
-        ],
+        "required": ["topic", "prompts", "answers", "visibility", "mention_pairs", "citations"],
         "title": "VisibilityTopic",
         "description": "One section of the prompt set."
       },

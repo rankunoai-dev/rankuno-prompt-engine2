@@ -5,14 +5,15 @@ Two auth layers coexist:
 * **Site-wide Basic auth** (``auth.py``) — the shared credential that lets the
   team reach the app at all. Unchanged.
 * **Client auth** (this module) — individual accounts with role-based access.
-  A ``client`` sees only their assigned projects; an ``analyst`` sees everything.
+  A ``master`` and ``analyst`` see everything; a ``client`` sees only their
+  assigned projects and cannot mutate data.
 
 A session token (``secrets.token_urlsafe``) is issued at login and sent as
 ``Authorization: Bearer <token>`` on every request. The token is stored in a
 SQLite table and expires after a configurable period (default 30 days).
 
 When client auth is active the ASGI middleware accepts *either* a valid Bearer
-token or the site-wide Basic credential (which is treated as an analyst session).
+token or the site-wide Basic credential (which is treated as a master session).
 When client auth is not active (no users exist and the feature flag is off) the
 app behaves exactly as before.
 """

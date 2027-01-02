@@ -222,6 +222,11 @@ def create_app(
         ):
             raise KeyError(project_id)
 
+    def _is_client(request: Request) -> bool:
+        """True when the caller is a CLIENT-role user."""
+        user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        return user is not None and user.role == ClientRole.CLIENT
+
     project_read = [Depends(_project_isolation)]
 
     def _reject_client(request: Request) -> None:
@@ -529,7 +534,7 @@ def create_app(
         client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
         if client_user is not None and client_user.role == ClientRole.CLIENT:
             allowed = set(client_user.project_ids)
-            jobs = manager.active() if active else manager.list_jobs()
+            jobs = manager.active() if active else manager.list_jobs(limit=10_000)
             return [j for j in jobs if j.project_id in allowed][:capped]
         return manager.active() if active else manager.list_jobs(limit=capped)
 
@@ -567,8 +572,14 @@ def create_app(
         response_model=list[ProjectRunRecord],
         dependencies=project_read,
     )
-    async def crawls(project_id: str) -> list[ProjectRunRecord]:
-        return runner.crawls(project_id)
+    async def crawls(request: Request, project_id: str) -> list[ProjectRunRecord]:
+        records = runner.crawls(project_id)
+        if _is_client(request):
+            for rec in records:
+                if rec.sampling is not None:
+                    rec.sampling.est_cost_planned_usd = None
+                    rec.sampling.est_cost_baseline_usd = None
+        return records
 
     @app.get(
         "/api/projects/{project_id}/insights",
@@ -655,8 +666,7 @@ def create_app(
     async def runs(request: Request, project_id: str) -> list[RunRow]:
         project = store.get_project(project_id)
         rows = [RunRow.model_validate(row) for row in db.runs_for(project.client.lob, limit=50)]
-        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
-        if client_user is not None and client_user.role == ClientRole.CLIENT:
+        if _is_client(request):
             for r in rows:
                 r.estimated_cost_usd = None
                 r.report_path = None

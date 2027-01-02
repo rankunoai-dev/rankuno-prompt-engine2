@@ -3767,10 +3767,16 @@ export interface components {
             carry_calls: number;
             /** Due Pairs */
             due_pairs: number;
-            /** Est Cost Baseline Usd */
-            est_cost_baseline_usd: number;
-            /** Est Cost Planned Usd */
-            est_cost_planned_usd: number;
+            /**
+             * Est Cost Baseline Usd
+             * @default 0
+             */
+            est_cost_baseline_usd: number | null;
+            /**
+             * Est Cost Planned Usd
+             * @default 0
+             */
+            est_cost_planned_usd: number | null;
             /**
              * Next Due At
              * @description Earliest moment a skipped pair comes due.

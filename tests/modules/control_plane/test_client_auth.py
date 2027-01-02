@@ -668,6 +668,21 @@ class TestMasterRoleAndDemoProject:
             assert row.get("estimated_cost_usd") is None
             assert row.get("report_path") is None
 
+    # -- client crawls route strips sampling costs --
+
+    def test_client_crawls_hide_sampling_costs(self, tc_all):
+        tc = tc_all
+        resp = tc.get(
+            f"/api/projects/{tc.other_id}/crawls",
+            headers={"Authorization": f"Bearer {tc.client_token}"},
+        )
+        assert resp.status_code == 200
+        for rec in resp.json():
+            sampling = rec.get("sampling")
+            if sampling is not None:
+                assert sampling.get("est_cost_planned_usd") is None
+                assert sampling.get("est_cost_baseline_usd") is None
+
     # -- login throttle normalises username case --
 
     def test_throttle_normalises_username_case(self, tc_all):
