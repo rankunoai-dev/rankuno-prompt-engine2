@@ -11,7 +11,7 @@ import { PROJECT_ID, mockState, protectMockProject } from "@/mocks/handlers";
 import { renderApp } from "@/test/render";
 import { BrandThemesSection } from "./brands/BrandThemes";
 
-const route = `/projects/${PROJECT_ID}/brands`;
+const route = `/projects/${PROJECT_ID}/sentiment`;
 const BY = "owner, in the app";
 const LATEST: BrandFilters = {
     period: "latest",

@@ -2058,12 +2058,6 @@ def _notes(
             "another prompt shares. That keyword's volume is counted once in every total, so "
             "section totals can add up to more than the headline."
         )
-    if 0 < coverage.answers_scored < coverage.answers_naming:
-        notes.append(
-            f"Sentiment has been scored in {coverage.answers_scored} of "
-            f"{coverage.answers_naming} answers that name the brand or a rival. The sentiment "
-            "split covers those answers only."
-        )
     overall = next((row for row in citation_mix if row.owner == "all"), None)
     unfiled = (
         next((t for t in overall.types if t.page_type == UNCLASSIFIED), None) if overall else None

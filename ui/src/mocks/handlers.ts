@@ -21,6 +21,7 @@ import type {
     CrawlerImportResult,
     CrawlerLogView,
     BrandPerformance,
+    BrandSentimentView,
     BrandTheme,
     BrandThemes,
     BrandTrend,
@@ -69,6 +70,7 @@ import crawlerLogsFixture from "./fixtures/crawler_logs.json";
 import visibilityFixture from "./fixtures/visibility.json";
 import brandAdviceFixture from "./fixtures/brand_advice.json";
 import brandFixture from "./fixtures/brand_performance.json";
+import brandSentimentFixture from "./fixtures/brand_sentiment.json";
 import brandThemesFixture from "./fixtures/brand_themes.json";
 import brandTrendFixture from "./fixtures/brand_trend.json";
 
@@ -101,6 +103,12 @@ interface MockState {
         period: string;
         from: string | null;
         to: string | null;
+        engines: string[];
+        topic: string | null;
+        names: string | null;
+    }[];
+    brandSentimentCalls: {
+        period: string;
         engines: string[];
         topic: string | null;
         names: string | null;
@@ -190,6 +198,7 @@ function fresh(): MockState {
         },
         visibilityCalls: [],
         brandCalls: [],
+        brandSentimentCalls: [],
         brandTrendCalls: [],
         brandThemes: { [PROJECT_ID]: clone(brandThemesFixture as unknown as BrandThemes) },
         brandThemeCalls: [],
@@ -809,6 +818,34 @@ export const brandHandlers = [
             period: query.get("period") ?? "latest",
             from: query.get("from"),
             to: query.get("to"),
+            engines: query.getAll("engine"),
+            topic: query.get("topic"),
+            names: query.get("names"),
+        });
+        return HttpResponse.json(view);
+    }),
+    http.get("/api/projects/:id/brand-performance/sentiment", ({ params, request }) => {
+        const id = String(params.id);
+        if (!project(id)) return notFound(id);
+        const query = new URL(request.url).searchParams;
+        const view = clone(brandSentimentFixture as unknown as BrandSentimentView);
+        if (id !== PROJECT_ID) {
+            return HttpResponse.json({
+                ...view,
+                scope: { ...view.scope, runs: [], engines: [], prompts: 0, answers: 0 },
+                brands: [],
+                not_scored: [],
+                platforms: [],
+                topics: [],
+                phrases: [],
+                sources: [],
+                sentences: [],
+                total_sentences: 0,
+                notes: ["No stored answer matches this period and these filters."],
+            } satisfies BrandSentimentView);
+        }
+        mockState.brandSentimentCalls.push({
+            period: query.get("period") ?? "latest",
             engines: query.getAll("engine"),
             topic: query.get("topic"),
             names: query.get("names"),

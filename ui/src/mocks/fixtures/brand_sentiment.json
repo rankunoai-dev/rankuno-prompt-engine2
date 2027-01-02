@@ -1,0 +1,635 @@
+{
+  "scope": {
+    "lob": "supply chain and procurement software",
+    "brand": "GEP",
+    "period": "2026-09",
+    "available_periods": [
+      "2026-09"
+    ],
+    "available_weeks": [
+      "2026-W37"
+    ],
+    "runs": [
+      {
+        "run_id": "run-sep001",
+        "started_at": "2026-09-10T09:00:00Z"
+      }
+    ],
+    "engines": [
+      "CHATGPT_SEARCH",
+      "GOOGLE_AI_OVERVIEW",
+      "PERPLEXITY"
+    ],
+    "topics": [
+      "Analytics",
+      "Basics",
+      "Pricing",
+      "Suites"
+    ],
+    "prompts": 6,
+    "answers": 24,
+    "empty_answers": 0,
+    "unreadable_answers": 0,
+    "other_prompts": 0,
+    "citations": 36,
+    "platform_citations": 1
+  },
+  "coverage": {
+    "naming_client": 12,
+    "scored_client": 11,
+    "naming_rival": 16,
+    "scored_rival": 4,
+    "not_about": 1,
+    "linked": 3
+  },
+  "brands": [
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "tally": {
+        "positive": 7,
+        "neutral": 3,
+        "negative": 1,
+        "scored": 11,
+        "answers": 11,
+        "favourable": {
+          "hits": 7,
+          "total": 11,
+          "rate": 0.6364,
+          "low": 0.3538,
+          "high": 0.8483
+        },
+        "critical": {
+          "hits": 1,
+          "total": 11,
+          "rate": 0.0909,
+          "low": 0.0162,
+          "high": 0.3774
+        },
+        "neutral_share": 0.2727
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "tally": {
+            "positive": 5,
+            "neutral": 1,
+            "negative": 0,
+            "scored": 6,
+            "answers": 6,
+            "favourable": {
+              "hits": 5,
+              "total": 6,
+              "rate": 0.8333,
+              "low": 0.4365,
+              "high": 0.9699
+            },
+            "critical": {
+              "hits": 0,
+              "total": 6,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.3903
+            },
+            "neutral_share": 0.1667
+          }
+        },
+        {
+          "engine": "GOOGLE_AI_OVERVIEW",
+          "tally": {
+            "positive": 0,
+            "neutral": 1,
+            "negative": 0,
+            "scored": 1,
+            "answers": 1,
+            "favourable": {
+              "hits": 0,
+              "total": 1,
+              "rate": 0.0,
+              "low": null,
+              "high": null
+            },
+            "critical": {
+              "hits": 0,
+              "total": 1,
+              "rate": 0.0,
+              "low": null,
+              "high": null
+            },
+            "neutral_share": 1.0
+          }
+        },
+        {
+          "engine": "PERPLEXITY",
+          "tally": {
+            "positive": 2,
+            "neutral": 1,
+            "negative": 1,
+            "scored": 4,
+            "answers": 4,
+            "favourable": {
+              "hits": 2,
+              "total": 4,
+              "rate": 0.5,
+              "low": 0.15,
+              "high": 0.85
+            },
+            "critical": {
+              "hits": 1,
+              "total": 4,
+              "rate": 0.25,
+              "low": 0.0456,
+              "high": 0.6994
+            },
+            "neutral_share": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "tally": {
+        "positive": 3,
+        "neutral": 1,
+        "negative": 0,
+        "scored": 4,
+        "answers": 4,
+        "favourable": {
+          "hits": 3,
+          "total": 4,
+          "rate": 0.75,
+          "low": 0.3006,
+          "high": 0.9544
+        },
+        "critical": {
+          "hits": 0,
+          "total": 4,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.4899
+        },
+        "neutral_share": 0.25
+      },
+      "engines": [
+        {
+          "engine": "CHATGPT_SEARCH",
+          "tally": {
+            "positive": 3,
+            "neutral": 1,
+            "negative": 0,
+            "scored": 4,
+            "answers": 4,
+            "favourable": {
+              "hits": 3,
+              "total": 4,
+              "rate": 0.75,
+              "low": 0.3006,
+              "high": 0.9544
+            },
+            "critical": {
+              "hits": 0,
+              "total": 4,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.4899
+            },
+            "neutral_share": 0.25
+          }
+        }
+      ]
+    }
+  ],
+  "not_scored": [
+    "SAP Ariba",
+    "Ivalua"
+  ],
+  "platforms": [
+    {
+      "engine": "CHATGPT_SEARCH",
+      "tally": {
+        "positive": 5,
+        "neutral": 1,
+        "negative": 0,
+        "scored": 6,
+        "answers": 6,
+        "favourable": {
+          "hits": 5,
+          "total": 6,
+          "rate": 0.8333,
+          "low": 0.4365,
+          "high": 0.9699
+        },
+        "critical": {
+          "hits": 0,
+          "total": 6,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.3903
+        },
+        "neutral_share": 0.1667
+      },
+      "phrases": [
+        {
+          "phrase": "market leader",
+          "positive": 2,
+          "neutral": 0,
+          "negative": 0,
+          "example": "GEP SMART is a leading source-to-pay suite."
+        },
+        {
+          "phrase": "unified platform",
+          "positive": 1,
+          "neutral": 0,
+          "negative": 0,
+          "example": "GEP is praised for its unified platform."
+        },
+        {
+          "phrase": "enterprise fit",
+          "positive": 1,
+          "neutral": 0,
+          "negative": 0,
+          "example": "GEP SMART is well suited to large enterprises."
+        }
+      ],
+      "worst": null
+    },
+    {
+      "engine": "GOOGLE_AI_OVERVIEW",
+      "tally": {
+        "positive": 0,
+        "neutral": 1,
+        "negative": 0,
+        "scored": 1,
+        "answers": 1,
+        "favourable": {
+          "hits": 0,
+          "total": 1,
+          "rate": 0.0,
+          "low": null,
+          "high": null
+        },
+        "critical": {
+          "hits": 0,
+          "total": 1,
+          "rate": 0.0,
+          "low": null,
+          "high": null
+        },
+        "neutral_share": 1.0
+      },
+      "phrases": [
+        {
+          "phrase": "source to pay",
+          "positive": 0,
+          "neutral": 1,
+          "negative": 0,
+          "example": "GEP SMART covers sourcing and payment."
+        }
+      ],
+      "worst": null
+    },
+    {
+      "engine": "PERPLEXITY",
+      "tally": {
+        "positive": 2,
+        "neutral": 1,
+        "negative": 1,
+        "scored": 4,
+        "answers": 4,
+        "favourable": {
+          "hits": 2,
+          "total": 4,
+          "rate": 0.5,
+          "low": 0.15,
+          "high": 0.85
+        },
+        "critical": {
+          "hits": 1,
+          "total": 4,
+          "rate": 0.25,
+          "low": 0.0456,
+          "high": 0.6994
+        },
+        "neutral_share": 0.25
+      },
+      "phrases": [
+        {
+          "phrase": "steep learning curve",
+          "positive": 0,
+          "neutral": 0,
+          "negative": 1,
+          "example": "GEP SMART has a steep learning curve for new users."
+        },
+        {
+          "phrase": "helpful support",
+          "positive": 1,
+          "neutral": 0,
+          "negative": 0,
+          "example": "Reviewers like GEP's support team."
+        },
+        {
+          "phrase": "spend analytics",
+          "positive": 1,
+          "neutral": 0,
+          "negative": 0,
+          "example": "GEP's analytics are easy to read."
+        }
+      ],
+      "worst": {
+        "brand": "GEP",
+        "owner": "client",
+        "polarity": "negative",
+        "sentence": "GEP SMART has a steep learning curve for new users.",
+        "engine": "PERPLEXITY",
+        "prompt_id": "pr-gep0003",
+        "captured_at": "2026-09-10T09:00:00Z",
+        "url": "https://reviews.example/gep"
+      }
+    }
+  ],
+  "topics": [
+    {
+      "topic": "Suites",
+      "tally": {
+        "positive": 5,
+        "neutral": 3,
+        "negative": 1,
+        "scored": 9,
+        "answers": 9,
+        "favourable": {
+          "hits": 5,
+          "total": 9,
+          "rate": 0.5556,
+          "low": 0.2666,
+          "high": 0.8112
+        },
+        "critical": {
+          "hits": 1,
+          "total": 9,
+          "rate": 0.1111,
+          "low": 0.0199,
+          "high": 0.435
+        },
+        "neutral_share": 0.3333
+      }
+    },
+    {
+      "topic": "Analytics",
+      "tally": {
+        "positive": 2,
+        "neutral": 0,
+        "negative": 0,
+        "scored": 2,
+        "answers": 2,
+        "favourable": {
+          "hits": 2,
+          "total": 2,
+          "rate": 1.0,
+          "low": 0.3424,
+          "high": 1.0
+        },
+        "critical": {
+          "hits": 0,
+          "total": 2,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.6576
+        },
+        "neutral_share": 0.0
+      }
+    }
+  ],
+  "phrases": [
+    {
+      "phrase": "steep learning curve",
+      "positive": 0,
+      "neutral": 0,
+      "negative": 1,
+      "example": "GEP SMART has a steep learning curve for new users."
+    },
+    {
+      "phrase": "market leader",
+      "positive": 2,
+      "neutral": 0,
+      "negative": 0,
+      "example": "GEP SMART is a leading source-to-pay suite."
+    },
+    {
+      "phrase": "unified platform",
+      "positive": 1,
+      "neutral": 0,
+      "negative": 0,
+      "example": "GEP is praised for its unified platform."
+    },
+    {
+      "phrase": "enterprise fit",
+      "positive": 1,
+      "neutral": 0,
+      "negative": 0,
+      "example": "GEP SMART is well suited to large enterprises."
+    },
+    {
+      "phrase": "spend analytics",
+      "positive": 2,
+      "neutral": 0,
+      "negative": 0,
+      "example": "GEP offers strong spend analytics."
+    },
+    {
+      "phrase": "helpful support",
+      "positive": 1,
+      "neutral": 0,
+      "negative": 0,
+      "example": "Reviewers like GEP's support team."
+    }
+  ],
+  "total_phrases": 7,
+  "sources": [
+    {
+      "domain": "reviews.example",
+      "owner": "other",
+      "url": "https://reviews.example/gep",
+      "answers": 4,
+      "critical_answers": 1,
+      "positive": 1,
+      "neutral": 0,
+      "negative": 1
+    },
+    {
+      "domain": "gep.com",
+      "owner": "client",
+      "url": "https://gep.com/software",
+      "answers": 6,
+      "critical_answers": 0,
+      "positive": 1,
+      "neutral": 0,
+      "negative": 0
+    }
+  ],
+  "total_sources": 2,
+  "sentences": [
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "negative",
+      "sentence": "GEP SMART has a steep learning curve for new users.",
+      "engine": "PERPLEXITY",
+      "prompt_id": "pr-gep0003",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": "https://reviews.example/gep"
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP SMART is a leading source-to-pay suite.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-best001",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": "https://gep.com/software"
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP is praised for its unified platform.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-best001",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP is a strong alternative to Coupa.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-alt0004",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP SMART is well suited to large enterprises.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-gep0003",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP offers strong spend analytics.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-spend06",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "Reviewers like GEP's support team.",
+      "engine": "PERPLEXITY",
+      "prompt_id": "pr-gep0003",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": "https://reviews.example/gep"
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "positive",
+      "sentence": "GEP's analytics are easy to read.",
+      "engine": "PERPLEXITY",
+      "prompt_id": "pr-spend06",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "neutral",
+      "sentence": "GEP sells procurement software.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-alt0004",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "neutral",
+      "sentence": "GEP SMART covers sourcing and payment.",
+      "engine": "GOOGLE_AI_OVERVIEW",
+      "prompt_id": "pr-best001",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "GEP",
+      "owner": "client",
+      "polarity": "neutral",
+      "sentence": "GEP was founded in 1999.",
+      "engine": "PERPLEXITY",
+      "prompt_id": "pr-best001",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "polarity": "positive",
+      "sentence": "Coupa is easy to use.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-best001",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "polarity": "positive",
+      "sentence": "Coupa is a market leader.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-alt0004",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "polarity": "positive",
+      "sentence": "Coupa has a clear dashboard.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-spend06",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    },
+    {
+      "brand": "Coupa",
+      "owner": "competitor",
+      "polarity": "neutral",
+      "sentence": "Coupa prices by module.",
+      "engine": "CHATGPT_SEARCH",
+      "prompt_id": "pr-cost005",
+      "captured_at": "2026-09-10T09:00:00Z",
+      "url": null
+    }
+  ],
+  "total_sentences": 15,
+  "prompts": {
+    "pr-alt0004": "What are the best Coupa alternatives?",
+    "pr-cost005": "How much does procurement software cost?",
+    "pr-gep0003": "Is GEP SMART a good procurement suite?",
+    "pr-best001": "What is the best procurement software?",
+    "pr-spend06": "Which spend analysis tools are worth buying?"
+  },
+  "notes": [
+    "Sentences about the brand have been scored in 11 of the 12 answers that name it. The figures cover those answers only.",
+    "Rival sentences have been scored in 4 of the 16 answers that name a rival. A rival marked not scored has not been read; it is not disliked."
+  ]
+}

@@ -1,7 +1,6 @@
 /**
- * The Brand performance charts (ADR 0039). One axis per chart: how often, how
- * early and how warmly a brand is named are three figures and stay three. A
- * brand nobody has scored is named in words, never drawn as an empty bar.
+ * The Brand performance charts (ADR 0039). One axis per chart: how often and
+ * how early a brand is named are two figures and stay two.
  */
 import { useMemo } from "react";
 import { Col, Row } from "antd";
@@ -10,37 +9,22 @@ import { num, pct, pctRange } from "@/app/format";
 import {
     Bubble,
     ChartCard,
-    DivergingBars,
     HeatGrid,
     Legend,
     ROLE,
     RankedBars,
     RateBars,
-    STATUS,
     engineName,
     engineShort,
     orderEngines,
     seriesColor,
 } from "@/components/viz";
 import { rate } from "@/lib/exports/doc";
-import {
-    THIN_SENTENCES,
-    counted,
-    intentsOf,
-    orderText,
-    ownerWord,
-    scoredBrands,
-} from "@/lib/brandView";
+import { counted, intentsOf, orderText, ownerWord } from "@/lib/brandView";
 
 /** Bars drawn; every brand is in the table view. */
 const BRANDS_DRAWN = 12;
 const SITES_DRAWN = 10;
-
-const SENTIMENT = {
-    negative: STATUS.critical,
-    neutral: STATUS.neutral,
-    positive: STATUS.good,
-};
 
 const OWNER_COLOR: Record<SourceRow["owner"], string> = {
     client: ROLE.client,
@@ -68,11 +52,8 @@ export function BrandCharts({ view }: { view: BrandPerformance }) {
                 <Col xs={24} xl={12}>
                     <OftenAndEarly view={view} />
                 </Col>
-                <Col xs={24} xl={12}>
+                <Col span={24}>
                     <PlatformGrid view={view} />
-                </Col>
-                <Col xs={24} xl={12}>
-                    <Described view={view} />
                 </Col>
             </Row>
         </section>
@@ -297,119 +278,6 @@ function PlatformGrid({ view }: { view: BrandPerformance }) {
                         title: `${brand.label} on ${engineName(engine.key)}: named in ${num(found.named.hits)} of ${num(found.named.total)} answers · average place ${orderText(found.order.mean)}`,
                     };
                 }}
-            />
-        </ChartCard>
-    );
-}
-
-function Described({ view }: { view: BrandPerformance }) {
-    const { shown, notScored, hidden } = useMemo(() => scoredBrands(view.brands), [view.brands]);
-    const notes = ["Sentences where the name meant something else are left out."];
-    if (notScored.length > 0) {
-        const names = notScored.slice(0, 4).join(", ");
-        const more = notScored.length > 4 ? ` and ${notScored.length - 4} more` : "";
-        notes.push(
-            `Not scored, so not drawn: ${names}${more}. Their sentences have not been read; that is not a bad score.`,
-        );
-    }
-    if (shown.some((b) => b.sentiment.favourable.total < THIN_SENTENCES)) {
-        notes.push(
-            `A brand with fewer than ${THIN_SENTENCES} sentences can swing on one of them: read its counts.`,
-        );
-    }
-    if (hidden > 0) notes.push(`${num(hidden)} more scored rivals are in the table only.`);
-    return (
-        <ChartCard<BrandRow>
-            title="How each brand is described"
-            basis={
-                shown.length
-                    ? "Scored sentences about each brand. The number beside a name is its sentences."
-                    : undefined
-            }
-            exportAs={{
-                shape: "stacked",
-                series: ["n", "u", "o"],
-                colours: { n: SENTIMENT.negative, u: SENTIMENT.neutral, o: SENTIMENT.positive },
-            }}
-            label="Scored sentences about each tracked brand, split into negative, neutral and positive."
-            empty={
-                notScored.length
-                    ? "No sentence about a tracked brand has been scored in this scope. Scoring is a paid pass an owner starts."
-                    : "No tracked brand is named in this scope."
-            }
-            note={notes.join(" ")}
-            table={{
-                rowKey: (b) => b.brand,
-                rows: view.brands.filter((b) => b.sentiment.favourable.total > 0),
-                columns: [
-                    { title: "Brand", key: "b", render: (b) => b.brand },
-                    {
-                        title: "Negative",
-                        key: "n",
-                        align: "right",
-                        render: (b) => num(b.sentiment.negative),
-                    },
-                    {
-                        title: "Neutral",
-                        key: "u",
-                        align: "right",
-                        render: (b) => num(b.sentiment.neutral),
-                    },
-                    {
-                        title: "Positive",
-                        key: "o",
-                        align: "right",
-                        render: (b) => num(b.sentiment.positive),
-                    },
-                    {
-                        title: "Favourable",
-                        key: "f",
-                        align: "right",
-                        kind: "rate",
-                        value: (b) =>
-                            rate(
-                                b.sentiment.favourable.rate,
-                                b.sentiment.favourable,
-                                b.sentiment.favourable,
-                            ),
-                        render: (b) => pct(b.sentiment.favourable.rate),
-                    },
-                    {
-                        title: "Answers",
-                        key: "a",
-                        align: "right",
-                        render: (b) => num(b.sentiment.answers),
-                    },
-                ],
-            }}
-        >
-            <Legend
-                items={[
-                    { key: "n", label: "Negative", color: SENTIMENT.negative },
-                    { key: "u", label: "Neutral", color: SENTIMENT.neutral },
-                    { key: "p", label: "Positive", color: SENTIMENT.positive },
-                ]}
-            />
-            <DivergingBars
-                unit="sentences"
-                colors={SENTIMENT}
-                rows={shown.map((b) => ({
-                    key: b.brand,
-                    label: (
-                        <>
-                            <span className="pe-viz-text" title={b.brand}>
-                                {b.brand}
-                            </span>
-                            <small className="pe-viz-num pe-viz-count">
-                                {num(b.sentiment.favourable.total)}
-                            </small>
-                        </>
-                    ),
-                    labelText: b.brand,
-                    negative: b.sentiment.negative,
-                    neutral: b.sentiment.neutral,
-                    positive: b.sentiment.positive,
-                }))}
             />
         </ChartCard>
     );

@@ -131,7 +131,6 @@ def test_a_tracked_rival_nobody_names_stays_in_the_table_at_zero(conn: sqlite3.C
 def test_a_brand_nobody_scored_has_no_favourable_share(view: BrandPerformance) -> None:
     favourable = brand(view, "CARR").sentiment.favourable
     assert (favourable.total, favourable.rate) == (0, None)
-    assert any("not been read" in note for note in view.notes)
 
 
 def test_scored_sentences_reach_the_brand_the_question_and_the_source(tmp_path: Path) -> None:

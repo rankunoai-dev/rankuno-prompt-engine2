@@ -9,7 +9,6 @@ import type {
     VisibilityBrand,
     VisibilityOverview,
     VisibilityPlatform,
-    VisibilitySentiment,
     VisibilitySource,
     VisibilityTopic,
 } from "@/api/endpoints";
@@ -18,14 +17,12 @@ import { EngineDot } from "@/components/EngineTag";
 import {
     Bubble,
     ChartCard,
-    DivergingBars,
     Donut,
     HeatGrid,
     Legend,
     ROLE,
     RankedBars,
     RateBars,
-    STATUS,
     Venn,
     engineColor,
     engineName,
@@ -39,14 +36,12 @@ import { rate } from "@/lib/exports/doc";
 import {
     LINKED,
     NAMED,
-    THIN_SENTIMENT,
     UNCLASSIFIED,
     citationGrid,
     citationRows,
     namedAndLinked,
     pairStates,
     plottableBrands,
-    sentimentView,
     shareText,
     topSources,
     topicsOnce,
@@ -113,9 +108,6 @@ export function VisibilityCharts({ view }: { view: VisibilityOverview }) {
                 </Col>
                 <Col span={24}>
                     <CitationKinds view={view} />
-                </Col>
-                <Col span={24}>
-                    <BrandSentiment view={view} />
                 </Col>
             </Row>
         </section>
@@ -725,131 +717,6 @@ function CitationKinds({ view }: { view: VisibilityOverview }) {
                                 title: `${kind.label}: ${num(entry.citations)} of ${of} (${shareText(entry.share)}) · ${num(entry.pages)} ${entry.pages === 1 ? "page" : "pages"}${eg}`,
                             };
                         }}
-                    />
-                </div>
-            )}
-        </ChartCard>
-    );
-}
-
-const SENTIMENT_COLORS = {
-    negative: STATUS.critical,
-    neutral: STATUS.neutral,
-    positive: STATUS.good,
-};
-
-/** The server's figures: a share is printed here, never worked out again. */
-const negativeShare = (r: VisibilitySentiment) => r.negative_share ?? 0;
-const sentimentShares = (r: VisibilitySentiment) =>
-    r.negative_share != null && r.neutral_share != null && r.positive_share != null
-        ? { negative: r.negative_share, neutral: r.neutral_share, positive: r.positive_share }
-        : undefined;
-
-function BrandSentiment({ view }: { view: VisibilityOverview }) {
-    const all = view.sentiment ?? [];
-    const { shown, hiddenRivals, sentences } = useMemo(
-        () => sentimentView(view.sentiment),
-        [view.sentiment],
-    );
-    const cover = view.enrichment;
-    const notes = ["Sentences where the name meant something else are left out of every share."];
-    if (shown.some((r) => r.sentences < THIN_SENTIMENT)) {
-        notes.push(
-            `A brand with fewer than ${THIN_SENTIMENT} sentences can swing on one of them: read its counts, not its bar.`,
-        );
-    }
-    if (hiddenRivals > 0) {
-        notes.push(
-            `${num(hiddenRivals)} less written-about ${hiddenRivals === 1 ? "rival is" : "rivals are"} in the table only.`,
-        );
-    }
-    return (
-        <ChartCard<VisibilitySentiment>
-            title="How the answers describe each brand"
-            basis={
-                shown.length
-                    ? `${num(sentences)} scored sentences, from ${num(cover.answers_scored)} of ${num(cover.answers_naming)} answers that name the brand or a rival. The number beside a name is its sentences.`
-                    : undefined
-            }
-            exportAs={{
-                shape: "stacked",
-                series: ["n", "u", "o"],
-                colours: {
-                    n: SENTIMENT_COLORS.negative,
-                    u: SENTIMENT_COLORS.neutral,
-                    o: SENTIMENT_COLORS.positive,
-                },
-            }}
-            label="Sentences about the brand and about each rival, split into negative, neutral and positive."
-            empty="No sentence in this period has been scored for sentiment."
-            note={notes.join(" ")}
-            table={{
-                rowKey: (r) => `${r.owner}|${r.brand}`,
-                rows: all,
-                columns: [
-                    { title: "Brand", key: "b", render: (r) => r.brand },
-                    {
-                        title: "Whose",
-                        key: "w",
-                        render: (r) => (r.owner === "client" ? "The brand" : "Rival"),
-                    },
-                    { title: "Negative", key: "n", align: "right", render: (r) => num(r.negative) },
-                    { title: "Neutral", key: "u", align: "right", render: (r) => num(r.neutral) },
-                    { title: "Positive", key: "o", align: "right", render: (r) => num(r.positive) },
-                    {
-                        title: "Sentences",
-                        key: "t",
-                        align: "right",
-                        render: (r) => num(r.sentences),
-                    },
-                    {
-                        title: "Negative share",
-                        key: "s",
-                        align: "right",
-                        value: (r) => (r.sentences > 0 ? negativeShare(r) : undefined),
-                        kind: "percent",
-                        render: (r) => (r.sentences > 0 ? shareText(negativeShare(r)) : "—"),
-                    },
-                    {
-                        title: "Not about the brand",
-                        key: "x",
-                        align: "right",
-                        render: (r) => num(r.not_about),
-                    },
-                    { title: "Answers", key: "a", align: "right", render: (r) => num(r.answers) },
-                ],
-            }}
-        >
-            {shown.length > 0 && (
-                <div data-testid="brand-sentiment">
-                    <Legend
-                        items={[
-                            { key: "n", label: "Negative", color: SENTIMENT_COLORS.negative },
-                            { key: "u", label: "Neutral", color: SENTIMENT_COLORS.neutral },
-                            { key: "p", label: "Positive", color: SENTIMENT_COLORS.positive },
-                        ]}
-                    />
-                    <DivergingBars
-                        unit="sentences"
-                        colors={SENTIMENT_COLORS}
-                        rows={shown.map((r) => ({
-                            key: `${r.owner}|${r.brand}`,
-                            label: (
-                                <>
-                                    <span className="pe-viz-text" title={r.brand}>
-                                        {r.brand}
-                                    </span>
-                                    <small className="pe-viz-num pe-viz-count">
-                                        {num(r.sentences)}
-                                    </small>
-                                </>
-                            ),
-                            labelText: r.brand,
-                            negative: r.negative,
-                            neutral: r.neutral,
-                            positive: r.positive,
-                            shares: sentimentShares(r),
-                        }))}
                     />
                 </div>
             )}

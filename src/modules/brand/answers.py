@@ -80,6 +80,8 @@ class BrandAnswer:
     """Label -> scored sentences by polarity."""
     lines: tuple[ScoredLine, ...] = ()
     """The same sentences one by one, with their text."""
+    claims: str = ""
+    """Which page the platform linked to which sentence, as stored (JSON)."""
 
 
 @dataclass(frozen=True)
@@ -179,6 +181,7 @@ def read_answers(  # noqa: PLR0913 - the scope's filters, each named
                     named=frozenset(named),
                     order=_naming_order(clean_text(text), patterns, named),
                     cited=(base.rivals_cited & known) | ({own} if base.cited else frozenset()),
+                    claims=str(sample["citation_claims"] or ""),
                 )
             )
     return AnswerSet(
@@ -238,6 +241,7 @@ def _with_sentiment(
             cited=a.cited,
             sentiment=dict(tallies.get(_to_the_second(a.base.key), {})),
             lines=tuple(lines.get(_to_the_second(a.base.key), ())),
+            claims=a.claims,
         )
         for a in answers
     ]

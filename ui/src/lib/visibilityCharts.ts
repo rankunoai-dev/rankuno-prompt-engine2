@@ -7,7 +7,6 @@ import type {
     VisibilityCitationMix,
     VisibilityOverview,
     VisibilityPageType,
-    VisibilitySentiment,
     VisibilitySource,
     VisibilityTopic,
 } from "@/api/endpoints";
@@ -202,40 +201,4 @@ export function kindLabels(mix: VisibilityCitationMix[] | undefined): Record<str
     return labels;
 }
 
-export interface SentimentView {
-    /** The brand first, then its most written-about rivals. Each has a scored sentence. */
-    shown: VisibilitySentiment[];
-    /** Rivals with scored sentences that are left to the table. */
-    hiddenRivals: number;
-    /** Scored sentences across every brand, the hidden ones included. */
-    sentences: number;
-}
-
-/** Fewer scored sentences than this and one sentence moves the split visibly. */
-export const THIN_SENTIMENT = 10;
-
-/**
- * The brands whose scored sentences are drawn. The payload is already in the
- * order wanted (the brand, then rivals by sentences), so this only drops the
- * brands with nothing scored and counts the rivals it cuts.
- */
-export function sentimentView(
-    rows: VisibilitySentiment[] | undefined,
-    maxRivals = 8,
-): SentimentView {
-    const scored = (rows ?? []).filter((r) => r.sentences > 0);
-    const own = scored.filter((r) => r.owner === "client");
-    const rivals = scored.filter((r) => r.owner !== "client");
-    return {
-        shown: [...own, ...rivals.slice(0, Math.max(0, maxRivals))],
-        hiddenRivals: Math.max(0, rivals.length - Math.max(0, maxRivals)),
-        sentences: scored.reduce((sum, r) => sum + r.sentences, 0),
-    };
-}
-
-/** A share as a reader says it: a real but tiny share is never printed as 0%. */
-export function shareText(share: number): string {
-    if (share <= 0) return "0%";
-    if (share < 0.005) return "<1%";
-    return `${Math.round(share * 100)}%`;
-}
+export { shareText } from "@/app/format";

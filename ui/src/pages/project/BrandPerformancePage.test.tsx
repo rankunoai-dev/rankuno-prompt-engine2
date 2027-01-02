@@ -32,21 +32,17 @@ describe("brand performance tab", () => {
         expect(own).toHaveTextContent("50% · 12 of 24");
         expect(own).toHaveTextContent("33.3%");
         expect(own).toHaveTextContent("first in 8 of 12");
-        expect(own).toHaveTextContent("64% · 7 of 11");
     });
 
-    it("says not scored where nobody read the sentences, never a zero", async () => {
+    it("leaves how brands are described to the Sentiment tab", async () => {
         renderApp(<App />, { route: route(PROJECT_ID) });
 
         const card = await screen.findByTestId("tracked-brands");
-        const ariba = rowOf(card, "SAP Ariba");
-        expect(within(ariba).getByText("Not scored")).toBeInTheDocument();
-        expect(ariba).not.toHaveTextContent("0% ·");
-        expect(within(screen.getByTestId("notes")).getByText(/not been read/)).toBeInTheDocument();
-        const charts = screen.getByTestId("brand-charts");
-        expect(
-            within(charts).getByText(/Not scored, so not drawn: SAP Ariba, Ivalua/),
-        ).toBeInTheDocument();
+        await screen.findByTestId("trend-scope");
+        expect(within(card).queryByText(/favourable|not scored/i)).toBeNull();
+        expect(screen.queryByText(/How each brand is described/)).toBeNull();
+        expect(screen.queryByText(/sentences over time/)).toBeNull();
+        expect(mockState.brandThemeCalls).toEqual([]);
     });
 
     it("keeps unreviewed names out of the table and says so", async () => {
@@ -76,7 +72,7 @@ describe("brand performance tab", () => {
         expect(within(card).queryByText("How much does procurement software cost?")).toBeNull();
     });
 
-    it("opens a question into its platforms, order and sentiment", async () => {
+    it("opens a question into its platforms and order", async () => {
         renderApp(<App />, { route: route(PROJECT_ID) });
 
         const card = await screen.findByTestId("questions");
@@ -85,7 +81,8 @@ describe("brand performance tab", () => {
         const detail = await within(card).findByText("Brands named, in order of how often");
         const inner = detail.closest(".ant-table") as HTMLElement;
         expect(inner.querySelectorAll("tbody tr.ant-table-row").length).toBe(3);
-        expect(inner).toHaveTextContent("1 of 1 favourable");
+        expect(inner).toHaveTextContent(/place \d/);
+        expect(inner).not.toHaveTextContent("favourable");
     });
 
     it("keeps a search engine's own links out of the sources", async () => {

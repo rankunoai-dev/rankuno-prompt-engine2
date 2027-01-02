@@ -216,8 +216,9 @@ honest answer to "did we move?" until more samples narrow it.
 names the client or a competitor is scored by Claude Haiku (temperature 0, fixed
 rubric, JSON schema) for polarity and up to three attributes, per target entity,
 and stored with the model id and rubric version. Identical sentences are scored
-once. The Overview shows the negative share per platform with its band, the
-attributes engines attach to the brand, and the worst sentence with its source; a
+once. The **Sentiment** tab shows the positive and negative share of each brand with
+its band, by platform, topic and period, the phrases and sites behind them, and
+every scored sentence (ADR 0044); a
 `negative_claim` action card carries the quote and the URL behind it. Separately,
 and without any vendor, every mention is placed in context: list item, table row or
 prose; early in the answer or not; sourced via which domain and what kind of site;
@@ -422,11 +423,10 @@ those volumes, and the page says so. Brands nobody configured come from
 The **Brand performance** tab (`GET /api/projects/{id}/brand-performance`) reads
 the same answers brand by brand, for the project's own tracked prompts
 (ADR 0039). It gives, for the client and every tracked rival, the share of
-answers naming it, its share of all mentions, the place it is named in, how it
-is described and where it is linked; then each question with who wins it, and
+answers naming it, its share of all mentions, the place it is named in and
+where it is linked; then each question with who wins it, and
 the sites and pages the answers cite. Share of mentions is a plain share and
-naming order is a separate column. A rival nobody has scored for sentiment says
-"not scored". The route only reads and calls no vendor.
+naming order is a separate column. The route only reads and calls no vendor.
 
 The same tab shows those figures **over time**
 (`GET /api/projects/{id}/brand-performance/trend`, ADR 0040): one point per week
@@ -438,7 +438,13 @@ the one before, and "Same questions only" keeps the questions asked in every
 period shown. The page's own period can be a month, a week (`2026-W51`), every
 run, or two days (`from`, `to`).
 
-The tab also says **what each brand is praised or criticised for**
+The **Sentiment** tab (`GET /api/projects/{id}/brand-performance/sentiment`,
+ADR 0044) reads the same answers with the same filters and says how each brand
+is described. Positive and negative are two shares with their counts, never one
+score, and a rival nobody has scored says "not scored". It ends with every
+scored sentence, which can be searched and downloaded.
+
+That tab also says **what each brand is praised or criticised for**
 (`GET /api/projects/{id}/brand-performance/themes`, ADR 0041). The sentiment
 judge stores short phrases with every sentence it scores; a paid pass has the
 judge model name at most twelve themes for the project and file each phrase
@@ -457,7 +463,7 @@ nothing until repeated with `--approve-spend`. It stops before the call that
 could pass `THEME_SORT_BUDGET_USD`, and a later pass files only new phrases
 under the themes already on file.
 
-Last, the tab lists **priorities and advice**
+Last, the Brand performance tab lists **priorities and advice**
 (`GET /api/projects/{id}/brand-performance/advice`, ADR 0042). A priority is a
 gap the tab's own tables show, such as a platform the brand is named least
 on, or questions where a rival is named and the brand is not. Code finds the
@@ -500,8 +506,8 @@ Two optional passes use the judge model. Both are dry runs until
 `pages` files the pages the rules left, from address and title only, and keeps
 each reading (`PAGE_READER_BUDGET_USD`). `sentiment` scores how stored answers
 describe the brand and every rival, accepted ones included, with the crawl's
-own rubric (`SENTIMENT_BACKFILL_BUDGET_USD`); the tab then shows negative,
-neutral and positive sentences per brand. The data workbook carries the split
+own rubric (`SENTIMENT_BACKFILL_BUDGET_USD`); the Sentiment tab then shows
+negative, neutral and positive sentences per brand. The data workbook carries the split
 as a "Citation types" sheet.
 
 ## Demonstration data
@@ -576,7 +582,8 @@ src/modules/brand/
                    theme_sorter (the judge model names themes and files stored
                    phrases, capped), theme_store (brand_themes, theme_phrases,
                    rulings), themes (counts and quotes from stored sentences,
-                   ADR 0041), priorities (gaps counted from the page's tables,
+                   ADR 0041), sentiment (every scored sentence by brand,
+                   platform, topic, phrase and site, ADR 0044), priorities (gaps counted from the page's tables,
                    each with its facts), advice (the report model writes one
                    card a gap from numbered facts; checked in code, capped),
                    advice_store (brand_advice, brand_advice_facts, rulings;

@@ -30,7 +30,6 @@ import { UnmeasuredTag, VerdictTag } from "@/components/VerdictTag";
 import { ExactPages, fromInventory } from "@/components/ExactPages";
 import { SectionHead } from "@/components/SectionHead";
 import { orderEngines } from "@/components/viz";
-import { SentimentStrip } from "@/components/SentimentStrip";
 import {
     CHANGE_LABEL,
     changeBlocks,
@@ -118,8 +117,6 @@ export function OverviewPage() {
                 </section>
 
                 <OverviewCharts project={project} insights={insights} positions={positions} />
-
-                {insights.health.length > 0 && <SentimentStrip insights={insights} />}
 
                 <Row gutter={[16, 16]}>
                     <Col xs={24} lg={10}>

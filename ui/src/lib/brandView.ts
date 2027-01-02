@@ -2,7 +2,7 @@
  * Words and small arrangements for the Brand performance tab (ADR 0039). Pure:
  * every count comes from the server, nothing here computes a rate or a range.
  */
-import type { BrandRow, BrandTally, BrandTopic, QuestionRow, SourceRow } from "@/api/endpoints";
+import type { BrandTally, BrandTopic, QuestionRow, SourceRow } from "@/api/endpoints";
 
 export type Outcome = QuestionRow["outcome"];
 export type OutcomeGroup = "behind" | "level" | "ahead" | "open";
@@ -50,36 +50,7 @@ export const orderText = (mean: number | null | undefined): string =>
 
 /** "Coupa · 4 answers · named 1.5" for a tooltip. */
 export function tallyTitle(t: BrandTally, of: number): string {
-    const mood = t.scored > 0 ? ` · ${t.positive} of ${t.scored} sentences favourable` : "";
-    return `${t.brand}: named in ${t.answers} of ${of} answers · average place ${orderText(t.order)}${mood}`;
-}
-
-export interface ScoredView {
-    /** The client, then the rivals with the most scored sentences. */
-    shown: BrandRow[];
-    /** Rivals that are named and have no scored sentence. */
-    notScored: string[];
-    hidden: number;
-}
-
-/**
- * Which brands a sentiment chart can draw. A brand nobody has scored is named
- * in words beside the chart; drawing it would show an empty bar that reads as
- * "nothing good said".
- */
-export function scoredBrands(brands: BrandRow[], maxRivals = 8): ScoredView {
-    const scored = brands.filter((b) => b.sentiment.favourable.total > 0);
-    const own = scored.filter((b) => b.owner === "client");
-    const rivals = scored
-        .filter((b) => b.owner !== "client")
-        .sort((a, b) => b.sentiment.favourable.total - a.sentiment.favourable.total);
-    return {
-        shown: [...own, ...rivals.slice(0, maxRivals)],
-        notScored: brands
-            .filter((b) => b.sentiment.favourable.total === 0 && b.named.hits > 0)
-            .map((b) => b.brand),
-        hidden: Math.max(0, rivals.length - maxRivals),
-    };
+    return `${t.brand}: named in ${t.answers} of ${of} answers · average place ${orderText(t.order)}`;
 }
 
 /** Every intent the topics hold, the most common first. */

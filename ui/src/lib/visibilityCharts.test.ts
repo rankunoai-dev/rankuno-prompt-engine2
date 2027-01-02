@@ -10,7 +10,6 @@ import {
     citationGrid,
     citationRows,
     kindLabels,
-    sentimentView,
     shareText,
 } from "./visibilityCharts";
 
@@ -146,30 +145,5 @@ describe("citationRows and labels", () => {
         expect(shareText(0.005)).toBe("1%");
         expect(shareText(0.4545)).toBe("45%");
         expect(shareText(1)).toBe("100%");
-    });
-});
-
-describe("sentimentView", () => {
-    const sentiment = (fixture as unknown as VisibilityOverview).sentiment;
-
-    it("draws the brand first and leaves out a brand with nothing scored", () => {
-        const view = sentimentView(sentiment);
-        expect(view.shown.map((r) => r.brand)).toEqual(["GEP", "Coupa", "JAGGAER"]);
-        expect(view.hiddenRivals).toBe(0);
-    });
-
-    it("adds up the scored sentences of every brand", () => {
-        expect(sentimentView(sentiment).sentences).toBe(40 + 24 + 6);
-    });
-
-    it("counts the rivals it cuts, and still counts their sentences", () => {
-        const view = sentimentView(sentiment, 1);
-        expect(view.shown.map((r) => r.brand)).toEqual(["GEP", "Coupa"]);
-        expect(view.hiddenRivals).toBe(1);
-        expect(view.sentences).toBe(70);
-    });
-
-    it("is empty when nothing has been scored", () => {
-        expect(sentimentView(undefined)).toEqual({ shown: [], hiddenRivals: 0, sentences: 0 });
     });
 });

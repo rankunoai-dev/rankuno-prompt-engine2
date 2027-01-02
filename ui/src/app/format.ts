@@ -96,3 +96,10 @@ export const hostOf = (url: string): string => {
         return url;
     }
 };
+
+/** A share as a reader says it: a real but tiny share is never printed as 0%. */
+export function shareText(share: number): string {
+    if (share <= 0) return "0%";
+    if (share < 0.005) return "<1%";
+    return `${Math.round(share * 100)}%`;
+}

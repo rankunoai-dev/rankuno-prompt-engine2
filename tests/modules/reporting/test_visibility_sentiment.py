@@ -166,10 +166,9 @@ def test_an_accepted_brand_has_its_own_row(overview: VisibilityOverview) -> None
     assert (northwind.neutral, northwind.sentences, northwind.answers) == (1, 1, 1)
 
 
-def test_partial_scoring_is_counted_and_said(overview: VisibilityOverview) -> None:
+def test_partial_scoring_is_counted(overview: VisibilityOverview) -> None:
     assert overview.enrichment.answers_naming == 3
     assert overview.enrichment.answers_scored == 2
-    assert any("scored in 2 of 3 answers" in note for note in overview.notes)
 
 
 def test_a_platform_left_out_takes_its_sentences_with_it(conn: sqlite3.Connection) -> None:
@@ -193,10 +192,9 @@ def test_a_verdict_for_an_answer_outside_the_scope_is_ignored(tmp_path: Path) ->
     assert view.enrichment.answers_scored == 0
 
 
-def test_nothing_scored_means_no_rows_and_no_note(tmp_path: Path) -> None:
+def test_nothing_scored_means_no_rows(tmp_path: Path) -> None:
     path = tmp_path / "none.sqlite"
     with market(path, {P1: [answer(P1, 1, A1)]}) as connection:
         view = build_overview(connection, CLIENT)
     assert view.sentiment == []
     assert view.enrichment.answers_scored == 0
-    assert not any("Sentiment has been scored" in note for note in view.notes)

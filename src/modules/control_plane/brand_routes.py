@@ -1,4 +1,4 @@
-"""The brand performance view of one project (ADR 0039, 0040, 0041, 0042).
+"""The brand performance view of one project (ADR 0039 to 0042, 0044).
 
 Every figure is counted on request from stored answers, like the Visibility
 overview beside it, and no route here spends anything. Two routes write, both an
@@ -28,11 +28,17 @@ from src.modules.brand.schemas import (
     AdviceRuling,
     BrandAdvice,
     BrandPerformance,
+    BrandSentimentView,
     BrandTheme,
     BrandThemes,
     BrandTrend,
     QuestionKind,
     ThemeRuling,
+)
+from src.modules.brand.sentiment import (
+    DEFAULT_SENTENCES,
+    MAX_SENTENCES,
+    build_brand_sentiment,
 )
 from src.modules.brand.theme_sorter import brand_names, clean_label
 from src.modules.brand.theme_store import ThemeStore
@@ -52,7 +58,7 @@ __all__ = ["register_brand_routes"]
 def register_brand_routes(
     app: FastAPI, *, store: ProjectStore, db_path: Path, guard: ProjectAccessGuard
 ) -> None:
-    """Install `GET /api/projects/{id}/brand-performance` with `/trend`, `/themes`, `/advice`."""
+    """Install `GET /api/projects/{id}/brand-performance` and the views beside it."""
     # Built here, once: opening a store creates its tables, and a read route must not.
     research = ResearchStore(db_path)
     vendor = EnrichmentStore(db_path)
@@ -182,6 +188,66 @@ def register_brand_routes(
         """Every tracked brand period by period. Reads only; a period without a run is a gap."""
         return await run_in_threadpool(
             _trend, project_id, grain, (date_from, date_to), engine, topic, names, matched, points
+        )
+
+    def _sentiment(  # noqa: PLR0913 - the route's own filters
+        project_id: str,
+        period: str | None,
+        days: tuple[date | None, date | None],
+        engines: list[Engine] | None,
+        topic: str | None,
+        names: QuestionKind | None,
+        limit: int,
+    ) -> BrandSentimentView:
+        project = store.get_project(project_id)
+        tracked = [p.prompt_id for p in store.list_prompts(project_id)]
+        with closing(connect(db_path)) as conn:
+            return build_brand_sentiment(
+                conn,
+                project.client,
+                tracked,
+                decisions=research.decisions(project_id),
+                period=period,
+                date_from=days[0],
+                date_to=days[1],
+                engines=[e.value for e in engines] if engines else None,
+                topic=topic,
+                names=names,
+                limit=limit,
+            )
+
+    @app.get(
+        "/api/projects/{project_id}/brand-performance/sentiment",
+        response_model=BrandSentimentView,
+    )
+    async def brand_sentiment(
+        project_id: str,
+        period: str | None = Query(
+            default=None,
+            max_length=8,
+            description="`latest` (the newest month with a run), `all`, a month `YYYY-MM` or "
+            "an ISO week `YYYY-Www`.",
+        ),
+        date_from: date | None = Query(  # noqa: B008 - FastAPI reads the default
+            default=None, alias="from", description="First day to read. Dates win over `period`."
+        ),
+        date_to: date | None = Query(  # noqa: B008 - as above
+            default=None, alias="to", description="Last day to read."
+        ),
+        engine: list[Engine] | None = Query(  # noqa: B008 - as above
+            default=None, description="Keep only these platforms; repeat the parameter."
+        ),
+        topic: str | None = Query(default=None, max_length=300, description="Keep one topic."),
+        names: QuestionKind | None = Query(  # noqa: B008 - as above
+            default=None, description="Keep questions naming the client, a rival, or neither."
+        ),
+        limit: int = Query(
+            default=DEFAULT_SENTENCES, ge=1, le=MAX_SENTENCES, description="Sentences listed."
+        ),
+    ) -> BrandSentimentView:
+        """How answers describe each brand, with every scored sentence. Reads only."""
+        return await run_in_threadpool(
+            _sentiment, project_id, period, (date_from, date_to), engine, topic, names, limit
         )
 
     def _themes(  # noqa: PLR0913 - the route's own filters

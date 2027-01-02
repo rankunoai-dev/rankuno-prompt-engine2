@@ -25,7 +25,7 @@ import type {
     PromptResult,
 } from "@/api/endpoints";
 import { useAtlas, useCrawls, useInsights, useSamples } from "@/api/queries";
-import { POLARITY_COLOR } from "@/components/SentimentStrip";
+import { POLARITY_COLOR } from "@/lib/sentiment";
 import { ENGINE_LABEL } from "@/app/theme";
 import { fmtDateTime, hostOf, pct, pctRange } from "@/app/format";
 import { EngineTag } from "@/components/EngineTag";

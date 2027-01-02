@@ -125,6 +125,13 @@
             "rate": 0.6,
             "low": 0.2307,
             "high": 0.8824
+          },
+          "critical": {
+            "hits": 1,
+            "total": 5,
+            "rate": 0.2,
+            "low": 0.0362,
+            "high": 0.6245
           }
         },
         {
@@ -154,6 +161,13 @@
             "rate": 0.6667,
             "low": 0.3,
             "high": 0.9032
+          },
+          "critical": {
+            "hits": 1,
+            "total": 6,
+            "rate": 0.1667,
+            "low": 0.0301,
+            "high": 0.5635
           }
         },
         null,
@@ -184,6 +198,13 @@
             "rate": 0.5714,
             "low": 0.2505,
             "high": 0.8418
+          },
+          "critical": {
+            "hits": 1,
+            "total": 7,
+            "rate": 0.1429,
+            "low": 0.0257,
+            "high": 0.5131
           }
         },
         {
@@ -213,6 +234,13 @@
             "rate": 0.6,
             "low": 0.3127,
             "high": 0.8318
+          },
+          "critical": {
+            "hits": 1,
+            "total": 10,
+            "rate": 0.1,
+            "low": 0.0179,
+            "high": 0.4042
           }
         },
         {
@@ -242,6 +270,13 @@
             "rate": 0.6364,
             "low": 0.3538,
             "high": 0.8483
+          },
+          "critical": {
+            "hits": 1,
+            "total": 11,
+            "rate": 0.0909,
+            "low": 0.0162,
+            "high": 0.3774
           }
         }
       ]
@@ -278,6 +313,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -302,6 +344,13 @@
             "high": 0.495
           },
           "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          },
+          "critical": {
             "hits": 0,
             "total": 0,
             "rate": null,
@@ -337,6 +386,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -366,6 +422,13 @@
             "rate": 0.6667,
             "low": 0.2077,
             "high": 0.9385
+          },
+          "critical": {
+            "hits": 1,
+            "total": 3,
+            "rate": 0.3333,
+            "low": 0.0615,
+            "high": 0.7923
           }
         },
         {
@@ -395,6 +458,13 @@
             "rate": 0.75,
             "low": 0.3006,
             "high": 0.9544
+          },
+          "critical": {
+            "hits": 1,
+            "total": 4,
+            "rate": 0.25,
+            "low": 0.0456,
+            "high": 0.6994
           }
         }
       ]
@@ -431,6 +501,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -455,6 +532,13 @@
             "high": 0.2833
           },
           "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          },
+          "critical": {
             "hits": 0,
             "total": 0,
             "rate": null,
@@ -490,6 +574,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -519,6 +610,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -543,6 +641,13 @@
             "high": 0.2585
           },
           "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          },
+          "critical": {
             "hits": 0,
             "total": 0,
             "rate": null,
@@ -584,6 +689,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -608,6 +720,13 @@
             "high": 0.1936
           },
           "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          },
+          "critical": {
             "hits": 0,
             "total": 0,
             "rate": null,
@@ -643,6 +762,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -672,6 +798,13 @@
             "rate": null,
             "low": null,
             "high": null
+          },
+          "critical": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
           }
         },
         {
@@ -696,6 +829,13 @@
             "high": 0.2585
           },
           "favourable": {
+            "hits": 0,
+            "total": 0,
+            "rate": null,
+            "low": null,
+            "high": null
+          },
+          "critical": {
             "hits": 0,
             "total": 0,
             "rate": null,

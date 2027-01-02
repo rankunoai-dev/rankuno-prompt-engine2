@@ -5,6 +5,17 @@ entry to "Closed" with the build-log cycle number when it is done; never delete.
 
 ## Open
 
+- `src/modules/brand/sentiment.py`, the Sentiment tab (cycle 0041, ADR 0044):
+  - A page is tied to a sentence only when the platform's link text matches the
+    scored sentence. Few platforms link most sentences, so "Linked sentences"
+    covers a part of them; the page prints how many.
+  - `critical_answers` counts a site in every negative answer that cites it. It
+    is not adjusted for how often the site is cited at all.
+  - Phrases are as the judge wrote them: "mixed reviews" and "mixed feedback"
+    are two. Themes (ADR 0041) group them, after an owner's paid pass.
+  - The list holds the first 5,000 sentences (20,000 at most on request). The
+    counts cover all of them.
+  - There is no check of a claim against the client's own facts.
 - `src/modules/brand/`, priorities and advice (cycle 0039, ADR 0042):
   - No paid pass has been run. No stored project has advice until an owner
     runs `scripts/research.py advice --approve-spend`; the tab lists the

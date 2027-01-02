@@ -12,6 +12,7 @@ const TABS = [
     { key: "overview", label: "Overview" },
     { key: "visibility", label: "Visibility" },
     { key: "brands", label: "Brand performance" },
+    { key: "sentiment", label: "Sentiment" },
     { key: "battleground", label: "Battleground" },
     { key: "prompts", label: "Prompts" },
     { key: "runs", label: "Runs & spend" },
