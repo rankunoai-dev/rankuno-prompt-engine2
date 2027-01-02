@@ -852,15 +852,15 @@ class TestSessionExpiry:
         users = UserStore(settings.tracker_db_path)
 
         users.create_user(
-            ClientUserCreate(username="expiry_user", password="secret123pass", role=ClientRole.ANALYST)
+            ClientUserCreate(
+                username="expiry_user", password="secret123pass", role=ClientRole.ANALYST
+            )
         )
         login = users.login("expiry_user", "secret123pass")
         assert login is not None
 
         conn = sqlite3.connect(str(settings.tracker_db_path))
-        conn.execute(
-            "UPDATE client_sessions SET expires_at = '2020-01-01T00:00:00+00:00'"
-        )
+        conn.execute("UPDATE client_sessions SET expires_at = '2020-01-01T00:00:00+00:00'")
         conn.commit()
         conn.close()
 
