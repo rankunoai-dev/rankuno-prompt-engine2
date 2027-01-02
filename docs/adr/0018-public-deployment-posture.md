@@ -3,6 +3,7 @@
 **Date**: 2026-09-21
 **Status**: Accepted
 **Amends**: ADR 0009 (control-plane UI: "bind to 127.0.0.1 only")
+**Amended by**: [ADR 0039](0039-client-auth-and-role-hierarchy.md) — when `CLIENT_AUTH_ENABLED=true`, the login endpoint and SPA shell are also public.
 
 ## Context
 
