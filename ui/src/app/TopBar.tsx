@@ -130,7 +130,11 @@ export function TopBar() {
                                         headers: {
                                             Authorization: `Bearer ${useAuthStore.getState().token}`,
                                         },
-                                    }).catch(() => {});
+                                    }).catch(() =>
+                                        console.warn(
+                                            "Server logout failed; local session cleared.",
+                                        ),
+                                    );
                                     authLogout();
                                 },
                             },

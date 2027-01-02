@@ -34,10 +34,11 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
     const calls = points.reduce((sum, p) => sum + p.answered + p.failed, 0);
     const failed = points.reduce((sum, p) => sum + p.failed, 0);
     const last = points[points.length - 1]!;
+    const hasCosts = last.running !== null;
     return (
         <section aria-label="Dashboard" data-testid="run-charts">
             <Row gutter={[16, 16]}>
-                <Col xs={24} xl={12}>
+                <Col xs={24} xl={hasCosts ? 12 : 24}>
                     <ChartCard<RunPoint>
                         title="Platform calls per run"
                         basis={`${scope}, oldest first: ${num(calls)} calls, ${num(failed)} failed (${pct(calls ? failed / calls : null)}).`}
@@ -87,60 +88,62 @@ export function RunCharts({ runs }: { runs: RunRow[] | undefined }) {
                         />
                     </ChartCard>
                 </Col>
-                <Col xs={24} xl={12}>
-                    <ChartCard<RunPoint>
-                        title="Estimated spend, running total"
-                        basis={`${scope}: ${money(last.running)} reserved in all. The estimate is what the ledger set aside; the Costs screen has what was paid.`}
-                        label="The running total of estimated spend across pipeline runs."
-                        empty="A running total needs at least two runs."
-                        exportAs={{
-                            shape: "line",
-                            series: ["r"],
-                            colours: { r: ROLE.client },
-                            limit: SHOWN,
-                        }}
-                        table={{
-                            rowKey: (p) => p.runId,
-                            rows: points.length > 1 ? points : [],
-                            columns: [
-                                {
-                                    title: "Started",
-                                    key: "s",
-                                    render: (p) => fmtDateTime(p.startedAt),
-                                    value: (p) => p.startedAt,
-                                    kind: "datetime",
-                                },
-                                {
-                                    title: "This run",
-                                    key: "c",
-                                    align: "right",
-                                    render: (p) => money(p.cost),
-                                },
-                                {
-                                    title: "Running total",
-                                    key: "r",
-                                    align: "right",
-                                    render: (p) => money(p.running),
-                                },
-                            ],
-                        }}
-                    >
-                        <LineChart
-                            height={200}
-                            labels={points.map((p) => fmtDate(p.startedAt))}
-                            format={(v) => money(v, v > 0 && v < 10 ? 2 : 0)}
-                            basis={(i) => `this run ${money(points[i]?.cost)}`}
-                            series={[
-                                {
-                                    key: "running",
-                                    label: "Running total",
-                                    color: ROLE.client,
-                                    values: points.map((p) => p.running),
-                                },
-                            ]}
-                        />
-                    </ChartCard>
-                </Col>
+                {hasCosts && (
+                    <Col xs={24} xl={12}>
+                        <ChartCard<RunPoint>
+                            title="Estimated spend, running total"
+                            basis={`${scope}: ${money(last.running)} reserved in all. The estimate is what the ledger set aside; the Costs screen has what was paid.`}
+                            label="The running total of estimated spend across pipeline runs."
+                            empty="A running total needs at least two runs."
+                            exportAs={{
+                                shape: "line",
+                                series: ["r"],
+                                colours: { r: ROLE.client },
+                                limit: SHOWN,
+                            }}
+                            table={{
+                                rowKey: (p) => p.runId,
+                                rows: points.length > 1 ? points : [],
+                                columns: [
+                                    {
+                                        title: "Started",
+                                        key: "s",
+                                        render: (p) => fmtDateTime(p.startedAt),
+                                        value: (p) => p.startedAt,
+                                        kind: "datetime",
+                                    },
+                                    {
+                                        title: "This run",
+                                        key: "c",
+                                        align: "right",
+                                        render: (p) => money(p.cost),
+                                    },
+                                    {
+                                        title: "Running total",
+                                        key: "r",
+                                        align: "right",
+                                        render: (p) => money(p.running),
+                                    },
+                                ],
+                            }}
+                        >
+                            <LineChart
+                                height={200}
+                                labels={points.map((p) => fmtDate(p.startedAt))}
+                                format={(v) => money(v, v > 0 && v < 10 ? 2 : 0)}
+                                basis={(i) => `this run ${money(points[i]?.cost)}`}
+                                series={[
+                                    {
+                                        key: "running",
+                                        label: "Running total",
+                                        color: ROLE.client,
+                                        values: points.map((p) => p.running),
+                                    },
+                                ]}
+                            />
+                        </ChartCard>
+                    </Col>
+                )}
             </Row>
         </section>
     );

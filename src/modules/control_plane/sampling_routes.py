@@ -9,9 +9,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
+from src.modules.control_plane.client_auth import ClientRole, ClientUserPublic
 from src.modules.control_plane.runner import ProjectRunner
 from src.modules.control_plane.schemas import SamplingView
 
@@ -32,8 +33,14 @@ def register_sampling_routes(
         dependencies=list(project_read) if project_read else [],
     )
     async def sampling(
+        request: Request,
         project_id: str,
         policy: str | None = Query(default=None, pattern="^(fixed|save|reallocate)$"),
     ) -> SamplingView:
         """Every pair's stability and the next crawl's plan; `?policy=` simulates."""
-        return await run_in_threadpool(runner.sampling_view, project_id, policy)
+        view = await run_in_threadpool(runner.sampling_view, project_id, policy)
+        client_user: ClientUserPublic | None = getattr(request.state, "client_user", None)
+        if client_user is not None and client_user.role == ClientRole.CLIENT:
+            view.summary.est_cost_planned_usd = None
+            view.summary.est_cost_baseline_usd = None
+        return view

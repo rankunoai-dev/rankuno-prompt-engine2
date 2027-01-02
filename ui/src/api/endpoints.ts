@@ -203,7 +203,7 @@ export interface AtlasRun {
     prompts_selected: number;
     engine_calls: number;
     failed_engine_calls: number;
-    estimated_cost_usd: number;
+    estimated_cost_usd: number | null;
     semrush_units: number;
     report_path: string | null;
     warnings: string[];

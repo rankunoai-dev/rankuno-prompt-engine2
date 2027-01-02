@@ -294,17 +294,12 @@ class UserStore:
         if body.display_name is not None:
             updates.append("display_name = ?")
             params.append(body.display_name)
+        demoting_master = False
         if body.role is not None:
             if body.role not in ClientRole.ALL:
                 msg = f"Invalid role {body.role!r}"
                 raise ValueError(msg)
-            if body.role != ClientRole.MASTER and user.role == ClientRole.MASTER:
-                with self._connect() as conn:
-                    count = conn.execute(
-                        "SELECT COUNT(*) FROM client_users WHERE role = 'master'"
-                    ).fetchone()
-                if count and count[0] <= 1:
-                    raise ValueError("Cannot demote the last master account")
+            demoting_master = body.role != ClientRole.MASTER and user.role == ClientRole.MASTER
             updates.append("role = ?")
             params.append(body.role)
         if body.project_ids is not None:
@@ -325,6 +320,14 @@ class UserStore:
         params.append(user_id)
 
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if demoting_master:
+                count = conn.execute(
+                    "SELECT COUNT(*) FROM client_users WHERE role = 'master'"
+                ).fetchone()
+                if count and count[0] <= 1:
+                    conn.execute("ROLLBACK")
+                    raise ValueError("Cannot demote the last master account")
             conn.execute(
                 f"UPDATE client_users SET {', '.join(updates)} WHERE id = ?",  # noqa: S608
                 params,
@@ -336,14 +339,15 @@ class UserStore:
     def delete_user(self, user_id: str) -> None:
         """Delete a user and all their sessions."""
         user = self.get_user(user_id)
-        if user.role == ClientRole.MASTER:
-            with self._connect() as conn:
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if user.role == ClientRole.MASTER:
                 count = conn.execute(
                     "SELECT COUNT(*) FROM client_users WHERE role = 'master'"
                 ).fetchone()
-            if count and count[0] <= 1:
-                raise ValueError("Cannot delete the last master account")
-        with self._connect() as conn:
+                if count and count[0] <= 1:
+                    conn.execute("ROLLBACK")
+                    raise ValueError("Cannot delete the last master account")
             conn.execute("DELETE FROM client_sessions WHERE user_id = ?", (user_id,))
             conn.execute("DELETE FROM client_users WHERE id = ?", (user_id,))
 

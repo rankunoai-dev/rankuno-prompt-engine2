@@ -867,3 +867,75 @@ class TestSessionExpiry:
         with TestClient(app) as tc:
             resp = tc.get("/api/projects", headers={"Authorization": f"Bearer {login.token}"})
             assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Parametrized route isolation — every project-scoped GET blocks unassigned
+# ---------------------------------------------------------------------------
+
+_ISOLATED_SUFFIXES = [
+    "reports",
+    "alerts",
+    "alerts/history",
+    "crawler-logs",
+    "visibility",
+    "sampling",
+    "access",
+    "runs",
+    "prompts",
+    "insights",
+    "results",
+]
+
+
+class TestRouteIsolation:
+    """A CLIENT user gets 404 on every project-scoped route for an unassigned project."""
+
+    @pytest.fixture
+    def tc_iso(self, store, db, settings):
+        p1 = store.create_project(ProjectCreate(name="Assigned", client=CLIENT))
+        p2 = store.create_project(ProjectCreate(name="Unassigned", client=CLIENT))
+
+        settings = settings.model_copy(
+            update={"client_auth_enabled": True, "control_plane_user": None}
+        )
+        fake = FakePipeline(db=db)
+        runner = ProjectRunner(store, db, settings=settings, pipeline=fake, clock=lambda: NOW)
+        jobs = JobManager(runner, store, autostart=False, clock=lambda: NOW)
+        app = create_app(store, db, runner, jobs, settings=lambda: settings)
+        users = UserStore(settings.tracker_db_path)
+
+        users.create_user(
+            ClientUserCreate(
+                username="iso_client",
+                password="secret123pass",
+                role=ClientRole.CLIENT,
+                project_ids=[p1.id],
+            )
+        )
+        login = users.login("iso_client", "secret123pass")
+        assert login is not None
+
+        with TestClient(app) as tc:
+            tc.p1_id = p1.id  # type: ignore[attr-defined]
+            tc.p2_id = p2.id  # type: ignore[attr-defined]
+            tc.token = login.token  # type: ignore[attr-defined]
+            yield tc
+
+    @pytest.mark.parametrize("suffix", _ISOLATED_SUFFIXES)
+    def test_unassigned_project_returns_404(self, tc_iso, suffix):
+        tc = tc_iso
+        resp = tc.get(
+            f"/api/projects/{tc.p2_id}/{suffix}",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code == 404, f"/{suffix} returned {resp.status_code} for unassigned"
+
+    @pytest.mark.parametrize("suffix", _ISOLATED_SUFFIXES)
+    def test_assigned_project_not_404(self, tc_iso, suffix):
+        tc = tc_iso
+        resp = tc.get(
+            f"/api/projects/{tc.p1_id}/{suffix}",
+            headers={"Authorization": f"Bearer {tc.token}"},
+        )
+        assert resp.status_code != 404, f"/{suffix} returned 404 for assigned project"

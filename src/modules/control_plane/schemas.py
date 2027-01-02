@@ -360,8 +360,8 @@ class SamplingSummary(StrictModel):
     carry_calls: int = Field(
         default=0, ge=0, description="Savings carried in from the previous crawls of the cycle."
     )
-    est_cost_planned_usd: float = Field(ge=0.0)
-    est_cost_baseline_usd: float = Field(ge=0.0)
+    est_cost_planned_usd: float | None = Field(default=0.0, ge=0.0)
+    est_cost_baseline_usd: float | None = Field(default=0.0, ge=0.0)
     next_due_at: datetime | None = Field(
         default=None, description="Earliest moment a skipped pair comes due."
     )
